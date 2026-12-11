@@ -6,6 +6,9 @@
 
     @include('dashboard.layouts.nav-dashboard')
 
+    {{-- Admin ou moderador que também é associado vota por aqui --}}
+    @include('dashboard.associadoComponents.associado-eleicoes')
+
     {{-- <div class="container text-center alert alert-light">
         <h2>Visao Geral</h2>
     </div>

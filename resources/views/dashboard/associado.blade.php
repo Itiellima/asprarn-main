@@ -8,6 +8,8 @@
 
     <div class="container">
 
+        @include('dashboard.associadoComponents.associado-eleicoes')
+
         @include('dashboard.associadoComponents.associado-carteirinha-digital')
 
         @include('dashboard.associadoComponents.associado-situacao')

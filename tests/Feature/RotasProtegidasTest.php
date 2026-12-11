@@ -47,6 +47,10 @@ class RotasProtegidasTest extends TestCase
         'DELETE associado/{associadoId}/picture-profile/destroy',
         'GET carteira-associados/{id}',
         'GET carteira-associados1/{id}',
+        // O VotoController só deixa entrar quem está na lista de eleitores
+        'GET votacao/{eleicao}',
+        'GET votacao/{eleicao}/confirmar',
+        'POST votacao/{eleicao}',
     ];
 
     /** Rotas definidas pelo projeto (ignora as do Jetstream, Fortify, Livewire etc.) */

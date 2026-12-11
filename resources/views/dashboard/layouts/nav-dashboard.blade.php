@@ -45,6 +45,12 @@
                     <i class="fa-solid fa-building-columns me-1"></i> Diretorias
                 </a>
             </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('eleicoes.index') }}" class="btn btn-primary w-100">
+                    <i class="fa-solid fa-check-to-slot me-1"></i> Eleições
+                </a>
+            </div>
         @endrole
 
         @hasanyrole('admin|financeiro')

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Auth;
 use App\Models\Associado;
+use App\Models\Eleicao;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -72,7 +73,9 @@ class DashboardController extends Controller
         }
 
 
-        return view("dashboard.admin", compact('user', 'totalAssociados', 'situacoes', 'dadosMes', 'labelsMes', 'ano'));
+        $eleicoes = $this->eleicoesDoUsuario($user);
+
+        return view("dashboard.admin", compact('user', 'totalAssociados', 'situacoes', 'dadosMes', 'labelsMes', 'ano', 'eleicoes'));
     }
 
     private function associadoDashboard($user)
@@ -91,8 +94,29 @@ class DashboardController extends Controller
         $situacoes = $associado->situacoes()->orderBy('nome')->get();
         $historicoSituacoes = $associado->historicoSituacoes()->orderByDesc('data_inicio')->get();
 
+        $eleicoes = $this->eleicoesDoUsuario($user);
+
         return view('dashboard.associado', compact(
-            'user', 'associado', 'pagamentos', 'acoesJudiciais', 'situacoes', 'historicoSituacoes'
+            'user', 'associado', 'pagamentos', 'acoesJudiciais', 'situacoes', 'historicoSituacoes', 'eleicoes'
         ));
+    }
+
+    /**
+     * Eleições em que o usuário é eleitor: abertas, e apuradas ou canceladas há até 30 dias.
+     * Vale também para admin ou moderador que é associado.
+     */
+    private function eleicoesDoUsuario($user)
+    {
+        if (!$user->associado_id) {
+            return collect();
+        }
+
+        return Eleicao::doEleitor($user->associado_id)
+            ->where(fn ($q) => $q->where('status', Eleicao::ABERTA)
+                ->orWhere(fn ($q) => $q->where('status', Eleicao::APURADA)->where('apurada_em', '>=', now()->subDays(30)))
+                ->orWhere(fn ($q) => $q->where('status', Eleicao::CANCELADA)->where('cancelada_em', '>=', now()->subDays(30))))
+            ->with(['eleitores' => fn ($q) => $q->where('associado_id', $user->associado_id)])
+            ->orderBy('fim')
+            ->get();
     }
 }

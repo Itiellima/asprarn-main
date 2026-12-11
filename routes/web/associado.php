@@ -3,6 +3,7 @@
 use App\Http\Controllers\Associado\CarteirinhaController;
 use App\Http\Controllers\Associado\FotoPerfilController;
 use App\Http\Controllers\Associado\InformacoesController;
+use App\Http\Controllers\Associado\VotoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\TrocarSenhaController;
 use Illuminate\Support\Facades\Route;
@@ -27,4 +28,11 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/carteira-associados/{id}', [CarteirinhaController::class, 'horizontal'])->name('carteira-associados');
     Route::get('/carteira-associados1/{id}', [CarteirinhaController::class, 'vertical'])->name('carteira-associados-vertical');
+
+    //////////////////////////////// ********* VOTAÇÃO ********* \\\\\\\\\\\\\\\\\\\
+    // O VotoController só deixa entrar quem está na lista de eleitores da eleição.
+    // O throttle limita tentativas de senha na confirmação do voto.
+    Route::get('/votacao/{eleicao}', [VotoController::class, 'show'])->name('votacao.show');
+    Route::get('/votacao/{eleicao}/confirmar', [VotoController::class, 'confirmar'])->name('votacao.confirmar');
+    Route::post('/votacao/{eleicao}', [VotoController::class, 'votar'])->middleware('throttle:10,1')->name('votacao.votar');
 });

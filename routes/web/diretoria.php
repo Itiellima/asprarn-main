@@ -3,9 +3,10 @@
 use App\Http\Controllers\Diretoria\DiretoriaController;
 use App\Http\Controllers\Diretoria\FuncaoController;
 use App\Http\Controllers\Diretoria\MembroController;
+use App\Http\Controllers\Eleicao\EleicaoController;
 use Illuminate\Support\Facades\Route;
 
-// Diretoria, funções e membros: somente admin
+// Diretoria, funções, membros e eleições: somente admin
 Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::get('/diretoria', [DiretoriaController::class, 'index'])->name('diretoria.index');
@@ -28,4 +29,18 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/diretoria/membros/destroy/{id}', [MembroController::class, 'destroy'])->name('diretoria.membros.destroy');
     Route::get('/diretoria/membros/edit/{id}', [MembroController::class, 'edit'])->name('diretoria.membros.edit');
     Route::put('/diretoria/membros/update/{id}', [MembroController::class, 'update'])->name('diretoria.membros.update');
+
+    //////////////////////////////// ********* ELEIÇÕES ********* \\\\\\\\\\\\\\\\\\\
+    Route::get('/eleicoes', [EleicaoController::class, 'index'])->name('eleicoes.index');
+    Route::get('/eleicoes/create', [EleicaoController::class, 'create'])->name('eleicoes.create');
+    Route::post('/eleicoes', [EleicaoController::class, 'store'])->name('eleicoes.store');
+    Route::get('/eleicoes/{eleicao}', [EleicaoController::class, 'show'])->name('eleicoes.show');
+    Route::put('/eleicoes/{eleicao}', [EleicaoController::class, 'update'])->name('eleicoes.update');
+    Route::delete('/eleicoes/{eleicao}', [EleicaoController::class, 'destroy'])->name('eleicoes.destroy');
+    Route::post('/eleicoes/{eleicao}/candidatos', [EleicaoController::class, 'candidatoStore'])->name('eleicoes.candidatos.store');
+    Route::delete('/eleicoes/{eleicao}/candidatos/{candidato}', [EleicaoController::class, 'candidatoDestroy'])->name('eleicoes.candidatos.destroy');
+    Route::post('/eleicoes/{eleicao}/abrir', [EleicaoController::class, 'abrir'])->name('eleicoes.abrir');
+    Route::post('/eleicoes/{eleicao}/apurar', [EleicaoController::class, 'apurar'])->name('eleicoes.apurar');
+    Route::post('/eleicoes/{eleicao}/cancelar', [EleicaoController::class, 'cancelar'])->middleware('throttle:10,1')->name('eleicoes.cancelar');
+    Route::get('/eleicoes/{eleicao}/ata', [EleicaoController::class, 'ata'])->name('eleicoes.ata');
 });
