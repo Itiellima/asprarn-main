@@ -5,10 +5,10 @@ use App\Http\Controllers\Financeiro\ContasBancariasController;
 use App\Http\Controllers\Financeiro\ContasController;
 use App\Http\Controllers\Financeiro\ExtratoController;
 use App\Http\Controllers\Financeiro\FinanceiroController;
+use App\Http\Controllers\Financeiro\ImportarPagamentosController;
 use App\Http\Controllers\Financeiro\LancamentosController;
-use App\Http\Controllers\ImportarPagamentosController;
-use App\Http\Controllers\PagamentosController;
-use App\Http\Controllers\PlanosController;
+use App\Http\Controllers\Financeiro\PagamentosController;
+use App\Http\Controllers\Financeiro\PlanosController;
 use Illuminate\Support\Facades\Route;
 
 // Financeiro da associação: admin ou perfil financeiro

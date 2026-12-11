@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\MidiaController;
+use App\Http\Controllers\Publico\MidiaController;
 use App\Models\Associado;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;

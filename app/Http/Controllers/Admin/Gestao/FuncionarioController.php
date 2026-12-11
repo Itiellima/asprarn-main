@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Gestao;
 
+use App\Http\Controllers\Controller;
 use App\Http\Requests\FuncionarioRequest;
 use App\Models\Funcionario;
 

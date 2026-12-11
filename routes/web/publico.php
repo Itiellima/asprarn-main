@@ -1,12 +1,12 @@
 <?php
 
+use App\Http\Controllers\Admin\Conteudo\BeneficioController;
+use App\Http\Controllers\Admin\Conteudo\PostController;
 use App\Http\Controllers\Associado\CadastroController;
 use App\Http\Controllers\Associado\CarteirinhaController;
-use App\Http\Controllers\BeneficioController;
-use App\Http\Controllers\IndexController;
-use App\Http\Controllers\PerguntasFrequentesController;
-use App\Http\Controllers\PostController;
-use App\Http\Controllers\BuscaPostsController;
+use App\Http\Controllers\Publico\BuscaPostsController;
+use App\Http\Controllers\Publico\IndexController;
+use App\Http\Controllers\Publico\PerguntasFrequentesController;
 use Illuminate\Support\Facades\Route;
 
 // Rotas abertas a visitantes. Antes de colocar uma rota aqui, inclua o nome dela

@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Associados;
 
+use App\Http\Controllers\Controller;
 use App\Models\Associado;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

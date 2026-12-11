@@ -1,28 +1,28 @@
 <?php
 
-use App\Http\Controllers\AcaoJudicialController;
-use App\Http\Controllers\AssociadoController;
+use App\Http\Controllers\Admin\Associados\AssociadoController;
+use App\Http\Controllers\Admin\Associados\DocumentoAssociadoController;
+use App\Http\Controllers\Admin\Associados\HistoricoSituacoesController;
+use App\Http\Controllers\Admin\Associados\PastaDocumentoController;
+use App\Http\Controllers\Admin\Associados\RequerimentoController;
+use App\Http\Controllers\Admin\Associados\SituacaoController;
+use App\Http\Controllers\Admin\Conteudo\BannerController;
+use App\Http\Controllers\Admin\Conteudo\BeneficioController;
+use App\Http\Controllers\Admin\Conteudo\PostController;
+use App\Http\Controllers\Admin\Gestao\AcaoJudicialController;
+use App\Http\Controllers\Admin\Gestao\AutomacaoController;
+use App\Http\Controllers\Admin\Gestao\ComoNosEncontrouController;
+use App\Http\Controllers\Admin\Gestao\ConfiguracoesController;
+use App\Http\Controllers\Admin\Gestao\EmpresaController;
+use App\Http\Controllers\Admin\Gestao\FuncionarioController;
+use App\Http\Controllers\Admin\Gestao\NotificacaoController;
+use App\Http\Controllers\Admin\Gestao\OpmController;
+use App\Http\Controllers\Admin\Gestao\PrestadorDeServicosController;
+use App\Http\Controllers\Admin\Gestao\RelatorioController;
+use App\Http\Controllers\Admin\Gestao\SorteioController;
+use App\Http\Controllers\Admin\Gestao\UsuariosController;
 use App\Http\Controllers\Atendimento\AdvogadoController;
 use App\Http\Controllers\Atendimento\AtendimentoController;
-use App\Http\Controllers\AutomacaoController;
-use App\Http\Controllers\BannerController;
-use App\Http\Controllers\BeneficioController;
-use App\Http\Controllers\ComoNosEncontrouController;
-use App\Http\Controllers\ConfiguracoesController;
-use App\Http\Controllers\DocumentoAssociadoController;
-use App\Http\Controllers\EmpresaController;
-use App\Http\Controllers\FuncionarioController;
-use App\Http\Controllers\HistoricoSituacoesController;
-use App\Http\Controllers\NotificacaoController;
-use App\Http\Controllers\OpmController;
-use App\Http\Controllers\PastaDocumentoController;
-use App\Http\Controllers\PostController;
-use App\Http\Controllers\PrestadorDeServicosController;
-use App\Http\Controllers\RelatorioController;
-use App\Http\Controllers\RequerimentoController;
-use App\Http\Controllers\SituacaoController;
-use App\Http\Controllers\SorteioController;
-use App\Http\Controllers\UsuariosController;
 use Illuminate\Support\Facades\Route;
 
 // Painel administrativo: admin ou moderador

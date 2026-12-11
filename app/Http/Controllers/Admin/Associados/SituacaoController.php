@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Associados;
 
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Associado;
 use App\Models\Situacao;

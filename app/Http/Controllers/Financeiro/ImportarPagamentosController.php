@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Financeiro;
 
+use App\Http\Controllers\Controller;
 use App\Services\Financeiro\ImportacaoPagamentosService;
 use Illuminate\Http\Request;
 
