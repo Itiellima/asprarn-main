@@ -130,6 +130,12 @@ class Associado extends Model
             ->withTimestamps();
     }
 
+    // Atendimentos com advogado do associado e dos dependentes dele
+    public function atendimentos()
+    {
+        return $this->hasMany(Atendimento::class);
+    }
+
     public function membro()
     {
         return $this->hasOne(DiretoriaMembro::class);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Support\Facades\Auth;
 use App\Models\Associado;
+use App\Models\Atendimento;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -91,8 +92,25 @@ class DashboardController extends Controller
         $situacoes = $associado->situacoes()->orderBy('nome')->get();
         $historicoSituacoes = $associado->historicoSituacoes()->orderByDesc('data_inicio')->get();
 
+        // Atendimentos com advogado (dele e dos dependentes). O resumo é escondido no model ($hidden)
+        // e o card não usa: é informação só da diretoria.
+        $atendimentosProximos = $associado->atendimentos()
+            ->with('advogado:id,nome')
+            ->where('status', Atendimento::ABERTO)
+            ->where('data_hora', '>=', now()->subMinutes(Atendimento::DURACAO_MINUTOS))
+            ->orderBy('data_hora')
+            ->get();
+
+        $atendimentosAnteriores = $associado->atendimentos()
+            ->with('advogado:id,nome')
+            ->whereNotIn('id', $atendimentosProximos->pluck('id'))
+            ->orderByDesc('data_hora')
+            ->limit(5)
+            ->get();
+
         return view('dashboard.associado', compact(
-            'user', 'associado', 'pagamentos', 'acoesJudiciais', 'situacoes', 'historicoSituacoes'
+            'user', 'associado', 'pagamentos', 'acoesJudiciais', 'situacoes', 'historicoSituacoes',
+            'atendimentosProximos', 'atendimentosAnteriores'
         ));
     }
 }

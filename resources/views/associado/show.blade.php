@@ -49,6 +49,10 @@
                     <i class="bi bi-folder"></i> Arquivos
                 </a>
 
+                <a href="{{ route('atendimentos.create', ['associado' => $associado->id]) }}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-briefcase"></i> Agendar atendimento
+                </a>
+
                 @hasanyrole('admin|financeiro')
                     <a href="{{ route('pagamentos.show', $associado->id) }}" class="btn btn-sm btn-primary">
                         <i class="bi bi-cash-stack"></i> Pagamentos
@@ -58,6 +62,51 @@
         </div>
     </div>
 
+
+    {{-- Atendimentos com advogado (do associado e dos dependentes) --}}
+    <div class="container mb-3">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white py-2">
+                <strong>Atendimentos com advogado</strong>
+            </div>
+            @if ($associado->atendimentos->isNotEmpty())
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Atendido</th>
+                                <th>Advogado</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($associado->atendimentos as $atendimento)
+                                <tr>
+                                    <td class="text-nowrap">{{ $atendimento->data_hora->format('d/m/Y H:i') }}</td>
+                                    <td>
+                                        {{ $atendimento->paraDependente() ? $atendimento->dependente_nome . ' (dependente)' : 'Titular' }}
+                                    </td>
+                                    <td>{{ $atendimento->advogado?->nome }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ $atendimento->statusCor() }}">
+                                            {{ $atendimento->atrasado() ? 'Pendente de fechar' : $atendimento->statusDescricao() }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <a href="{{ route('atendimentos.show', $atendimento) }}" class="btn btn-sm btn-outline-primary">Abrir</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @else
+                <div class="card-body text-muted">Nenhum atendimento registrado.</div>
+            @endif
+        </div>
+    </div>
 
     {{-- Histórico de situações --}}
     <div class="container mb-3">

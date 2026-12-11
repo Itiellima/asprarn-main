@@ -93,6 +93,7 @@ class AssociadoController extends Controller
             'mensalidades',
             'acoesJudiciais',
             'situacoes',
+            'atendimentos' => fn ($q) => $q->with('advogado:id,nome')->orderByDesc('data_hora'),
         ])->findOrFail($id);
 
         $contato = $associado->contato ?? new Contato();

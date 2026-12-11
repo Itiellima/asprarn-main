@@ -13,36 +13,51 @@
 
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('dashboard') }}" class="btn btn-success w-100">
-                <i class="fa-solid fa-house me-1"></i> Início
+                <i class="bi bi-house me-1"></i> Início
             </a>
         </div>
 
         @if (auth()->user()->hasRole('associado') && auth()->user()->associado_id)
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('associado.informacoes', auth()->user()->associado_id) }}" class="btn btn-primary w-100">
-                    <i class="fa-solid fa-user me-1"></i> Meus Dados
+                    <i class="bi bi-person me-1"></i> Meus Dados
                 </a>
             </div>
         @endif
 
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('profile.show') }}" class="btn btn-primary w-100">
-                <i class="fa-solid fa-user-gear me-1"></i> Perfil
+                <i class="bi bi-person-gear me-1"></i> Perfil
             </a>
         </div>
 
         @hasanyrole('admin|moderador')
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('associado.index') }}" class="btn btn-primary w-100">
-                    <i class="fa-solid fa-users me-1"></i> Associados
+                    <i class="bi bi-people me-1"></i> Associados
                 </a>
+            </div>
+
+            {{-- Atendimentos com advogados --}}
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="dropdown">
+                    <button class="btn btn-primary dropdown-toggle w-100" data-bs-toggle="dropdown">
+                        <i class="bi bi-briefcase me-1"></i> Atendimentos
+                    </button>
+
+                    <ul class="dropdown-menu w-100">
+                        <li><a href="{{ route('atendimentos.index') }}" class="dropdown-item">Agenda</a></li>
+                        <li><a href="{{ route('atendimentos.create') }}" class="dropdown-item">Marcar atendimento</a></li>
+                        <li><a href="{{ route('advogados.index') }}" class="dropdown-item">Advogados</a></li>
+                    </ul>
+                </div>
             </div>
         @endhasanyrole
 
         @role('admin')
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('diretoria.index') }}" class="btn btn-primary w-100">
-                    <i class="fa-solid fa-building-columns me-1"></i> Diretorias
+                    <i class="bi bi-bank me-1"></i> Diretorias
                 </a>
             </div>
         @endrole
@@ -52,7 +67,7 @@
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
                     <button class="btn btn-primary dropdown-toggle w-100" data-bs-toggle="dropdown">
-                        <i class="fa-solid fa-credit-card me-1"></i> Financeiro
+                        <i class="bi bi-credit-card me-1"></i> Financeiro
                     </button>
 
                     <ul class="dropdown-menu w-100">
@@ -70,7 +85,7 @@
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
                     <button class="btn btn-primary dropdown-toggle w-100" data-bs-toggle="dropdown">
-                        <i class="fa-solid fa-users-gear me-1"></i> Gestão
+                        <i class="bi bi-person-workspace me-1"></i> Gestão
                     </button>
 
                     <ul class="dropdown-menu w-100">
@@ -85,7 +100,7 @@
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
                     <button class="btn btn-primary dropdown-toggle w-100" data-bs-toggle="dropdown">
-                        <i class="fa-solid fa-gears me-1"></i> Administração
+                        <i class="bi bi-gear me-1"></i> Administração
                     </button>
 
                     <ul class="dropdown-menu w-100">
