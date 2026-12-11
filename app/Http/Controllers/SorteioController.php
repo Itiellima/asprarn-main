@@ -32,7 +32,6 @@ class SorteioController extends Controller
             'numero' => ['required', 'unique:sorteios,numero'],
             'descricao' => ['required'],
             'data_sorteio' => ['required', 'date'],
-            // 'quantidade_ganhadores' => ['required', 'integer', 'min:1'],
         ]);
 
 
@@ -90,68 +89,6 @@ class SorteioController extends Controller
         return back()
             ->with('success', 'Participante adicionado.');
     }
-
-
-
-
-
-    // public function sortear($id)
-    // {
-
-    //     $sorteio = Sorteio::findOrFail($id);
-
-
-    //     $jaSorteados = $sorteio->resultados()
-    //         ->pluck('sorteio_participante_id');
-
-
-    //     $participantes = $sorteio->participantes()
-    //         ->whereNotIn('id', $jaSorteados)
-    //         ->inRandomOrder()
-    //         ->limit($sorteio->quantidade_ganhadores)
-    //         ->get();
-
-
-
-    //     if ($participantes->count() == 0) {
-
-    //         return back()
-    //             ->with('error', 'Não existem participantes disponíveis.');
-    //     }
-
-
-
-    //     DB::transaction(function () use ($participantes, $sorteio) {
-
-
-    //         $posicao = 1;
-
-
-    //         foreach ($participantes as $participante) {
-
-
-    //             SorteioResultado::create([
-
-    //                 'sorteio_id' => $sorteio->id,
-
-    //                 'sorteio_participante_id' => $participante->id,
-
-    //                 'posicao' => $posicao++,
-
-    //             ]);
-    //         }
-
-
-    //         $sorteio->update([
-    //             'status' => 'finalizado'
-    //         ]);
-    //     });
-
-
-
-    //     return back()
-    //         ->with('success', 'Sorteio realizado.');
-    // }
 
     public function sortear($id)
     {

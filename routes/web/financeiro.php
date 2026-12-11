@@ -6,6 +6,7 @@ use App\Http\Controllers\Financeiro\ContasController;
 use App\Http\Controllers\Financeiro\ExtratoController;
 use App\Http\Controllers\Financeiro\FinanceiroController;
 use App\Http\Controllers\Financeiro\LancamentosController;
+use App\Http\Controllers\ImportarPagamentosController;
 use App\Http\Controllers\PagamentosController;
 use App\Http\Controllers\PlanosController;
 use Illuminate\Support\Facades\Route;
@@ -14,11 +15,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'role:admin|financeiro'])->group(function () {
 
     //////////////////////////////// ********* MENSALIDADES DOS ASSOCIADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
-    Route::get('/importar-pagamentos', [PagamentosController::class, 'index'])->name('importar-pagamentos.index');
-    Route::post('/importar-pagamentos/read-archive', [PagamentosController::class, 'readArchive'])->name('importar-pagamentos.readArchive');
-    Route::post('/importar-pagamentos/processar', [PagamentosController::class, 'processarPagamentos'])->name('importar-pagamentos.processar');
+    Route::get('/importar-pagamentos', [ImportarPagamentosController::class, 'index'])->name('importar-pagamentos.index');
+    Route::post('/importar-pagamentos/read-archive', [ImportarPagamentosController::class, 'ler'])->name('importar-pagamentos.readArchive');
+    Route::post('/importar-pagamentos/processar', [ImportarPagamentosController::class, 'processar'])->name('importar-pagamentos.processar');
 
-    Route::get('/pagamentos/index', [PagamentosController::class, 'pagamentosIndex'])->name('pagamentos.index');
+    Route::get('/pagamentos/index', [PagamentosController::class, 'index'])->name('pagamentos.index');
     Route::get('/pagamentos/show/{associadoId}', [PagamentosController::class, 'show'])->name('pagamentos.show');
     Route::get('/pagamentos/edit/{pagamentoId}', [PagamentosController::class, 'edit'])->name('pagamentos.edit');
     Route::put('/pagamentos/update/{pagamentoId}', [PagamentosController::class, 'update'])->name('pagamentos.update');
