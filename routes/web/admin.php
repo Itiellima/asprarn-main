@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AcaoJudicialController;
 use App\Http\Controllers\AssociadoController;
+use App\Http\Controllers\Atendimento\AdvogadoController;
+use App\Http\Controllers\Atendimento\AtendimentoController;
 use App\Http\Controllers\AutomacaoController;
 use App\Http\Controllers\BannerController;
 use App\Http\Controllers\BeneficioController;
@@ -135,6 +137,24 @@ Route::middleware(['auth', 'role:admin|moderador'])->group(function () {
     Route::post('/sorteios/{id}/participante', [SorteioController::class, 'adicionarParticipante'])->name('sorteios.participante.store');
     Route::post('/sorteios/{id}/sortear', [SorteioController::class, 'sortear'])->name('sorteios.sortear');
     Route::post('/sorteios/{id}/encerrar', [SorteioController::class, 'encerrar'])->name('sorteios.encerrar');
+
+    //////////////////////////////// ********* ATENDIMENTOS COM ADVOGADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
+    // Só admin e moderador (o financeiro não tem acesso). O associado vê os dele no painel.
+    Route::get('/atendimentos', [AtendimentoController::class, 'index'])->name('atendimentos.index');
+    Route::get('/atendimentos/create', [AtendimentoController::class, 'create'])->name('atendimentos.create');
+    Route::post('/atendimentos', [AtendimentoController::class, 'store'])->name('atendimentos.store');
+    Route::get('/atendimentos/{atendimento}', [AtendimentoController::class, 'show'])->name('atendimentos.show');
+    Route::put('/atendimentos/{atendimento}', [AtendimentoController::class, 'update'])->name('atendimentos.update');
+    Route::put('/atendimentos/{atendimento}/remarcar', [AtendimentoController::class, 'remarcar'])->name('atendimentos.remarcar');
+    Route::post('/atendimentos/{atendimento}/cancelar', [AtendimentoController::class, 'cancelar'])->name('atendimentos.cancelar');
+    Route::post('/atendimentos/{atendimento}/concluir', [AtendimentoController::class, 'concluir'])->name('atendimentos.concluir');
+    Route::post('/atendimentos/{atendimento}/faltou', [AtendimentoController::class, 'faltou'])->name('atendimentos.faltou');
+
+    Route::get('/advogados', [AdvogadoController::class, 'index'])->name('advogados.index');
+    Route::post('/advogados', [AdvogadoController::class, 'store'])->name('advogados.store');
+    Route::get('/advogados/{advogado}/edit', [AdvogadoController::class, 'edit'])->name('advogados.edit');
+    Route::put('/advogados/{advogado}', [AdvogadoController::class, 'update'])->name('advogados.update');
+    Route::delete('/advogados/{advogado}', [AdvogadoController::class, 'destroy'])->name('advogados.destroy');
 
     //////////////////////////////// ********* USUÁRIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     // Moderador também reseta (o controller impede resetar a senha de um admin)

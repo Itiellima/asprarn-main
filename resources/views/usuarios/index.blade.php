@@ -65,13 +65,13 @@
 
                     <div class="col-6 col-md-2 d-grid">
                         <button class="btn btn-primary">
-                            <i class="fa-solid fa-magnifying-glass me-1"></i> Buscar
+                            <i class="bi bi-search me-1"></i> Buscar
                         </button>
                     </div>
 
                     <div class="col-6 col-md-2 d-grid">
                         <a href="{{ route('usuarios.index') }}" class="btn btn-outline-secondary">
-                            <i class="fa-solid fa-xmark me-1"></i> Limpar filtros
+                            <i class="bi bi-x-lg me-1"></i> Limpar filtros
                         </a>
                     </div>
                 </form>
@@ -164,7 +164,7 @@
                                                 </div>
 
                                                 <button type="submit" class="btn btn-sm btn-outline-primary mt-2">
-                                                    <i class="fa-solid fa-floppy-disk me-1"></i> Salvar perfis
+                                                    <i class="bi bi-floppy me-1"></i> Salvar perfis
                                                 </button>
 
                                                 @if ($travaAdmin)
@@ -184,7 +184,7 @@
                                                         @disabled(!$user->associado)
                                                         title="{{ $user->associado ? 'A senha volta a ser o CPF do associado' : 'Só usuários vinculados a um associado' }}"
                                                         onclick="return confirm('A senha de {{ addslashes($user->name) }} passará a ser o CPF do associado, e a troca será exigida no próximo login. Continuar?')">
-                                                        <i class="fa-solid fa-key me-1"></i> Resetar senha
+                                                        <i class="bi bi-key me-1"></i> Resetar senha
                                                     </button>
                                                 </form>
 
@@ -194,7 +194,7 @@
                                                     <button type="submit" class="btn btn-sm btn-danger w-100"
                                                         @disabled($ehVoceMesmo || $ehUltimoAdmin)
                                                         onclick="return confirm('Apagar o usuário {{ addslashes($user->name) }}? Esta ação não pode ser desfeita.')">
-                                                        <i class="fa-solid fa-trash me-1"></i> Apagar
+                                                        <i class="bi bi-trash me-1"></i> Apagar
                                                     </button>
                                                 </form>
 
