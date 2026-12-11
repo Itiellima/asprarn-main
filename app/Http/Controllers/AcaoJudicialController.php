@@ -8,14 +8,6 @@ use App\Models\Associado;
 
 class AcaoJudicialController extends Controller
 {
-    //
-    // public function index()
-    // {
-    //     $acoes = AcaoJudicial::all();
-
-    //     return view('acao-judicial.index', compact('acoes'));
-    // }
-
     public function store(Request $request)
     {
         $request->validate([

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Post;
 
-class searchPostController extends Controller
+class BuscaPostsController extends Controller
 {
     public function index(Request $request)
     {

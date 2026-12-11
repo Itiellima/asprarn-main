@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Financeiro\LancamentoService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 class Pagamento extends Model
@@ -58,5 +59,16 @@ class Pagamento extends Model
         return $this->belongsTo(User::class);
     }
 
-
+    /**
+     * Já há pagamento desse tipo para o associado no mês? Regra usada pelo pagamento
+     * manual e pela importação do CSV (um pagamento por tipo e mês de referência).
+     */
+    public static function existeNoMes(int $associadoId, string $tipo, CarbonInterface $mesReferencia, ?int $ignorarId = null): bool
+    {
+        return static::where('associado_id', $associadoId)
+            ->where('tipo', $tipo)
+            ->whereDate('mes_referencia', $mesReferencia->toDateString())
+            ->when($ignorarId, fn ($q) => $q->whereKeyNot($ignorarId))
+            ->exists();
+    }
 }

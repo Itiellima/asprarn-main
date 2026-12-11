@@ -6,7 +6,7 @@ use App\Http\Controllers\BeneficioController;
 use App\Http\Controllers\IndexController;
 use App\Http\Controllers\PerguntasFrequentesController;
 use App\Http\Controllers\PostController;
-use App\Http\Controllers\searchPostController;
+use App\Http\Controllers\BuscaPostsController;
 use Illuminate\Support\Facades\Route;
 
 // Rotas abertas a visitantes. Antes de colocar uma rota aqui, inclua o nome dela
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Route;
 
 //////////////////////////////// ********* SITE ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
 Route::get('/', [IndexController::class, 'index'])->name('index');
-Route::get('/search', [searchPostController::class, 'index'])->name('search');
+Route::get('/search', [BuscaPostsController::class, 'index'])->name('search');
 Route::view('/contatos', 'contato.index')->name('contato.index');
 Route::view('/Quem_Somos', 'quem-somos.index')->name('quem.somos');
 Route::get('/perguntasfrequentes/index', [PerguntasFrequentesController::class, 'index'])->name('perguntasfrequentes.index');
