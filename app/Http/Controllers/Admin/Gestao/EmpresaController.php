@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Gestao;
 
+use App\Http\Controllers\Controller;
 use App\Http\Requests\EmpresaRequest;
 use App\Models\Empresa;
 

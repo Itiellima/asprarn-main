@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Associados;
 
+use App\Http\Controllers\Controller;
 use App\Http\Requests\Associado\AssociadoRequest;
 use App\Http\Requests\Associado\UpdateAssociadoRequest;
 use App\Models\AcaoJudicial;

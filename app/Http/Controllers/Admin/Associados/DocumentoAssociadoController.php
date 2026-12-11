@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Associados;
 
+use App\Http\Controllers\Controller;
 use App\Models\File;
 use App\Models\PastaDocumento;
 use Illuminate\Http\Request;

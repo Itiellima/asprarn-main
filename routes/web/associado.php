@@ -3,8 +3,8 @@
 use App\Http\Controllers\Associado\CarteirinhaController;
 use App\Http\Controllers\Associado\FotoPerfilController;
 use App\Http\Controllers\Associado\InformacoesController;
+use App\Http\Controllers\Associado\TrocarSenhaController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\TrocarSenhaController;
 use Illuminate\Support\Facades\Route;
 
 // Qualquer usuário logado. Rotas com {id} de associado conferem na AssociadoPolicy

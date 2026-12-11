@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Admin\Gestao;
 
+use App\Http\Controllers\Controller;
 use App\Models\Sorteio;
 use App\Models\SorteioParticipante;
 use App\Models\SorteioResultado;
