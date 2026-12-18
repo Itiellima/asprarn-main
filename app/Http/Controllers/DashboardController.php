@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Associado;
 use App\Models\Atendimento;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -56,12 +57,11 @@ class DashboardController extends Controller
 
         $ano = now()->year;
 
+        // Agrupa por mês no PHP (MONTH() só existe no MySQL; os testes usam SQLite)
         $associadosPorMes = DB::table('associados')
-            ->selectRaw('MONTH(created_at) as mes, COUNT(*) as total')
             ->whereYear('created_at', $ano)
-            ->groupBy('mes')
-            ->orderBy('mes')
-            ->pluck('total', 'mes');
+            ->pluck('created_at')
+            ->countBy(fn ($data) => Carbon::parse($data)->month);
 
         $labelsMes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 
                       'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];

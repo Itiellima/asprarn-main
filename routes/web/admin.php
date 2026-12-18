@@ -133,7 +133,8 @@ Route::middleware(['auth', 'role:admin|moderador'])->group(function () {
     Route::get('/como-nos-encontrou', [ComoNosEncontrouController::class, 'index'])->name('como-nos-encontrou.index');
 
     //////////////////////////////// ********* SORTEIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
-    Route::resource('sorteios', SorteioController::class);
+    // Sorteio não é editado depois de criado (não há edit/update no controller)
+    Route::resource('sorteios', SorteioController::class)->except(['edit', 'update']);
     Route::post('/sorteios/{id}/participante', [SorteioController::class, 'adicionarParticipante'])->name('sorteios.participante.store');
     Route::post('/sorteios/{id}/sortear', [SorteioController::class, 'sortear'])->name('sorteios.sortear');
     Route::post('/sorteios/{id}/encerrar', [SorteioController::class, 'encerrar'])->name('sorteios.encerrar');
