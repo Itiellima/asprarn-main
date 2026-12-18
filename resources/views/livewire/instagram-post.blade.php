@@ -47,15 +47,16 @@
             @if (empty($instagram))
             @else
                 @foreach ($instagram as $post)
+                    {{-- Campos garantidos por InstagramPost::normalizar() --}}
                     <div class="item">
-                        @if ($post['media_type'] === 'VIDEO')
-                            <video class="post-media" controls src="{{ $post['media_url'] }}" alt="Vídeo do Instagram"
-                                style="max-width: 200px;"></video>
+                        @if ($post['video'])
+                            <video class="post-media" controls src="{{ $post['video'] }}" @if ($post['imagem']) poster="{{ $post['imagem'] }}" @endif
+                                aria-label="Vídeo do Instagram" style="max-width: 200px;"></video>
                         @else
-                            {{-- Para IMAGE ou CAROUSEL_ALBUM --}}
-                            <a href="{{ $post['permalink'] }}" target="_blank">
-                                <img class="post-media" src="{{ $post['media_url'] ?? $post['thumbnail_url'] }}"
-                                    alt="{{ $post['caption'] ?? 'Post do Instagram' }}" style="max-width: 200px;">
+                            {{-- Imagem, álbum ou vídeo sem media_url (mostra a capa e leva ao post) --}}
+                            <a href="{{ $post['link'] }}" target="_blank" rel="noopener">
+                                <img class="post-media" src="{{ $post['imagem'] }}"
+                                    alt="{{ $post['legenda'] }}" style="max-width: 200px;">
                             </a>
                         @endif
                     </div>
