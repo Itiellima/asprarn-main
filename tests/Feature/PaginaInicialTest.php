@@ -56,6 +56,45 @@ class PaginaInicialTest extends TestCase
         $this->assertCount(1, Cache::get(InstagramPost::CHAVE_CACHE));
     }
 
+    public function test_post_do_instagram_sem_media_url_nao_derruba_a_pagina(): void
+    {
+        config(['services.instagram.token' => 'token', 'services.instagram.user_id' => '123']);
+        Http::fake(['graph.instagram.com/*' => Http::response(['data' => [
+            // Vídeo com música protegida: a API não manda media_url, só a capa
+            ['id' => '1', 'media_type' => 'VIDEO', 'thumbnail_url' => 'https://cdn.exemplo.com/capa.jpg', 'permalink' => 'https://instagram.com/reel/1'],
+            // Vídeo normal
+            ['id' => '2', 'media_type' => 'VIDEO', 'media_url' => 'https://cdn.exemplo.com/2.mp4', 'thumbnail_url' => 'https://cdn.exemplo.com/2.jpg', 'permalink' => 'https://instagram.com/reel/2'],
+            // Sem nenhuma mídia aproveitável
+            ['id' => '3', 'media_type' => 'IMAGE', 'permalink' => 'https://instagram.com/p/3'],
+            // Imagem sem legenda e sem permalink
+            ['id' => '4', 'media_type' => 'IMAGE', 'media_url' => 'https://cdn.exemplo.com/4.jpg'],
+        ]])]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('src="https://cdn.exemplo.com/capa.jpg"', false)
+            ->assertSee('href="https://instagram.com/reel/1"', false)
+            ->assertSee('src="https://cdn.exemplo.com/2.mp4"', false)
+            ->assertSee('poster="https://cdn.exemplo.com/2.jpg"', false)
+            ->assertDontSee('instagram.com/p/3', false)
+            ->assertSee('src="https://cdn.exemplo.com/4.jpg"', false);
+    }
+
+    public function test_normalizar_mantem_so_posts_com_midia(): void
+    {
+        $posts = InstagramPost::normalizar([
+            ['media_type' => 'VIDEO', 'thumbnail_url' => 'capa.jpg'],
+            ['media_type' => 'VIDEO'],
+            ['media_type' => 'CAROUSEL_ALBUM', 'media_url' => 'album.jpg', 'caption' => 'Álbum', 'permalink' => 'link'],
+            'lixo',
+        ]);
+
+        $this->assertSame([
+            ['video' => null, 'imagem' => 'capa.jpg', 'link' => InstagramPost::PERFIL, 'legenda' => 'Post do Instagram'],
+            ['video' => null, 'imagem' => 'album.jpg', 'link' => 'link', 'legenda' => 'Álbum'],
+        ], $posts);
+    }
+
     public function test_sem_banners_mostra_o_texto_de_apresentacao(): void
     {
         // Antes, @if ($banners) era sempre verdadeiro e mostrava um carrossel vazio
