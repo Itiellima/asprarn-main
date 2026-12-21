@@ -87,6 +87,12 @@
                         o repasse em atraso (secretarias com 100% retido) como valor a receber do governo e
                         os descontos de CPFs sem cadastro numa receita à parte. Confira os pontos de atenção antes.
                     </p>
+                    @if (\App\Support\InicioFinanceiro::ehHistorico($folha->competencia))
+                        <div class="alert alert-info small py-2">
+                            <strong>Folha de antes de {{ \App\Support\InicioFinanceiro::descricao() }}</strong> (início do financeiro no sistema):
+                            o sistema registra só quem pagou. Não lança receita, retenção nem repasse no financeiro.
+                        </div>
+                    @endif
                     <form action="{{ route('folhas.confirmar', $folha) }}" method="POST" class="row g-2 align-items-end"
                         onsubmit="return confirm('Confirmar a folha de {{ $folha->competenciaDescricao() }} e gerar os pagamentos?')">
                         @csrf

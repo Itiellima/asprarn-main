@@ -137,6 +137,7 @@
                         <li><a href="{{ route('folhas.index') }}" class="dropdown-item">Folha de consignações (governo)</a></li>
                         {{-- "Importar Pagamentos" (CSV antigo) saiu do menu: a Folha de consignações faz o mesmo com conferência.
                              A tela ainda existe em /importar-pagamentos; remover de vez depois de algumas folhas confirmadas. --}}
+                        <li><a href="{{ route('importar-planilha.index') }}" class="dropdown-item">Importar mensalidades da planilha antiga (Pix)</a></li>
                         <li><a href="{{ route('pagamentos.index') }}" class="dropdown-item">Pagamentos</a></li>
                         <li><a href="{{ route('planos.index') }}" class="dropdown-item">Planos</a></li>
                         <li><hr class="dropdown-divider"></li>

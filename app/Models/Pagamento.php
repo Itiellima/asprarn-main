@@ -60,14 +60,24 @@ class Pagamento extends Model
             }
         });
 
-        // Mantém a receita do financeiro sempre igual ao pagamento
+        // Mantém a receita do financeiro sempre igual ao pagamento.
+        // Pagamento de antes do início do financeiro no sistema é só histórico (quem pagou): não vira receita.
         static::saved(function (Pagamento $pagamento) {
+            if ($pagamento->historico()) {
+                return;
+            }
             app(LancamentoService::class)->sincronizarPagamento($pagamento);
         });
 
         static::deleted(function (Pagamento $pagamento) {
             app(LancamentoService::class)->removerPagamento($pagamento);
         });
+    }
+
+    /** Antes de FINANCEIRO_INICIO: serve só para saber quem pagou */
+    public function historico(): bool
+    {
+        return \App\Support\InicioFinanceiro::ehHistorico($this->data_pagamento);
     }
 
     public function lancamento()

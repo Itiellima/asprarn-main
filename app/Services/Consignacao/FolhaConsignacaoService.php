@@ -287,6 +287,13 @@ class FolhaConsignacaoService
                 $criados++;
             }
 
+            // Folha de antes do início do financeiro no sistema: registra só quem pagou, sem lançamentos
+            if (\App\Support\InicioFinanceiro::ehHistorico($folha->competencia)) {
+                $folha->forceFill(['data_credito' => $data, 'conta_id' => $contaId])->save();
+
+                return ['pagamentos' => $criados, 'ja_registrados' => $jaRegistrados, 'sem_cadastro' => 0, 'historico' => true];
+            }
+
             // Descontos de CPFs sem cadastro: o dinheiro entra do mesmo jeito, numa receita só
             $semCadastro = round((float) $folha->itens()->whereNull('associado_id')->sum('valor'), 2);
             if ($semCadastro > 0) {
@@ -324,7 +331,7 @@ class FolhaConsignacaoService
                 'valor_liquido' => $retencao !== null ? round((float) $folha->valor_bruto - $retencao, 2) : $folha->valor_liquido,
             ])->save();
 
-            return ['pagamentos' => $criados, 'ja_registrados' => $jaRegistrados, 'sem_cadastro' => $semCadastro];
+            return ['pagamentos' => $criados, 'ja_registrados' => $jaRegistrados, 'sem_cadastro' => $semCadastro, 'historico' => false];
         });
     }
 

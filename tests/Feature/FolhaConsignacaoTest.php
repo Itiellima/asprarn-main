@@ -322,4 +322,22 @@ class FolhaConsignacaoTest extends TestCase
         $this->assertSame(90.0, $c['valor_referencia']);
         $this->assertSame(['86288366757'], $c['valor_diferente']->map(fn ($x) => $x['item']->cpf)->all());
     }
+
+    public function test_folha_de_antes_do_inicio_do_financeiro_registra_so_quem_pagou(): void
+    {
+        config(['financeiro.inicio' => '2027-01-01']);
+        $fulano = $this->associado('Fulano', '04281153007');
+
+        $this->importar([['FULANO', '04281153007', 86.3], ['SEM CADASTRO', '52998224725', 86.3]],
+            [['POLICIA MILITAR PM', 86.3, 2.59], ['SECRETARIA DA EDUC SEEC', 86.3, 86.3]]);
+        $folha = FolhaConsignacao::firstOrFail();
+
+        $this->actingAs($this->financeiro)->get("/folhas/{$folha->id}")->assertSee('o sistema registra só quem pagou');
+        $this->actingAs($this->financeiro)->post("/folhas/{$folha->id}/confirmar", ['data_credito' => '2026-11-05'])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'sem lançamentos no financeiro'));
+
+        $this->assertTrue(Pagamento::where('associado_id', $fulano->id)->exists());
+        $this->assertSame(0, \App\Models\FinanceiroLancamento::count());
+        $this->assertSame('confirmada', $folha->fresh()->status);
+    }
 }

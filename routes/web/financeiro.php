@@ -21,6 +21,11 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financ
     Route::post('/importar-pagamentos/read-archive', [ImportarPagamentosController::class, 'ler'])->name('importar-pagamentos.readArchive');
     Route::post('/importar-pagamentos/processar', [ImportarPagamentosController::class, 'processar'])->name('importar-pagamentos.processar');
 
+    // Mensalidades por Pix da planilha financeira antiga (só para saber quem pagou)
+    Route::get('/importar-planilha-mensalidades', [\App\Http\Controllers\Financeiro\ImportarMensalidadesPlanilhaController::class, 'index'])->name('importar-planilha.index');
+    Route::post('/importar-planilha-mensalidades/ler', [\App\Http\Controllers\Financeiro\ImportarMensalidadesPlanilhaController::class, 'ler'])->name('importar-planilha.ler');
+    Route::post('/importar-planilha-mensalidades/gravar', [\App\Http\Controllers\Financeiro\ImportarMensalidadesPlanilhaController::class, 'gravar'])->name('importar-planilha.gravar');
+
     Route::get('/pagamentos/index', [PagamentosController::class, 'index'])->name('pagamentos.index');
     Route::get('/pagamentos/show/{associadoId}', [PagamentosController::class, 'show'])->name('pagamentos.show');
     Route::get('/pagamentos/edit/{pagamentoId}', [PagamentosController::class, 'edit'])->name('pagamentos.edit');

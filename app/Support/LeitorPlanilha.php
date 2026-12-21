@@ -26,7 +26,7 @@ class LeitorPlanilha
         $extensao = strtolower(pathinfo($nomeOriginal, PATHINFO_EXTENSION));
 
         $abas = match ($extensao) {
-            'xlsx' => $this->abasXlsx($caminho),
+            'xlsx', 'xlsm' => $this->abasXlsx($caminho),
             'csv', 'txt' => [$this->linhasCsv($caminho)],
             default => throw new RuntimeException('Formato não aceito. Envie a planilha em Excel (.xlsx) ou CSV.'),
         };
