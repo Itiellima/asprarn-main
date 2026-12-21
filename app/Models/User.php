@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Sanctum\HasApiTokens;
+use App\Models\Concerns\Auditavel;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -19,6 +20,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     use HasApiTokens;
+    use Auditavel;
     use HasRoles;
 
     /** @use HasFactory<\Database\Factories\UserFactory> */
@@ -77,6 +79,28 @@ class User extends Authenticatable
     public function associado()
     {
         return $this->belongsTo(Associado::class);
+    }
+
+    public function regional()
+    {
+        return $this->belongsTo(Regional::class);
+    }
+
+    /** Admin e presidente enxergam todas as regionais, mesmo se tiverem uma regional no cadastro */
+    public function veTodasRegionais(): bool
+    {
+        return $this->regional_id === null || $this->hasAnyRole(['admin', 'presidente']);
+    }
+
+    /** Id da regional a que o usuário está restrito, ou null se enxerga todas */
+    public function regionalRestrita(): ?int
+    {
+        return $this->veTodasRegionais() ? null : (int) $this->regional_id;
+    }
+
+    public function descricaoAuditoria(): string
+    {
+        return "{$this->name} ({$this->email})";
     }
 
     /**

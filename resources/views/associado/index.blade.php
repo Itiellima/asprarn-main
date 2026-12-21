@@ -86,6 +86,20 @@
                             </select>
                         </div>
 
+                        {{-- Regional --}}
+                        @if ($regionais->isNotEmpty())
+                            <div class="col-12 col-md-6 col-lg-2">
+                                <label for="regional" class="form-label">Regional</label>
+                                <select name="regional" id="regional" class="form-select">
+                                    <option value="">Todas</option>
+                                    @foreach ($regionais as $regional)
+                                        <option value="{{ $regional->id }}" @selected(request('regional') == $regional->id)>{{ $regional->nome }}</option>
+                                    @endforeach
+                                    <option value="sem" @selected(request('regional') === 'sem')>Sem regional</option>
+                                </select>
+                            </div>
+                        @endif
+
                         {{-- Situação --}}
                         <div class="col-12 col-md-6 col-lg-2">
                             <label for="situacao" class="form-label">

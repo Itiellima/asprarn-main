@@ -48,7 +48,10 @@ class CadastroController extends Controller
     {
         DB::beginTransaction();
         try {
-            $associado = Associado::create($request->only(AssociadoRequest::DADOS_PESSOAIS));
+            // Quem é de uma regional cadastra na própria regional (senão o associado some da lista dele)
+            $associado = new Associado($request->only(AssociadoRequest::DADOS_PESSOAIS));
+            $associado->regional_id = Auth::user()?->regionalRestrita();
+            $associado->save();
 
             Endereco::create($request->only(AssociadoRequest::ENDERECO) + ['associado_id' => $associado->id]);
             Contato::create($request->only(AssociadoRequest::CONTATO) + ['associado_id' => $associado->id]);
@@ -91,7 +94,7 @@ class CadastroController extends Controller
 
             $authUser = Auth::user();
 
-            if ($authUser && $authUser->hasRole('admin|moderador')) {
+            if ($authUser && $authUser->hasRole('presidente|admin|moderador')) {
                 return redirect(route('associado.show', $associado->id))->with('msg', 'Associado criado com sucesso');
             } elseif (!$authUser) {
                 // Cadastro público: leva ao login explicando como é o primeiro acesso

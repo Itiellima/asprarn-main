@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use LogicException;
+
+/**
+ * Registro de auditoria. Só é gravado: o sistema nunca altera nem apaga um registro.
+ * Quem grava é App\Services\AuditoriaService.
+ */
+class Auditoria extends Model
+{
+    protected $table = 'auditorias';
+
+    public const UPDATED_AT = null;
+
+    public const EVENTOS = [
+        'criado' => ['Criou', 'success'],
+        'alterado' => ['Alterou', 'primary'],
+        'excluido' => ['Excluiu', 'danger'],
+        'login' => ['Entrou no sistema', 'info'],
+        'logout' => ['Saiu do sistema', 'secondary'],
+        'login_falhou' => ['Tentativa de login falhou', 'warning'],
+        'senha_alterada' => ['Trocou a senha', 'info'],
+        'perfis_alterados' => ['Alterou perfis', 'primary'],
+        'aprovacao_solicitada' => ['Pediu autorização', 'warning'],
+        'aprovacao_aprovada' => ['Autorizou', 'success'],
+        'aprovacao_recusada' => ['Recusou', 'danger'],
+        'exportou' => ['Exportou dados', 'dark'],
+    ];
+
+    protected $guarded = ['id'];
+
+    protected $casts = [
+        'antes' => 'array',
+        'depois' => 'array',
+        'created_at' => 'datetime',
+    ];
+
+    protected static function booted(): void
+    {
+        static::updating(fn () => throw new LogicException('Registro de auditoria não pode ser alterado.'));
+        static::deleting(fn () => throw new LogicException('Registro de auditoria não pode ser apagado.'));
+    }
+
+    public function usuario()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function regional()
+    {
+        return $this->belongsTo(Regional::class);
+    }
+
+    public function eventoDescricao(): string
+    {
+        return self::EVENTOS[$this->evento][0] ?? $this->evento;
+    }
+
+    public function eventoCor(): string
+    {
+        return self::EVENTOS[$this->evento][1] ?? 'secondary';
+    }
+
+    /** Campos que mudaram: [campo => [antes, depois]] */
+    public function diferencas(): array
+    {
+        $antes = $this->antes ?? [];
+        $depois = $this->depois ?? [];
+        $campos = array_unique(array_merge(array_keys($antes), array_keys($depois)));
+
+        $resultado = [];
+        foreach ($campos as $campo) {
+            $resultado[$campo] = [$antes[$campo] ?? null, $depois[$campo] ?? null];
+        }
+
+        return $resultado;
+    }
+}

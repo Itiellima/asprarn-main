@@ -10,7 +10,7 @@
             <h1 style="color: #0a499c; font-size: 3rem; text-;">Clubes de Benefícios</h1>
         </div>
         @auth
-            @hasanyrole(['admin', 'moderador'])
+            @hasanyrole(['presidente', 'admin', 'moderador'])
                 <div class="m-3">
                     <a href="{{ route('beneficio.create') }}" class="btn btn-success">Adicionar benefício</a>
                     <a href="{{ route('beneficio.order') }}" class="btn btn-secondary">Altere a ordem dos benefícios</a>
@@ -29,7 +29,7 @@
                         <p class="card-text">Cobertura de assistência funerária.</p>
                         <a href="#" class="btn btn-primary">Ver mais</a>
                         @auth
-                            @hasanyrole(['admin', 'moderador'])
+                            @hasanyrole(['presidente', 'admin', 'moderador'])
                                 <a href="" class="btn btn-danger ms-2">Excluir</a>
                             @endhasanyrole
                         @endauth
@@ -84,7 +84,7 @@
                                     <div>
                                         {{-- <a href="#" class="btn btn-primary">Ver mais</a> --}}
                                         @auth
-                                            @hasanyrole(['admin', 'moderador'])
+                                            @hasanyrole(['presidente', 'admin', 'moderador'])
                                                 <form action="{{ route('beneficio.destroy', $beneficio->id) }}" method="POST">
                                                     @csrf
                                                     @method('DELETE')

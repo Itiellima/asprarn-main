@@ -28,6 +28,14 @@
                     <div class="alert alert-danger">{{ session('error') }}</div>
                 @endif
 
+                @if ($precisaAutorizacao)
+                    <div class="alert alert-info small">
+                        <i class="bi bi-shield-lock me-1"></i>
+                        Mudanças de perfil e de regional e a exclusão de usuários vão para a
+                        <a href="{{ route('aprovacoes.index') }}">autorização do presidente</a> antes de valer.
+                    </div>
+                @endif
+
                 {{-- Totais por perfil: clicar filtra a lista --}}
                 <div class="d-flex flex-wrap gap-2 mb-3">
                     <a href="{{ $filtro(null) }}"
@@ -90,6 +98,7 @@
                                     <th>Usuário</th>
                                     <th>Associado</th>
                                     <th>Perfis</th>
+                                    <th>Regional</th>
                                     <th class="text-end">Ações</th>
                                 </tr>
                             </thead>
@@ -172,6 +181,21 @@
                                                         {{ $ehVoceMesmo ? 'Você não pode remover o seu próprio perfil de admin.' : 'Único admin do sistema.' }}
                                                     </div>
                                                 @endif
+                                            </form>
+                                        </td>
+
+                                        <td>
+                                            <form action="{{ route('usuarios.updateRegional', $user->id) }}" method="POST">
+                                                @csrf
+                                                <select name="regional_id" class="form-select form-select-sm" style="min-width: 150px">
+                                                    <option value="">Todas (Sede)</option>
+                                                    @foreach ($regionais as $regional)
+                                                        <option value="{{ $regional->id }}" @selected($user->regional_id === $regional->id)>{{ $regional->nome }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-outline-primary mt-2">
+                                                    <i class="bi bi-floppy me-1"></i> Salvar regional
+                                                </button>
                                             </form>
                                         </td>
 

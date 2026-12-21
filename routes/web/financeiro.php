@@ -12,7 +12,7 @@ use App\Http\Controllers\Financeiro\PlanosController;
 use Illuminate\Support\Facades\Route;
 
 // Financeiro da associação: admin ou perfil financeiro
-Route::middleware(['auth', 'role:admin|financeiro'])->group(function () {
+Route::middleware(['auth', 'role:presidente|admin|financeiro'])->group(function () {
 
     //////////////////////////////// ********* MENSALIDADES DOS ASSOCIADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/importar-pagamentos', [ImportarPagamentosController::class, 'index'])->name('importar-pagamentos.index');

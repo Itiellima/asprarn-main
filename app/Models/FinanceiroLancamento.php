@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class FinanceiroLancamento extends Model
 {
+    use Auditavel;
+
     public const ORIGEM_MANUAL = 'manual';
     public const ORIGEM_PAGAMENTO = 'pagamento';
 

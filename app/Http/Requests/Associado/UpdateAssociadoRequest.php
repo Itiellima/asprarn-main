@@ -21,6 +21,8 @@ class UpdateAssociadoRequest extends AssociadoRequest
         $usuarioId = User::where('associado_id', $this->route('id'))->value('id');
         $regras['email'] = ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($usuarioId)];
 
+        $regras['regional_id'] = ['nullable', 'integer', Rule::exists('regionais', 'id')];
+
         return $regras;
     }
 

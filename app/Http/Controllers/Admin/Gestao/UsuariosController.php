@@ -9,11 +9,15 @@ use App\Models\User;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use App\Exceptions\AprovacaoException;
+use App\Models\Regional;
+use App\Services\AprovacaoService;
 
 class UsuariosController extends Controller
 {
     // Ordem de exibição (a mesma prioridade do dashboard) e o que cada perfil acessa
     public const PERFIS = [
+        'presidente' => ['cor' => 'dark', 'descricao' => 'Acesso total e autoriza as ações sensíveis (senha master)'],
         'admin' => ['cor' => 'danger', 'descricao' => 'Acesso total, inclusive usuários e diretoria'],
         'moderador' => ['cor' => 'warning', 'descricao' => 'Administrativo: associados, documentos, configurações'],
         'financeiro' => ['cor' => 'info', 'descricao' => 'Pagamentos, planos e gestão financeira'],
@@ -53,7 +57,10 @@ class UsuariosController extends Controller
         $totalUsuarios = User::count();
         $semPerfil = User::doesntHave('roles')->count();
 
-        return view('usuarios.index', compact('users', 'roles', 'search', 'perfil', 'perfis', 'totalUsuarios', 'semPerfil'));
+        $regionais = Regional::orderByDesc('matriz')->orderBy('nome')->get(['id', 'nome']);
+        $precisaAutorizacao = app(AprovacaoService::class)->precisaAutorizacao(Auth::user());
+
+        return view('usuarios.index', compact('users', 'roles', 'search', 'perfil', 'perfis', 'totalUsuarios', 'semPerfil', 'regionais', 'precisaAutorizacao'));
     }
 
     public function updateRole(Request $request, $id)
@@ -64,38 +71,56 @@ class UsuariosController extends Controller
         ]);
 
         $user = User::findOrFail($id);
-        $roles = $dados['roles'] ?? [];
+        $roles = array_values(array_unique($dados['roles'] ?? []));
 
-        if ($user->hasRole('admin') && !in_array('admin', $roles)) {
-            if ($user->is(Auth::user())) {
-                return redirect()->back()->with('error', 'Você não pode remover o seu próprio perfil de administrador.');
-            }
-
-            if ($this->ehUltimoAdmin($user)) {
-                return redirect()->back()->with('error', 'Este é o único administrador do sistema e não pode perder o perfil.');
-            }
+        if ($user->getRoleNames()->sort()->values()->all() === collect($roles)->sort()->values()->all()) {
+            return redirect()->back()->with('success', 'Nenhuma alteração nos perfis.');
         }
 
-        $user->syncRoles($roles);
+        $descricao = "alterar os perfis de {$user->name} para " . (implode(', ', $roles) ?: 'nenhum perfil');
 
-        return redirect()->back()->with('success', "Perfis de {$user->name} atualizados!");
+        return $this->executarOuSolicitar('usuario_perfis', ['user_id' => $user->id, 'roles' => $roles], $descricao);
+    }
+
+    public function updateRegional(Request $request, $id)
+    {
+        $dados = $request->validate([
+            'regional_id' => ['nullable', 'integer', Rule::exists('regionais', 'id')],
+        ]);
+
+        $user = User::findOrFail($id);
+        $regionalId = $dados['regional_id'] ?? null;
+
+        if ((int) $user->regional_id === (int) $regionalId) {
+            return redirect()->back()->with('success', 'Nenhuma alteração na regional.');
+        }
+
+        $nome = $regionalId ? Regional::find($regionalId)->nome : 'todas as regionais (Sede)';
+
+        return $this->executarOuSolicitar(
+            'usuario_regional',
+            ['user_id' => $user->id, 'regional_id' => $regionalId],
+            "vincular {$user->name} a {$nome}"
+        );
     }
 
     public function destroy($id)
     {
         $user = User::findOrFail($id);
 
-        if ($user->is(Auth::user())) {
-            return redirect()->back()->with('error', 'Você não pode apagar a sua própria conta por aqui.');
+        return $this->executarOuSolicitar('usuario_exclusao', ['user_id' => $user->id], "apagar o usuário {$user->name} ({$user->email})");
+    }
+
+    private function executarOuSolicitar(string $tipo, array $dados, string $descricao)
+    {
+        try {
+            $mensagem = app(AprovacaoService::class)
+                ->executarOuSolicitar($tipo, Auth::user(), $dados, $descricao, request('justificativa'));
+        } catch (AprovacaoException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
 
-        if ($this->ehUltimoAdmin($user)) {
-            return redirect()->back()->with('error', 'Este é o único administrador do sistema e não pode ser apagado.');
-        }
-
-        $user->delete();
-
-        return redirect()->back()->with('success', "Usuário {$user->name} apagado.");
+        return redirect()->back()->with('success', $mensagem);
     }
 
     public function resetPassword($id)
@@ -104,7 +129,7 @@ class UsuariosController extends Controller
         $usuario = User::with('associado')->findOrFail($id);
 
         // Só admin pode resetar a senha de outro admin
-        if ($usuario->hasRole('admin') && !$user->hasRole('admin')) {
+        if ($usuario->hasAnyRole(['admin', 'presidente']) && !$user->hasAnyRole(['admin', 'presidente'])) {
             return redirect()->back()->with('error', 'Apenas administradores podem resetar a senha de um administrador.');
         }
 
@@ -119,10 +144,5 @@ class UsuariosController extends Controller
         ])->save();
 
         return redirect()->back()->with('success', "Senha de {$usuario->name} resetada para o CPF do associado!");
-    }
-
-    private function ehUltimoAdmin(User $user): bool
-    {
-        return $user->hasRole('admin') && User::role('admin')->count() === 1;
     }
 }

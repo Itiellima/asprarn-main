@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Atendimento extends Model
 {
+    use Auditavel;
+
     public const DURACAO_MINUTOS = 30;
 
     public const ABERTO = 'aberto';

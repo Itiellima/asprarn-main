@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Model;
 
 class Plano extends Model
 {
+    use Auditavel;
+
     public function associados()
     {
         return $this->belongsToMany(Associado::class, 'associado_plano')

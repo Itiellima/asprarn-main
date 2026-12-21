@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use App\Services\Financeiro\LancamentoService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 class Pagamento extends Model
 {
+    use Auditavel;
+
     //
     protected $fillable = [
         'associado_id',
