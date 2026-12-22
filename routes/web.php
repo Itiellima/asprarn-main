@@ -8,6 +8,7 @@
 //   web/admin.php      -> login + admin ou moderador (e um bloco só para admin)
 //   web/financeiro.php -> login + admin ou financeiro
 //   web/diretoria.php  -> login + admin
+//   web/assinaturas.php -> gestores (presidentes, admin, moderador, financeiro); signatários veem e assinam os seus
 //   web/conselho.php   -> login + presidente, admin, financeiro ou Conselho Fiscal (prestação de contas)
 //
 // O teste tests/Feature/RotasProtegidasTest.php falha se uma rota ficar sem proteção
@@ -19,3 +20,4 @@ require __DIR__ . '/web/admin.php';
 require __DIR__ . '/web/financeiro.php';
 require __DIR__ . '/web/diretoria.php';
 require __DIR__ . '/web/conselho.php';
+require __DIR__ . '/web/assinaturas.php';

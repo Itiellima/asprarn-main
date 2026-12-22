@@ -322,6 +322,10 @@ class PrestacaoContasTest extends TestCase
         }
 
         $this->actingAs($presidente)->post("/prestacoes/{$p->id}/ciencia", ['senha' => 'senha-pres'])->assertSessionHas('success');
+
+        // Fase 4: dá para colher assinaturas digitais do documento, com os signatários já sugeridos
+        $this->actingAs($presidente)->get("/assinaturas/novo?prestacao={$p->id}")->assertOk()
+            ->assertSee('Prestação de contas – ' . $p->competenciaDescricao())->assertSee('Conselheiro Um');
         $this->assertTrue($p->assinaturasValidas()->where('papel', 'presidente_ciencia')->exists());
 
         $this->actingAs($this->c1)->get("/prestacoes/{$p->id}/imprimir")->assertOk()->assertSee('PRESTAÇÃO DE CONTAS')->assertSee($p->codigoVerificacao());

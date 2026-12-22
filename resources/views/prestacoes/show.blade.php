@@ -312,6 +312,26 @@
                     </div>
                 @endif
 
+                {{-- Fase 4: assinatura qualificada (RUK ou gov.br) do documento impresso --}}
+                @php $docsAssinatura = \App\Models\AssinaturaDocumento::where('origem_type', $p->getMorphClass())->where('origem_id', $p->id)->latest()->get(); @endphp
+                @if (\App\Services\Assinaturas\AssinaturaService::podeGerenciar(auth()->user()) && ($p->concluida() || $docsAssinatura->isNotEmpty()))
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header"><strong>Assinatura digital (RUK ou gov.br)</strong></div>
+                        <div class="card-body small">
+                            @foreach ($docsAssinatura as $d)
+                                <div class="mb-1"><a href="{{ route('assinaturas.show', $d) }}">{{ $d->titulo }}</a>
+                                    <span class="badge bg-{{ $d->statusCor() }}">{{ $d->statusDescricao() }}</span></div>
+                            @endforeach
+                            @if ($p->concluida())
+                                <a href="{{ route('assinaturas.create', ['prestacao' => $p->id]) }}" class="btn btn-outline-primary btn-sm mt-1">
+                                    <i class="bi bi-pen me-1"></i> Colher assinaturas digitais do documento
+                                </a>
+                                <div class="text-muted mt-1">Além das assinaturas internas acima, o PDF impresso pode ser assinado na RUK ou no gov.br.</div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
                 {{-- Ajuste em mês fechado: liberado com motivo pelo tesoureiro ou presidente, tudo auditado --}}
                 @if (($podeAjustar && in_array($p->status, \App\Models\PrestacaoContas::TRAVADAS, true)) || $p->ajustes->isNotEmpty())
                     <div class="card shadow-sm mb-4 {{ $p->ajusteAberto() ? 'border-warning' : '' }}">

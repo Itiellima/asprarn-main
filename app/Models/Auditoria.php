@@ -29,6 +29,7 @@ class Auditoria extends Model
         'aprovacao_recusada' => ['Recusou', 'danger'],
         'exportou' => ['Exportou dados', 'dark'],
         'assinou' => ['Assinou', 'success'],
+        'assinatura_enviada' => ['Enviou para assinatura', 'primary'],
         'ajuste_liberado' => ['Liberou ajuste em mês fechado', 'warning'],
         'ajuste_encerrado' => ['Encerrou ajuste em mês fechado', 'info'],
     ];

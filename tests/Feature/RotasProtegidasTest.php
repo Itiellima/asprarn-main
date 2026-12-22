@@ -48,6 +48,11 @@ class RotasProtegidasTest extends TestCase
         'DELETE associado/{associadoId}/picture-profile/destroy',
         'GET carteira-associados/{id}',
         'GET carteira-associados1/{id}',
+        // Assinaturas: o controller confere se o usuário é signatário do documento
+        'GET minhas-assinaturas',
+        'GET assinaturas/{assinatura}',
+        'GET assinaturas/{assinatura}/baixar/{versao}',
+        'POST assinaturas/{assinatura}/govbr/{signatario}',
     ];
 
     /** Rotas definidas pelo projeto (ignora as do Jetstream, Fortify, Livewire etc.) */

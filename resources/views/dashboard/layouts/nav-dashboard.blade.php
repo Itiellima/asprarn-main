@@ -172,6 +172,7 @@
                             </a>
                         </li>
                         <li><a href="{{ route('relatorios.movimentacao') }}" class="dropdown-item">Filiações e desfiliações</a></li>
+                        <li><a href="{{ route('assinaturas.index') }}" class="dropdown-item">Assinaturas de documentos</a></li>
                         @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><hr class="dropdown-divider"></li>
                             <li><a href="{{ route('auditoria.index') }}" class="dropdown-item">Auditoria</a></li>
@@ -184,6 +185,15 @@
         @endhasanyrole
 
     </div>
+
+    {{-- Documentos esperando a assinatura (gov.br) do usuário logado --}}
+    @php $paraAssinar = app(\App\Services\Assinaturas\AssinaturaService::class)->pendentesDoUsuario(auth()->user())->count(); @endphp
+    @if ($paraAssinar > 0)
+        <div class="alert alert-warning d-flex justify-content-between align-items-center mt-3 mb-0 py-2">
+            <span><i class="bi bi-pen me-1"></i> {{ $paraAssinar }} documento(s) esperando a sua assinatura.</span>
+            <a href="{{ route('assinaturas.minhas') }}" class="btn btn-sm btn-warning">Assinar</a>
+        </div>
+    @endif
 @endauth
 
 </div>

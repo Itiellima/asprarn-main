@@ -45,4 +45,16 @@ return [
         'user_id' => env('INSTAGRAM_USER_ID'),
     ],
 
+    /*
+     * Ruk SiGN (assinatura digital). A chave fica SÓ no .env do servidor, nunca no banco nem no código.
+     * Documentação: https://sign-server-simba.ruk.com.br/docs/
+     * RUK_SIGN_CONTA: "user" (chave de usuário) ou "customer" (chave de empresa) – define as rotas de consulta.
+     */
+    'ruk_sign' => [
+        'url' => env('RUK_SIGN_URL', 'https://sign-server-simba.ruk.com.br'),
+        'key' => env('RUK_SIGN_API_KEY'),
+        'conta' => env('RUK_SIGN_CONTA', 'user'),
+        'timeout' => (int) env('RUK_SIGN_TIMEOUT', 60),
+    ],
+
 ];
