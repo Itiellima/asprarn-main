@@ -17,6 +17,10 @@ class LancamentoService
 {
     public function criar(array $dados): FinanceiroLancamento
     {
+        if (($dados['situacao'] ?? null) === 'pago') {
+            $this->exigirMesAberto($dados['data_pagamento'] ?? null);
+        }
+
         return FinanceiroLancamento::create($this->prepararDados($dados) + [
             'origem' => FinanceiroLancamento::ORIGEM_MANUAL,
         ]);
@@ -25,6 +29,7 @@ class LancamentoService
     public function atualizar(FinanceiroLancamento $lancamento, array $dados): FinanceiroLancamento
     {
         $this->impedirAlteracaoDePagamento($lancamento);
+        $this->exigirMesAberto($lancamento->data_pagamento);
 
         // Situação e data de pagamento só mudam por pagar()/reabrir()/cancelar()
         unset($dados['situacao'], $dados['data_pagamento']);
@@ -37,17 +42,20 @@ class LancamentoService
     public function excluir(FinanceiroLancamento $lancamento): void
     {
         $this->impedirAlteracaoDePagamento($lancamento);
+        $this->exigirMesAberto($lancamento->data_pagamento);
 
         $lancamento->delete();
     }
 
     public function pagar(FinanceiroLancamento $lancamento, $dataPagamento): FinanceiroLancamento
     {
-        $this->impedirAlteracaoDePagamento($lancamento);
+        $this->impedirAlteracaoDePagamento($lancamento, permitirBaixaDaFolha: true);
 
         if ($lancamento->situacao === 'cancelado') {
             throw new DomainException('Um lançamento cancelado não pode ser pago.');
         }
+
+        $this->exigirMesAberto($dataPagamento);
 
         $lancamento->update([
             'situacao' => 'pago',
@@ -60,7 +68,8 @@ class LancamentoService
     // Desfaz o pagamento: volta a ser pendente e sai do saldo
     public function reabrir(FinanceiroLancamento $lancamento): FinanceiroLancamento
     {
-        $this->impedirAlteracaoDePagamento($lancamento);
+        $this->impedirAlteracaoDePagamento($lancamento, permitirBaixaDaFolha: true);
+        $this->exigirMesAberto($lancamento->data_pagamento);
 
         $lancamento->update(['situacao' => 'pendente', 'data_pagamento' => null]);
 
@@ -70,6 +79,7 @@ class LancamentoService
     public function cancelar(FinanceiroLancamento $lancamento): FinanceiroLancamento
     {
         $this->impedirAlteracaoDePagamento($lancamento);
+        $this->exigirMesAberto($lancamento->data_pagamento);
 
         $lancamento->update(['situacao' => 'cancelado', 'data_pagamento' => null]);
 
@@ -164,10 +174,29 @@ class LancamentoService
         return $dados;
     }
 
-    private function impedirAlteracaoDePagamento(FinanceiroLancamento $lancamento): void
+    /** Mês com prestação de contas enviada ou aprovada não aceita mudança no que foi pago nele */
+    public function exigirMesAberto($data): void
     {
+        if ($data && app(PrestacaoContasService::class)->mesTravado($data)) {
+            throw new DomainException('O mês de ' . Carbon::parse($data)->format('m/Y')
+                . ' já foi enviado ao Conselho Fiscal na prestação de contas e está fechado. Lance o ajuste no mês atual.');
+        }
+    }
+
+    /**
+     * Lançamento gerado por pagamento ou pela folha não se altera pelo financeiro.
+     * Exceção: dar ou desfazer a baixa do repasse em atraso da folha (quando o governo paga).
+     */
+    private function impedirAlteracaoDePagamento(FinanceiroLancamento $lancamento, bool $permitirBaixaDaFolha = false): void
+    {
+        if ($permitirBaixaDaFolha && $lancamento->origem === FinanceiroLancamento::ORIGEM_FOLHA && $lancamento->categoria_nome === 'Repasse em atraso (Governo do RN)') {
+            return;
+        }
+
         if ($lancamento->veioDePagamento()) {
-            throw new DomainException('Este lançamento foi gerado por um pagamento de associado. Altere-o pela tela de pagamentos.');
+            throw new DomainException($lancamento->origem === FinanceiroLancamento::ORIGEM_FOLHA
+                ? 'Este lançamento foi gerado pela folha de consignações e não pode ser alterado aqui.'
+                : 'Este lançamento foi gerado por um pagamento de associado. Altere-o pela tela de pagamentos.');
         }
     }
 }

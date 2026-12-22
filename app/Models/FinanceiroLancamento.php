@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -12,8 +13,12 @@ use Illuminate\Database\Eloquent\Model;
  */
 class FinanceiroLancamento extends Model
 {
+    use Auditavel;
+
     public const ORIGEM_MANUAL = 'manual';
     public const ORIGEM_PAGAMENTO = 'pagamento';
+    // Gerado pela confirmação da folha de consignações do governo (retenção, CPFs sem cadastro)
+    public const ORIGEM_FOLHA = 'folha_consignacao';
 
     protected $table = 'financeiro_lancamentos';
 
@@ -76,6 +81,6 @@ class FinanceiroLancamento extends Model
     // Gerado por um pagamento de mensalidade: deve ser editado pelo pagamento, não pelo financeiro
     public function veioDePagamento(): bool
     {
-        return $this->origem === self::ORIGEM_PAGAMENTO;
+        return in_array($this->origem, [self::ORIGEM_PAGAMENTO, self::ORIGEM_FOLHA], true);
     }
 }

@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Model;
 
 class PrestadorDeServicoAutonomo extends Model
 {
+    use Auditavel;
+
 
     protected $table = 'prestador_de_servicos_autonomos';
 

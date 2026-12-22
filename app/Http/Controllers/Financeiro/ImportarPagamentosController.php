@@ -60,6 +60,8 @@ class ImportarPagamentosController extends Controller
                 $request->input('data_pagamento') ?: now()->toDateString(),
                 $request->input('observacao')
             );
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         } catch (\Throwable $e) {
             report($e);
 

@@ -33,3 +33,9 @@ Route::get('/api/cidades/{uf}', [CadastroController::class, 'cidades']);
 //////////////////////////////// ********* VERIFICAÇÃO DA CARTEIRINHA ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
 // Endereço impresso no QR code das carteirinhas: nunca mudar
 Route::get('/carteira-associado-verificacao/{id}', [CarteirinhaController::class, 'validar'])->name('validar-carteirinha');
+
+// Conferência pública da assinatura de uma prestação de contas (pelo código impresso no documento)
+Route::get('/verificar-assinatura/{codigo}', [\App\Http\Controllers\Financeiro\PrestacaoContasController::class, 'verificar'])
+    ->where('codigo', '[A-Za-z0-9-]{4,20}')
+    ->middleware('throttle:30,1') // evita testar códigos em massa
+    ->name('prestacoes.verificar');

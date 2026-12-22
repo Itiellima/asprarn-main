@@ -50,6 +50,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Obriga a trocar a senha padrão (CPF) antes de usar o sistema
         $middleware->web(append: [
             \App\Http\Middleware\ExigirTrocaDeSenha::class,
+            // Presidente precisa da verificação em duas etapas (ele autoriza as ações sensíveis)
+            \App\Http\Middleware\ExigirDoisFatoresPresidente::class,
+            // Tempo de uso do sistema por pessoa (relatório de acessos)
+            \App\Http\Middleware\RegistrarAtividade::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

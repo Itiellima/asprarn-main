@@ -28,3 +28,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/carteira-associados/{id}', [CarteirinhaController::class, 'horizontal'])->name('carteira-associados');
     Route::get('/carteira-associados1/{id}', [CarteirinhaController::class, 'vertical'])->name('carteira-associados-vertical');
 });
+
+// Transparência: números aprovados pelo Conselho Fiscal, para associados e equipe
+Route::middleware(['auth', 'role:associado|presidente|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
+    Route::get('/transparencia', [\App\Http\Controllers\Associado\TransparenciaController::class, 'index'])->name('transparencia.index');
+});

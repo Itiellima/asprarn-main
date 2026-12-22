@@ -26,7 +26,7 @@
 
         @auth
             <p>Bem vindo: <strong>{{ auth()->user()->name }}</strong></p>
-            @hasanyrole('admin|moderador|associado|user')
+            @hasanyrole('presidente|admin|moderador|associado|user')
                 <p><strong>Any Role</strong></p>
             @endhasanyrole
 

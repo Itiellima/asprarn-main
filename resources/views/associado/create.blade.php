@@ -409,6 +409,20 @@
                                     @endforeach
                                 </select>
                             </div>
+                            @if ($associado->id && isset($regionais) && auth()->user()?->veTodasRegionais())
+                                <div class="mb-3 col-md-4 col-sm-6">
+                                    <label for="regional_id" class="form-label">Regional:</label>
+                                    <select class="form-select" name="regional_id" id="regional_id">
+                                        <option value="">Sem regional</option>
+                                        @foreach ($regionais as $regional)
+                                            <option value="{{ $regional->id }}"
+                                                {{ (string) old('regional_id', $associado->regional_id) === (string) $regional->id ? 'selected' : '' }}>
+                                                {{ $regional->nome }}{{ $regional->ativo ? '' : ' (inativa)' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endif
                         </div>
 
                         {{-- Dependentes e Observações --}}
@@ -453,7 +467,7 @@
                 </fieldset>
                 <div class="container row mt-3 justify-content-end">
 
-                    @hasanyrole('admin|moderador')
+                    @hasanyrole('presidente|admin|moderador')
 
                         @if ($associado->id)
                             <div class="d-flex gap-2 justify-content-end">

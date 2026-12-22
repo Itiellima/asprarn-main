@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
+use App\Models\Scopes\RegionalScope;
 use Illuminate\Database\Eloquent\Model;
 
 class Associado extends Model
 {
+    use Auditavel;
+
     // Um associado pertence a um usuario
     protected $fillable = [
         'nome',
@@ -30,7 +34,22 @@ class Associado extends Model
     protected $casts = [
         'dt_nasc' => 'date',
         'dt_inclusao' => 'date',
+        // Preenchido só pela desfiliação (MovimentacaoAssociadoService), nunca pelo formulário
+        'desfiliado_em' => 'date',
     ];
+
+    public function regional()
+    {
+        return $this->belongsTo(Regional::class);
+    }
+
+    public function descricaoAuditoria(): string
+    {
+        $cpf = preg_replace('/\D/', '', (string) $this->cpf);
+        $cpf = strlen($cpf) === 11 ? '***.' . substr($cpf, 3, 3) . '.' . substr($cpf, 6, 3) . '-**' : '';
+
+        return trim("{$this->nome} {$cpf}");
+    }
 
     public function user()
     {
@@ -95,6 +114,21 @@ class Associado extends Model
 
     protected static function booted()
     {
+        // Usuário de regional só enxerga os associados da própria regional
+        static::addGlobalScope('regional', new RegionalScope());
+
+        // Todo associado novo entra no relatório de filiações
+        static::created(function ($associado) {
+            app(\App\Services\MovimentacaoAssociadoService::class)->registrar(
+                $associado,
+                \App\Models\MovimentacaoAssociado::FILIACAO,
+                $associado->dt_inclusao ?? now(),
+                null,
+                null,
+                'cadastro'
+            );
+        });
+
         static::deleting(function ($associado) {
             // Apaga as pastas pelo Eloquent (e não só pelo cascade do banco)
             // para os documentos também serem removidos do armazenamento

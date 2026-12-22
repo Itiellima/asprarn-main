@@ -11,7 +11,7 @@
         </div>
 
         @auth
-            @hasanyrole(['admin', 'moderador'])
+            @hasanyrole(['presidente', 'admin', 'moderador'])
                 <div class="m-3">
                     <a href="{{ route('beneficio.create') }}" class="btn btn-success">Adicionar benefício</a>
                 </div>
@@ -69,7 +69,7 @@
                                     </div>
                                     <div>
                                         @auth
-                                            @hasanyrole(['admin', 'moderador'])
+                                            @hasanyrole(['presidente', 'admin', 'moderador'])
                                                 <a href="{{ route('beneficio.edit', $beneficio->id) }}"
                                                     class="btn btn-danger m-2">Editar</a>
                                             @endhasanyrole
@@ -87,7 +87,7 @@
 
                 {{-- Botão salvar --}}
                 @auth
-                    @hasanyrole('admin|moderador')
+                    @hasanyrole('presidente|admin|moderador')
                         <button type="submit" class="btn btn-primary mt-3">Salvar ordem</button>
                     @endhasanyrole
                 @endauth

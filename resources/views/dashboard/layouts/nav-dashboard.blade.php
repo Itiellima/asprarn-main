@@ -25,13 +25,38 @@
             </div>
         @endif
 
+        @if (auth()->user()->hasRole('associado') && auth()->user()->associado_id)
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('meus-protocolos.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-folder2-open me-1"></i> Meus protocolos
+                </a>
+            </div>
+        @endif
+
+        {{-- Protocolo ASPRA: a caixa mostra quantos processos chegaram aos setores do usuário e ainda não foram recebidos --}}
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal')
+            @php
+                $setoresProtocolo = auth()->user()->unidadesProtocolo()->pluck('protocolo_unidades.id');
+                $protocoloNovos = $setoresProtocolo->isEmpty() ? 0 : \Illuminate\Support\Facades\DB::table('protocolo_processo_unidade')
+                    ->whereIn('unidade_id', $setoresProtocolo)->whereNull('recebido_em')->count();
+            @endphp
+            @if ($setoresProtocolo->isNotEmpty() || auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin']))
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <a href="{{ route('protocolo.index') }}" class="btn btn-primary w-100">
+                        <i class="bi bi-folder2-open me-1"></i> Protocolo
+                        @if ($protocoloNovos > 0)<span class="badge bg-warning text-dark ms-1">{{ $protocoloNovos }}</span>@endif
+                    </a>
+                </div>
+            @endif
+        @endhasanyrole
+
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('profile.show') }}" class="btn btn-primary w-100">
                 <i class="bi bi-person-gear me-1"></i> Perfil
             </a>
         </div>
 
-        @hasanyrole('admin|moderador')
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador')
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('associado.index') }}" class="btn btn-primary w-100">
                     <i class="bi bi-people me-1"></i> Associados
@@ -54,15 +79,15 @@
             </div>
         @endhasanyrole
 
-        @role('admin')
+        @hasanyrole('presidente|presidente_deliberativo|admin')
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('diretoria.index') }}" class="btn btn-primary w-100">
                     <i class="bi bi-bank me-1"></i> Diretorias
                 </a>
             </div>
-        @endrole
+        @endhasanyrole
 
-        @hasanyrole('admin|financeiro')
+        @hasanyrole('presidente|presidente_deliberativo|admin|financeiro')
             {{-- Financeiro --}}
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
@@ -72,15 +97,43 @@
 
                     <ul class="dropdown-menu w-100">
                         <li><a href="{{ route('financeiro.index') }}" class="dropdown-item">Gestão Financeira</a></li>
-                        <li><a href="{{ route('importar-pagamentos.index') }}" class="dropdown-item">Importar Pagamentos</a></li>
+                        <li><a href="{{ route('folhas.index') }}" class="dropdown-item">Folha de consignações (governo)</a></li>
+                        {{-- "Importar Pagamentos" (CSV antigo) saiu do menu: a Folha de consignações faz o mesmo com conferência.
+                             A tela ainda existe em /importar-pagamentos; remover de vez depois de algumas folhas confirmadas. --}}
                         <li><a href="{{ route('pagamentos.index') }}" class="dropdown-item">Pagamentos</a></li>
                         <li><a href="{{ route('planos.index') }}" class="dropdown-item">Planos</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a href="{{ route('financeiro.relatorios.resultado') }}" class="dropdown-item">Resultado do período</a></li>
+                        <li><a href="{{ route('financeiro.relatorios.fluxo') }}" class="dropdown-item">Fluxo de caixa</a></li>
                     </ul>
                 </div>
             </div>
         @endhasanyrole
 
-        @hasanyrole('admin|moderador')
+        @hasanyrole('presidente|presidente_deliberativo|admin|financeiro|conselho_fiscal')
+            {{-- Prestação de contas ao Conselho Fiscal --}}
+            @php
+                $prestacoesAbertas = \App\Models\PrestacaoContas::where('status', \App\Models\PrestacaoContas::EM_ANALISE)->count();
+            @endphp
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('prestacoes.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-journal-check me-1"></i> Prestação de contas
+                    @if ($prestacoesAbertas > 0)
+                        <span class="badge bg-warning text-dark ms-1" title="Em análise pelo Conselho Fiscal">{{ $prestacoesAbertas }}</span>
+                    @endif
+                </a>
+            </div>
+        @endhasanyrole
+
+        @hasanyrole('associado|conselho_fiscal')
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('transparencia.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-pie-chart me-1"></i> Transparência
+                </a>
+            </div>
+        @endhasanyrole
+
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador')
             {{-- Gestão --}}
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
@@ -106,9 +159,9 @@
                     <ul class="dropdown-menu w-100">
                         <li><a href="{{ route('sorteios.index') }}" class="dropdown-item">Sorteios</a></li>
                         <li><a href="{{ route('automacoes.index') }}" class="dropdown-item">Mensagens WhatsApp</a></li>
-                        @role('admin')
+                        @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><a href="{{ route('usuarios.index') }}" class="dropdown-item">Controle de Acesso</a></li>
-                        @endrole
+                        @endhasanyrole
                         <li><a href="{{ route('posts.index') }}" class="dropdown-item">Comunicação</a></li>
                         <li><a href="{{ route('banner.create') }}" class="dropdown-item">Banner</a></li>
                         <li><a href="{{ route('configuracoes.index') }}" class="dropdown-item">Configurações</a></li>
@@ -118,9 +171,54 @@
                     </ul>
                 </div>
             </div>
+
+            {{-- Controle: autorizações do presidente, auditoria, acessos e regionais --}}
+            @php
+                $pedidosPendentes = auth()->user()->autorizaSozinho()
+                    ? \App\Models\Aprovacao::pendentes()->count()
+                    : \App\Models\Aprovacao::pendentes()->where('solicitado_por', auth()->id())->count();
+            @endphp
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="dropdown">
+                    <button class="btn btn-primary dropdown-toggle w-100" data-bs-toggle="dropdown">
+                        <i class="bi bi-shield-check me-1"></i> Controle
+                        @if ($pedidosPendentes > 0)
+                            <span class="badge bg-warning text-dark ms-1">{{ $pedidosPendentes }}</span>
+                        @endif
+                    </button>
+
+                    <ul class="dropdown-menu w-100">
+                        <li>
+                            <a href="{{ route('aprovacoes.index') }}" class="dropdown-item d-flex justify-content-between">
+                                Autorizações
+                                @if ($pedidosPendentes > 0)
+                                    <span class="badge bg-warning text-dark">{{ $pedidosPendentes }}</span>
+                                @endif
+                            </a>
+                        </li>
+                        <li><a href="{{ route('relatorios.movimentacao') }}" class="dropdown-item">Filiações e desfiliações</a></li>
+                        <li><a href="{{ route('assinaturas.index') }}" class="dropdown-item">Assinaturas de documentos</a></li>
+                        @hasanyrole('presidente|presidente_deliberativo|admin')
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a href="{{ route('auditoria.index') }}" class="dropdown-item">Auditoria</a></li>
+                            <li><a href="{{ route('auditoria.acessos') }}" class="dropdown-item">Acessos ao sistema</a></li>
+                            <li><a href="{{ route('regionais.index') }}" class="dropdown-item">Regionais</a></li>
+                        @endhasanyrole
+                    </ul>
+                </div>
+            </div>
         @endhasanyrole
 
     </div>
+
+    {{-- Documentos esperando a assinatura (gov.br) do usuário logado --}}
+    @php $paraAssinar = app(\App\Services\Assinaturas\AssinaturaService::class)->pendentesDoUsuario(auth()->user())->count(); @endphp
+    @if ($paraAssinar > 0)
+        <div class="alert alert-warning d-flex justify-content-between align-items-center mt-3 mb-0 py-2">
+            <span><i class="bi bi-pen me-1"></i> {{ $paraAssinar }} documento(s) esperando a sua assinatura.</span>
+            <a href="{{ route('assinaturas.minhas') }}" class="btn btn-sm btn-warning">Assinar</a>
+        </div>
+    @endif
 @endauth
 
 </div>

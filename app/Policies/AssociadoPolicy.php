@@ -30,7 +30,7 @@ class AssociadoPolicy
 
     private function somenteDonoOuGestor(User $user, Associado $associado): Response
     {
-        if ($user->hasRole(['admin', 'moderador'])) {
+        if ($user->hasRole(['presidente', 'presidente_deliberativo', 'admin', 'moderador'])) {
             return Response::allow();
         }
 

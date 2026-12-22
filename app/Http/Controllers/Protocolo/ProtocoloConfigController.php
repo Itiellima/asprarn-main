@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Http\Controllers\Protocolo;
+
+use App\Http\Controllers\Controller;
+use App\Models\ProtocoloProcesso;
+use App\Models\ProtocoloTipo;
+use App\Models\ProtocoloUnidade;
+use App\Models\Regional;
+use App\Models\User;
+use App\Services\AuditoriaService;
+use App\Services\Protocolo\ProtocoloService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+/** Configuração do protocolo: setores, quem trabalha em cada um e tipos de processo */
+class ProtocoloConfigController extends Controller
+{
+    public function index()
+    {
+        return view('protocolo.config', [
+            'unidades' => ProtocoloUnidade::with('usuarios:id,name', 'regional:id,nome')->orderBy('sigla')->get(),
+            'tipos' => ProtocoloTipo::with('unidadeInicial')->orderBy('nome')->get(),
+            'equipe' => $this->equipe()->with('roles:id,name', 'unidadesProtocolo:protocolo_unidades.id')->orderBy('name')->get(['users.id', 'users.name']),
+            'regionais' => Regional::orderBy('nome')->get(['id', 'nome']),
+        ]);
+    }
+
+    /**
+     * Quadro "Pessoas × Setores": membros[user_id][] = ids dos setores marcados.
+     * "pessoas[]" lista quem estava no quadro, para saber quem ficou sem nenhuma caixa marcada.
+     */
+    public function salvarMembros(Request $request, AuditoriaService $auditoria)
+    {
+        $dados = $request->validate([
+            'pessoas' => ['required', 'array'],
+            'pessoas.*' => ['integer'],
+            'membros' => ['nullable', 'array'],
+            'membros.*' => ['array'],
+            'membros.*.*' => ['integer'],
+        ]);
+
+        // Só quem pode aparecer no quadro: a equipe, ou quem já é membro (para poder tirar)
+        $pessoas = $this->equipe()->whereIn('users.id', $dados['pessoas'])->with('unidadesProtocolo:protocolo_unidades.id')->get(['users.id', 'users.name']);
+        $setores = ProtocoloUnidade::pluck('sigla', 'id');
+        $mudancas = 0;
+
+        DB::transaction(function () use ($pessoas, $dados, $setores, $auditoria, &$mudancas) {
+            foreach ($pessoas as $pessoa) {
+                $marcados = collect($dados['membros'][$pessoa->id] ?? [])->map(fn ($id) => (int) $id)
+                    ->filter(fn ($id) => $setores->has($id))->unique()->values();
+                $atuais = $pessoa->unidadesProtocolo->pluck('id');
+
+                $entrar = $marcados->diff($atuais);
+                $sair = $atuais->diff($marcados);
+                if ($entrar->isEmpty() && $sair->isEmpty()) {
+                    continue;
+                }
+
+                $pessoa->unidadesProtocolo()->attach($entrar->all());
+                $pessoa->unidadesProtocolo()->detach($sair->all());
+
+                foreach ([['setor_incluido', $entrar, 'incluído no'], ['setor_removido', $sair, 'retirado do']] as [$evento, $ids, $texto]) {
+                    foreach ($ids as $id) {
+                        $mudancas++;
+                        $auditoria->registrar($evento, [
+                            'recurso_tipo' => 'User',
+                            'recurso_id' => $pessoa->id,
+                            'recurso_descricao' => "{$pessoa->name} {$texto} setor {$setores[$id]} do Protocolo",
+                        ]);
+                    }
+                }
+            }
+        });
+
+        return back()->with('success', $mudancas ? "Setores atualizados ({$mudancas} alteração(ões))." : 'Nenhuma alteração nos setores.');
+    }
+
+    /** Quem pode trabalhar no Protocolo (tem um perfil da equipe) e quem já está em algum setor */
+    private function equipe()
+    {
+        return User::query()->where(fn ($q) => $q
+            ->whereHas('roles', fn ($r) => $r->whereIn('name', ProtocoloService::PERFIS_EQUIPE))
+            ->orWhereHas('unidadesProtocolo'));
+    }
+
+    public function salvarUnidade(Request $request, ?ProtocoloUnidade $unidade = null)
+    {
+        $dados = $request->validate([
+            'sigla' => ['required', 'string', 'max:20', Rule::unique('protocolo_unidades', 'sigla')->ignore($unidade?->id)],
+            'nome' => ['required', 'string', 'max:150'],
+            'regional_id' => ['nullable', 'integer', 'exists:regionais,id'],
+            'recebe_do_associado' => ['nullable', 'boolean'],
+            'ativa' => ['nullable', 'boolean'],
+        ]);
+
+        $dados['sigla'] = mb_strtoupper($dados['sigla']);
+        $dados['recebe_do_associado'] = (bool) ($dados['recebe_do_associado'] ?? false);
+        $dados['ativa'] = (bool) ($dados['ativa'] ?? !$unidade);
+
+        if ($unidade && !$dados['ativa'] && ProtocoloProcesso::whereHas('abertoEm', fn ($q) => $q->whereKey($unidade->id))->exists()) {
+            return back()->with('error', "O setor {$unidade->sigla} ainda tem processos abertos. Envie ou conclua antes de desativar.");
+        }
+
+        // Os membros se escolhem no quadro "Pessoas × Setores"; salvar o setor não mexe neles
+        $unidade ? $unidade->update($dados) : $unidade = ProtocoloUnidade::create($dados);
+
+        return back()->with('success', "Setor {$unidade->sigla} salvo." . ($unidade->wasRecentlyCreated ? ' Marque quem trabalha nele no quadro "Pessoas × Setores".' : ''));
+    }
+
+    public function salvarTipo(Request $request, ?ProtocoloTipo $tipo = null)
+    {
+        $dados = $request->validate([
+            'nome' => ['required', 'string', 'max:150'],
+            'prazo_dias' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'associado_pode_abrir' => ['nullable', 'boolean'],
+            'nivel_acesso_padrao' => ['required', Rule::in(array_keys(ProtocoloProcesso::NIVEIS))],
+            'unidade_inicial_id' => ['nullable', 'integer', 'exists:protocolo_unidades,id'],
+            'ativo' => ['nullable', 'boolean'],
+        ]);
+        $dados['associado_pode_abrir'] = (bool) ($dados['associado_pode_abrir'] ?? false);
+        $dados['ativo'] = (bool) ($dados['ativo'] ?? !$tipo);
+
+        $tipo ? $tipo->update($dados) : ProtocoloTipo::create($dados);
+
+        return back()->with('success', 'Tipo de processo salvo.');
+    }
+}

@@ -5,14 +5,16 @@ use App\Http\Controllers\Financeiro\ContasBancariasController;
 use App\Http\Controllers\Financeiro\ContasController;
 use App\Http\Controllers\Financeiro\ExtratoController;
 use App\Http\Controllers\Financeiro\FinanceiroController;
+use App\Http\Controllers\Financeiro\FolhaConsignacaoController;
 use App\Http\Controllers\Financeiro\ImportarPagamentosController;
 use App\Http\Controllers\Financeiro\LancamentosController;
 use App\Http\Controllers\Financeiro\PagamentosController;
 use App\Http\Controllers\Financeiro\PlanosController;
+use App\Http\Controllers\Financeiro\RelatoriosFinanceirosController;
 use Illuminate\Support\Facades\Route;
 
 // Financeiro da associação: admin ou perfil financeiro
-Route::middleware(['auth', 'role:admin|financeiro'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financeiro'])->group(function () {
 
     //////////////////////////////// ********* MENSALIDADES DOS ASSOCIADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/importar-pagamentos', [ImportarPagamentosController::class, 'index'])->name('importar-pagamentos.index');
@@ -26,6 +28,14 @@ Route::middleware(['auth', 'role:admin|financeiro'])->group(function () {
     Route::get('/pagamentos/create/{associadoId}', [PagamentosController::class, 'create'])->name('pagamentos.create');
     Route::post('/pagamentos/store/{associadoId}', [PagamentosController::class, 'store'])->name('pagamentos.store');
     Route::delete('/pagamentos/destroy/{pagamentoId}', [PagamentosController::class, 'destroy'])->name('pagamentos.destroy');
+
+    //////////////////////////////// ********* FOLHA DE CONSIGNAÇÕES (GOVERNO DO RN) ********* \\\\\\\\\\\\\\\\\\\
+    Route::get('/folhas', [FolhaConsignacaoController::class, 'index'])->name('folhas.index');
+    Route::get('/folhas/importar', [FolhaConsignacaoController::class, 'create'])->name('folhas.create');
+    Route::post('/folhas', [FolhaConsignacaoController::class, 'store'])->name('folhas.store');
+    Route::get('/folhas/{folha}', [FolhaConsignacaoController::class, 'show'])->whereNumber('folha')->name('folhas.show');
+    Route::post('/folhas/{folha}/confirmar', [FolhaConsignacaoController::class, 'confirmar'])->name('folhas.confirmar');
+    Route::delete('/folhas/{folha}', [FolhaConsignacaoController::class, 'destroy'])->name('folhas.destroy');
 
     //////////////////////////////// ********* PLANOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/planos/index', [PlanosController::class, 'index'])->name('planos.index');
@@ -75,4 +85,8 @@ Route::middleware(['auth', 'role:admin|financeiro'])->group(function () {
     Route::put('/financeiro/lancamentos/{id}/cancelar-recebimento', [LancamentosController::class, 'cancelarRecebimento'])->name('financeiro.lancamentos.cancelar-recebimento');
 
     Route::get('/financeiro/extrato', [ExtratoController::class, 'index'])->name('financeiro.extrato');
+
+    //////////////////////////////// ********* RELATÓRIOS ********* \\\\\\\\\\\\\\\\\\\
+    Route::get('/financeiro/relatorios/resultado', [RelatoriosFinanceirosController::class, 'resultado'])->name('financeiro.relatorios.resultado');
+    Route::get('/financeiro/relatorios/fluxo-de-caixa', [RelatoriosFinanceirosController::class, 'fluxo'])->name('financeiro.relatorios.fluxo');
 });

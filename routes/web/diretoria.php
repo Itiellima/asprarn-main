@@ -6,7 +6,7 @@ use App\Http\Controllers\Diretoria\MembroController;
 use Illuminate\Support\Facades\Route;
 
 // Diretoria, funções e membros: somente admin
-Route::middleware(['auth', 'role:admin'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
 
     Route::get('/diretoria', [DiretoriaController::class, 'index'])->name('diretoria.index');
     Route::get('/diretoria/create', [DiretoriaController::class, 'create'])->name('diretoria.create');

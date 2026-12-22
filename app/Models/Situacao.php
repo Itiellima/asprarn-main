@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Model;
 
 class Situacao extends Model
 {
+    use Auditavel;
+
 
     public function associados()
     {

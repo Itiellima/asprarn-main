@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\Gestao\ComoNosEncontrouController;
 use App\Http\Controllers\Admin\Gestao\ConfiguracoesController;
 use App\Http\Controllers\Admin\Gestao\EmpresaController;
 use App\Http\Controllers\Admin\Gestao\FuncionarioController;
+use App\Http\Controllers\Admin\Gestao\MovimentacaoAssociadosController;
 use App\Http\Controllers\Admin\Gestao\NotificacaoController;
 use App\Http\Controllers\Admin\Gestao\OpmController;
 use App\Http\Controllers\Admin\Gestao\PrestadorDeServicosController;
@@ -23,10 +24,13 @@ use App\Http\Controllers\Admin\Gestao\SorteioController;
 use App\Http\Controllers\Admin\Gestao\UsuariosController;
 use App\Http\Controllers\Atendimento\AdvogadoController;
 use App\Http\Controllers\Atendimento\AtendimentoController;
+use App\Http\Controllers\Admin\Controle\AprovacaoController;
+use App\Http\Controllers\Admin\Controle\AuditoriaController;
+use App\Http\Controllers\Admin\Controle\RegionalController;
 use Illuminate\Support\Facades\Route;
 
-// Painel administrativo: admin ou moderador
-Route::middleware(['auth', 'role:admin|moderador'])->group(function () {
+// Painel administrativo: presidente, admin ou moderador
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador'])->group(function () {
 
     //////////////////////////////// ********* ASSOCIADO ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/associado', [AssociadoController::class, 'index'])->name('associado.index');
@@ -38,6 +42,8 @@ Route::middleware(['auth', 'role:admin|moderador'])->group(function () {
     //////////////////////////////// ********* SITUACAO ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::post('/situacao/store', [SituacaoController::class, 'store'])->name('situacao.store');
     Route::post('/situacao/update/{associadoId}', [SituacaoController::class, 'update'])->name('situacao.update');
+    Route::post('/associado/{associadoId}/desfiliar', [SituacaoController::class, 'desfiliar'])->name('associado.desfiliar');
+    Route::post('/associado/{associadoId}/refiliar', [SituacaoController::class, 'refiliar'])->name('associado.refiliar');
     Route::delete('/situacao/destroy/{id}', [SituacaoController::class, 'destroy'])->name('situacao.destroy');
     Route::put('/situacao/edit/{id}', [SituacaoController::class, 'edit'])->name('situacao.edit');
 
@@ -130,6 +136,8 @@ Route::middleware(['auth', 'role:admin|moderador'])->group(function () {
 
     Route::get('/relatorios', [RelatorioController::class, 'index'])->name('relatorios.index');
     Route::get('/relatorios/gerar/todos', [RelatorioController::class, 'gerarRelatorio'])->name('relatorios.gerar.todos');
+    Route::get('/relatorios/filiacoes-desfiliacoes', [MovimentacaoAssociadosController::class, 'index'])->name('relatorios.movimentacao');
+    Route::get('/relatorios/filiacoes-desfiliacoes/exportar', [MovimentacaoAssociadosController::class, 'exportar'])->name('relatorios.movimentacao.exportar');
     Route::get('/como-nos-encontrou', [ComoNosEncontrouController::class, 'index'])->name('como-nos-encontrou.index');
 
     //////////////////////////////// ********* SORTEIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
@@ -160,11 +168,38 @@ Route::middleware(['auth', 'role:admin|moderador'])->group(function () {
     //////////////////////////////// ********* USUÁRIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     // Moderador também reseta (o controller impede resetar a senha de um admin)
     Route::post('/usuarios/{id}/reset-password', [UsuariosController::class, 'resetPassword'])->name('usuarios.resetPassword');
+
+    //////////////////////////////// ********* AUTORIZAÇÕES DO PRESIDENTE ********* \\\\\\\\\\\\\\\\\\\
+    // Cada um vê os próprios pedidos; o presidente vê e decide todos
+    Route::get('/aprovacoes', [AprovacaoController::class, 'index'])->name('aprovacoes.index');
+    Route::post('/aprovacoes/{aprovacao}/cancelar', [AprovacaoController::class, 'cancelar'])->name('aprovacoes.cancelar');
 });
 
-// Somente admin
-Route::middleware(['auth', 'role:admin'])->group(function () {
+// Somente o presidente, confirmando a própria senha (a "senha master") a cada 15 minutos
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
+    Route::post('/aprovacoes/{aprovacao}/aprovar', [AprovacaoController::class, 'aprovar'])->name('aprovacoes.aprovar');
+    Route::post('/aprovacoes/{aprovacao}/recusar', [AprovacaoController::class, 'recusar'])->name('aprovacoes.recusar');
+});
+
+// Somente presidente e admin
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
     Route::get('/usuarios', [UsuariosController::class, 'index'])->name('usuarios.index');
+    Route::post('/usuarios/{user}/regional', [UsuariosController::class, 'updateRegional'])->name('usuarios.updateRegional');
+    Route::post('/usuarios/{user}/conselho-cargo', [UsuariosController::class, 'updateConselhoCargo'])->name('usuarios.updateConselhoCargo');
+
+    //////////////////////////////// ********* AUDITORIA E ACESSOS ********* \\\\\\\\\\\\\\\\\\\
+    // Só consulta: os registros nunca são alterados nem apagados
+    Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
+    Route::get('/auditoria/exportar', [AuditoriaController::class, 'exportar'])->name('auditoria.exportar');
+    Route::get('/auditoria/acessos', [AuditoriaController::class, 'acessos'])->name('auditoria.acessos');
+    Route::get('/auditoria/{auditoria}', [AuditoriaController::class, 'show'])->whereNumber('auditoria')->name('auditoria.show');
+
+    //////////////////////////////// ********* REGIONAIS ********* \\\\\\\\\\\\\\\\\\\
+    Route::get('/regionais', [RegionalController::class, 'index'])->name('regionais.index');
+    Route::post('/regionais', [RegionalController::class, 'store'])->name('regionais.store');
+    Route::get('/regionais/{regional}/edit', [RegionalController::class, 'edit'])->name('regionais.edit');
+    Route::put('/regionais/{regional}', [RegionalController::class, 'update'])->name('regionais.update');
+    Route::delete('/regionais/{regional}', [RegionalController::class, 'destroy'])->name('regionais.destroy');
     Route::post('/usuarios/{user}/role', [UsuariosController::class, 'updateRole'])->name('usuarios.updateRole');
     Route::delete('/usuarios/{user}', [UsuariosController::class, 'destroy'])->name('usuarios.destroy');
 });

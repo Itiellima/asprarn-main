@@ -34,6 +34,8 @@ class RotasProtegidasTest extends TestCase
         'POST associado/store',
         'GET api/cidades/{uf}',
         'GET carteira-associado-verificacao/{id}',
+        'GET verificar-assinatura/{codigo}',
+        'GET verificar-documento/{codigo}',
     ];
 
     // Só login, qualquer perfil (routes/web/associado.php)
@@ -47,6 +49,11 @@ class RotasProtegidasTest extends TestCase
         'DELETE associado/{associadoId}/picture-profile/destroy',
         'GET carteira-associados/{id}',
         'GET carteira-associados1/{id}',
+        // Assinaturas: o controller confere se o usuário é signatário do documento
+        'GET minhas-assinaturas',
+        'GET assinaturas/{assinatura}',
+        'GET assinaturas/{assinatura}/baixar/{versao}',
+        'POST assinaturas/{assinatura}/govbr/{signatario}',
     ];
 
     /** Rotas definidas pelo projeto (ignora as do Jetstream, Fortify, Livewire etc.) */

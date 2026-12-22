@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Model;
 
 class DiretoriaMembro extends Model
 {
+    use Auditavel;
+
     protected $fillable = [
         'associado_id',
         'diretoria_id',

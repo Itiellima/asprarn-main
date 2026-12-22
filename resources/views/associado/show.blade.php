@@ -53,7 +53,7 @@
                     <i class="bi bi-briefcase"></i> Agendar atendimento
                 </a>
 
-                @hasanyrole('admin|financeiro')
+                @hasanyrole('presidente|admin|financeiro')
                     <a href="{{ route('pagamentos.show', $associado->id) }}" class="btn btn-sm btn-primary">
                         <i class="bi bi-cash-stack"></i> Pagamentos
                     </a>

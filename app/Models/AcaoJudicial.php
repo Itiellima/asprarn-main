@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Model;
 
 class AcaoJudicial extends Model
 {
+    use Auditavel;
+
     //
     protected $table = 'acao_judicial';
 

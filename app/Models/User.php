@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Sanctum\HasApiTokens;
+use App\Models\Concerns\Auditavel;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -19,6 +20,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     use HasApiTokens;
+    use Auditavel;
     use HasRoles;
 
     /** @use HasFactory<\Database\Factories\UserFactory> */
@@ -74,9 +76,64 @@ class User extends Authenticatable
         ];
     }
 
+    /** O próprio cadastro: nunca passa pelo filtro por regional (o associado sempre vê os próprios dados) */
     public function associado()
     {
-        return $this->belongsTo(Associado::class);
+        return $this->belongsTo(Associado::class)->withoutGlobalScope('regional');
+    }
+
+    /** Cargos no Conselho Fiscal (Estatuto, arts. 41 e 44) */
+    public const CARGOS_CONSELHO = [
+        'presidente' => 'Presidente do Conselho (vota só no empate)',
+        'secretario' => 'Secretário (membro efetivo)',
+        'efetivo' => 'Membro efetivo',
+        'suplente_convocado' => 'Suplente convocado (no lugar de efetivo)',
+        'suplente' => 'Suplente (acompanha, não vota)',
+    ];
+
+    /** Vota a prestação de contas: efetivos e suplente convocado; o presidente do Conselho só no empate */
+    public function votaNoConselho(): bool
+    {
+        return $this->hasRole('conselho_fiscal') && in_array($this->conselho_cargo, ['secretario', 'efetivo', 'suplente_convocado'], true);
+    }
+
+    public function presideConselho(): bool
+    {
+        return $this->hasRole('conselho_fiscal') && $this->conselho_cargo === 'presidente';
+    }
+
+    public function regional()
+    {
+        return $this->belongsTo(Regional::class);
+    }
+
+    /**
+     * Perfis da equipe que ficam restritos à regional do cadastro. Associado e "user" não entram:
+     * eles só consultam os próprios dados, e o filtro poderia esconder o próprio cadastro.
+     */
+    public const PERFIS_POR_REGIONAL = ['moderador', 'financeiro', 'conselho_fiscal'];
+
+    /**
+     * Enxerga todas as regionais: sem regional no cadastro, ligado à Sede (regional matriz),
+     * admin e presidentes, ou quem não é da equipe restringível.
+     */
+    public function veTodasRegionais(): bool
+    {
+        return $this->regional_id === null
+            || $this->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo'])
+            || !$this->hasAnyRole(self::PERFIS_POR_REGIONAL)
+            || (bool) $this->regional?->matriz;
+    }
+
+    /** Id da regional a que o usuário está restrito, ou null se enxerga todas */
+    public function regionalRestrita(): ?int
+    {
+        return $this->veTodasRegionais() ? null : (int) $this->regional_id;
+    }
+
+    public function descricaoAuditoria(): string
+    {
+        return "{$this->name} ({$this->email})";
     }
 
     /**
@@ -116,5 +173,22 @@ class User extends Authenticatable
                 'evento'    => 'reset_password',
                 
             ]);
+    }
+
+    /**
+     * Quem autoriza sozinho as ações sensíveis (senha master): o Presidente Executivo e o
+     * Presidente do Conselho Deliberativo, que tem autonomia (Estatuto, art. 14, §5º).
+     */
+    public const AUTORIZADORES = ['presidente', 'presidente_deliberativo'];
+
+    public function autorizaSozinho(): bool
+    {
+        return $this->hasAnyRole(self::AUTORIZADORES);
+    }
+
+    /** Setores do Protocolo ASPRA a que o usuário pertence */
+    public function unidadesProtocolo(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id');
     }
 }

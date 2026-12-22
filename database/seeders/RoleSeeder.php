@@ -18,5 +18,7 @@ class RoleSeeder extends Seeder
         Role::firstOrCreate(['name' => 'associado']);
         Role::firstOrCreate(['name' => 'user']);
         Role::firstOrCreate(['name' => 'financeiro']);
+        Role::firstOrCreate(['name' => 'presidente']);
+        Role::firstOrCreate(['name' => 'presidente_deliberativo']);
     }
 }

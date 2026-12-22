@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Admin\Associados;
 
+use App\Exceptions\AprovacaoException;
+use App\Services\AprovacaoService;
+
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Associado\AssociadoRequest;
 use App\Http\Requests\Associado\UpdateAssociadoRequest;
@@ -11,6 +14,7 @@ use App\Models\Contato;
 use App\Models\DadosBancarios;
 use App\Models\Endereco;
 use App\Models\Opm;
+use App\Models\Regional;
 use App\Models\Situacao;
 use App\Models\User;
 use App\Services\IbgeService;
@@ -66,6 +70,13 @@ class AssociadoController extends Controller
                 $query->where('opm', $opm);
             })
 
+            // Filtro por regional ("sem" = associados sem regional definida)
+            ->when(request('regional'), function ($query, $regional) {
+                $regional === 'sem'
+                    ? $query->whereNull('associados.regional_id')
+                    : $query->where('associados.regional_id', (int) $regional);
+            })
+
             // Filtro por situação
             ->when(request('situacao'), function ($query, $situacao_id) {
                 $query->whereHas('situacoes', function ($q) use ($situacao_id) {
@@ -80,7 +91,12 @@ class AssociadoController extends Controller
         $situacoes = Situacao::all();
         $acoes = AcaoJudicial::all();
 
-        return view('associado.index', ['associados' => $associados, 'search' => $search, 'totalAssociados' => $totalAssociados, 'cidades' => $cidades, 'opms' => $opms, 'situacoes' => $situacoes, 'acoes' => $acoes]);
+        // Quem é de uma regional só vê a própria (o filtro global já restringe a lista)
+        $regionais = Auth::user()->veTodasRegionais()
+            ? Regional::orderByDesc('matriz')->orderBy('nome')->get()
+            : collect();
+
+        return view('associado.index', ['associados' => $associados, 'search' => $search, 'totalAssociados' => $totalAssociados, 'cidades' => $cidades, 'opms' => $opms, 'situacoes' => $situacoes, 'acoes' => $acoes, 'regionais' => $regionais]);
     }
 
     // view detalhes informaçoes
@@ -113,8 +129,9 @@ class AssociadoController extends Controller
         $associado = Associado::findOrFail($id);
         $ufs = $ibge->estados();
         $opms = Opm::orderBy('nome')->get();
+        $regionais = Regional::orderByDesc('matriz')->orderBy('nome')->get();
 
-        return view('associado.create', compact('associado', 'ufs', 'opms'));
+        return view('associado.create', compact('associado', 'ufs', 'opms', 'regionais'));
     }
 
     public function update(UpdateAssociadoRequest $request, $id)
@@ -124,6 +141,11 @@ class AssociadoController extends Controller
         DB::beginTransaction();
         try {
             $associado->update($request->only(AssociadoRequest::DADOS_PESSOAIS));
+
+            // Regional: quem é de uma regional não tira o associado da própria regional
+            if ($request->has('regional_id') && Auth::user()->veTodasRegionais()) {
+                $associado->forceFill(['regional_id' => $request->input('regional_id') ?: null])->save();
+            }
 
             $associado->endereco()->updateOrCreate(
                 ['associado_id' => $associado->id],
@@ -175,25 +197,24 @@ class AssociadoController extends Controller
     {
         $associado = Associado::findOrFail($id);
 
-        if ($associado->pagamentos()->exists()) {
-            return redirect()->back()->with('error', 'Não é possível deletar o associado, pois ele possui pagamentos vinculados.');
-        }
-
+        // Apagar associado é ação sensível: sem ser o presidente, vira pedido de autorização
         try {
-            DB::beginTransaction();
-
-            // Exclui o usuário vinculado ao associado (se existir)
-            if ($associado->user) {
-                $associado->user->delete();
-            }
-
-            // Exclui o associado (cascade cuida do resto)
-            $associado->delete();
-            DB::commit();
-        } catch (\Exception $e) {
-            DB::rollBack();
+            $mensagem = app(AprovacaoService::class)->executarOuSolicitar(
+                'associado_exclusao',
+                Auth::user(),
+                ['associado_id' => $associado->id],
+                "apagar o associado {$associado->descricaoAuditoria()}",
+                request('justificativa')
+            );
+        } catch (AprovacaoException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
             report($e); // detalhe técnico vai para o log, não para a tela
             return redirect()->back()->with('error', 'Erro ao deletar associado. Tente novamente.');
+        }
+
+        if (Associado::withoutGlobalScope('regional')->whereKey($id)->exists()) {
+            return redirect()->back()->with('success', $mensagem);
         }
 
         return redirect('/associado')->with('msg', 'Associado deletado com sucesso!');
@@ -206,7 +227,7 @@ class AssociadoController extends Controller
         $associado = Associado::findOrFail($id);
 
         // Só admin pode resetar a senha de outro admin
-        if ($associado->user && $associado->user->hasRole('admin') && !$user->hasRole('admin')) {
+        if ($associado->user && $associado->user->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo']) && !$user->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo'])) {
             return redirect()->back()->with('error', 'Apenas administradores podem resetar a senha de um administrador.');
         }
 
