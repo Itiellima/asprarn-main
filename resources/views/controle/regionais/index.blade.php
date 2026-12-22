@@ -12,8 +12,6 @@
             O vínculo do usuário é feito em <a href="{{ route('usuarios.index') }}">Controle de Acesso</a>; o do associado, na ficha dele.
         </p>
 
-        @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
-        @if (session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
 
         <div class="row g-4">
             <div class="col-lg-8">

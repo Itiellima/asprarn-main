@@ -34,6 +34,7 @@ class RotasProtegidasTest extends TestCase
         'POST associado/store',
         'GET api/cidades/{uf}',
         'GET carteira-associado-verificacao/{id}',
+        'GET verificar-assinatura/{codigo}',
     ];
 
     // Só login, qualquer perfil (routes/web/associado.php)

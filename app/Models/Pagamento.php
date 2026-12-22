@@ -36,6 +36,30 @@ class Pagamento extends Model
 
     protected static function booted()
     {
+        // Mês já enviado ao Conselho Fiscal (prestação de contas) não aceita mudança no que foi pago nele:
+        // nem pagamento novo com data daquele mês, nem editar ou apagar um pagamento de lá.
+        static::saving(function (Pagamento $pagamento) {
+            if ($pagamento->exists && !$pagamento->isDirty(['status', 'data_pagamento', 'valor', 'tipo'])) {
+                return;
+            }
+
+            $lancamentos = app(LancamentoService::class);
+
+            if ($pagamento->exists && $pagamento->getOriginal('status') === 'pago') {
+                $lancamentos->exigirMesAberto($pagamento->getRawOriginal('data_pagamento'));
+            }
+
+            if ($pagamento->status === 'pago') {
+                $lancamentos->exigirMesAberto($pagamento->data_pagamento);
+            }
+        });
+
+        static::deleting(function (Pagamento $pagamento) {
+            if ($pagamento->getOriginal('status') === 'pago') {
+                app(LancamentoService::class)->exigirMesAberto($pagamento->getRawOriginal('data_pagamento'));
+            }
+        });
+
         // Mantém a receita do financeiro sempre igual ao pagamento
         static::saved(function (Pagamento $pagamento) {
             app(LancamentoService::class)->sincronizarPagamento($pagamento);

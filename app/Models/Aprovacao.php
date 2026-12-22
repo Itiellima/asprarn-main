@@ -29,6 +29,7 @@ class Aprovacao extends Model
     public const TIPOS = [
         'usuario_perfis' => 'Alterar perfis de usuário',
         'usuario_regional' => 'Alterar regional de usuário',
+        'usuario_conselho_cargo' => 'Alterar cargo no Conselho Fiscal',
         'usuario_exclusao' => 'Apagar usuário',
         'associado_exclusao' => 'Apagar associado',
         'associado_desfiliacao' => 'Desfiliar associado',

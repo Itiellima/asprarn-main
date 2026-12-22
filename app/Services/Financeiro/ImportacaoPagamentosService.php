@@ -90,6 +90,9 @@ class ImportacaoPagamentosService
      */
     public function importar(array $linhas, User $usuario, string $dataPagamento, ?string $observacao): array
     {
+        // Mês já enviado ao Conselho Fiscal: recusa o lote inteiro (DomainException com a mensagem)
+        app(LancamentoService::class)->exigirMesAberto($dataPagamento);
+
         $sucesso = 0;
         $falhas = [];
 

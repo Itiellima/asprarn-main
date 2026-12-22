@@ -197,6 +197,21 @@
                                                     <i class="bi bi-floppy me-1"></i> Salvar regional
                                                 </button>
                                             </form>
+                                            @if ($nomesPerfis->contains('conselho_fiscal'))
+                                                <form action="{{ route('usuarios.updateConselhoCargo', $user->id) }}" method="POST" class="mt-3">
+                                                    @csrf
+                                                    <label class="small text-muted">Cargo no Conselho Fiscal</label>
+                                                    <select name="conselho_cargo" class="form-select form-select-sm">
+                                                        <option value="">Não definido</option>
+                                                        @foreach (\App\Models\User::CARGOS_CONSELHO as $chave => $nome)
+                                                            <option value="{{ $chave }}" @selected($user->conselho_cargo === $chave)>{{ $nome }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary mt-2">
+                                                        <i class="bi bi-floppy me-1"></i> Salvar cargo
+                                                    </button>
+                                                </form>
+                                            @endif
                                         </td>
 
                                         <td class="text-end">

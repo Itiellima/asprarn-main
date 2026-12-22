@@ -81,6 +81,26 @@ class User extends Authenticatable
         return $this->belongsTo(Associado::class);
     }
 
+    /** Cargos no Conselho Fiscal (Estatuto, arts. 41 e 44) */
+    public const CARGOS_CONSELHO = [
+        'presidente' => 'Presidente do Conselho (vota só no empate)',
+        'secretario' => 'Secretário (membro efetivo)',
+        'efetivo' => 'Membro efetivo',
+        'suplente_convocado' => 'Suplente convocado (no lugar de efetivo)',
+        'suplente' => 'Suplente (acompanha, não vota)',
+    ];
+
+    /** Vota a prestação de contas: efetivos e suplente convocado; o presidente do Conselho só no empate */
+    public function votaNoConselho(): bool
+    {
+        return $this->hasRole('conselho_fiscal') && in_array($this->conselho_cargo, ['secretario', 'efetivo', 'suplente_convocado'], true);
+    }
+
+    public function presideConselho(): bool
+    {
+        return $this->hasRole('conselho_fiscal') && $this->conselho_cargo === 'presidente';
+    }
+
     public function regional()
     {
         return $this->belongsTo(Regional::class);
@@ -89,7 +109,7 @@ class User extends Authenticatable
     /** Admin e presidente enxergam todas as regionais, mesmo se tiverem uma regional no cadastro */
     public function veTodasRegionais(): bool
     {
-        return $this->regional_id === null || $this->hasAnyRole(['admin', 'presidente']);
+        return $this->regional_id === null || $this->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo']);
     }
 
     /** Id da regional a que o usuário está restrito, ou null se enxerga todas */
@@ -140,5 +160,16 @@ class User extends Authenticatable
                 'evento'    => 'reset_password',
                 
             ]);
+    }
+
+    /**
+     * Quem autoriza sozinho as ações sensíveis (senha master): o Presidente Executivo e o
+     * Presidente do Conselho Deliberativo, que tem autonomia (Estatuto, art. 14, §5º).
+     */
+    public const AUTORIZADORES = ['presidente', 'presidente_deliberativo'];
+
+    public function autorizaSozinho(): bool
+    {
+        return $this->hasAnyRole(self::AUTORIZADORES);
     }
 }

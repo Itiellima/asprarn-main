@@ -64,9 +64,25 @@
                             A Receber
                         </a>
 
-                        {{-- <a href="" class="list-group-item list-group-item-action">
-                            Relatório por Categoria
-                        </a> --}}
+                        <a href="{{ route('financeiro.relatorios.resultado') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.relatorios.resultado') ? 'active' : '' }}">
+                            Resultado do período
+                        </a>
+
+                        <a href="{{ route('financeiro.relatorios.fluxo') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.relatorios.fluxo') ? 'active' : '' }}">
+                            Fluxo de caixa
+                        </a>
+
+                        <a href="{{ route('prestacoes.index') }}" class="list-group-item list-group-item-action">
+                            Prestação de contas
+                        </a>
+
+                        <a href="{{ route('folhas.index') }}" class="list-group-item list-group-item-action">
+                            Folha de consignações
+                        </a>
 
                     </div>
 

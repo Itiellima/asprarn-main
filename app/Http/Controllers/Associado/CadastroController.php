@@ -94,7 +94,7 @@ class CadastroController extends Controller
 
             $authUser = Auth::user();
 
-            if ($authUser && $authUser->hasRole('presidente|admin|moderador')) {
+            if ($authUser && $authUser->hasRole('presidente|presidente_deliberativo|admin|moderador')) {
                 return redirect(route('associado.show', $associado->id))->with('msg', 'Associado criado com sucesso');
             } elseif (!$authUser) {
                 // Cadastro público: leva ao login explicando como é o primeiro acesso

@@ -16,7 +16,7 @@ class ExigirDoisFatoresPresidente
     {
         $user = $request->user();
 
-        if (!$user || !$user->hasRole('presidente') || $user->two_factor_confirmed_at) {
+        if (!$user || !$user->autorizaSozinho() || $user->two_factor_confirmed_at) {
             return $next($request);
         }
 

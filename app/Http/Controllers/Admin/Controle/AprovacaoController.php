@@ -17,7 +17,7 @@ class AprovacaoController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $ehPresidente = $user->hasRole('presidente');
+        $ehPresidente = $user->autorizaSozinho();
         $status = $request->input('status', Aprovacao::PENDENTE);
 
         $aprovacoes = Aprovacao::query()

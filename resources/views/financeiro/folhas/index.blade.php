@@ -16,8 +16,6 @@
             <a href="{{ route('folhas.create') }}" class="btn btn-primary"><i class="bi bi-upload me-1"></i> Importar folha do mês</a>
         </div>
 
-        @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
-        @if (session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
 
         @if ($evolucao->count() > 1)
             <div class="card shadow-sm mb-4">

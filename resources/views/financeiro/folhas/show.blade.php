@@ -12,6 +12,7 @@
         $ficha = fn ($id) => $id && $podeVerFicha ? route('associado.show', $id) : '#';
         $mascara = fn ($cpf) => strlen((string) $cpf) === 11 ? '***.' . substr($cpf, 3, 3) . '.' . substr($cpf, 6, 3) . '-**' : $cpf;
         $limite = 200;
+        $atraso = (float) ($folha->valor_repasse_atraso ?? app(\App\Services\Consignacao\FolhaConsignacaoService::class)->repasseEmAtraso($folha));
 
         // Pontos de atenção, do mais importante para o menos
         $pontos = [
@@ -21,8 +22,13 @@
                 'Estão como "Desfiliado" no sistema, mas o governo continua descontando.'],
             ['semcadastro', 'Na folha sem cadastro', $c['sem_cadastro']->count(), 'warning', 'bi-person-x',
                 'CPF descontado que não existe no cadastro de associados.'],
-            ['valor', 'Valor diferente do padrão', $c['valor_diferente']->count(), 'warning', 'bi-cash-coin',
-                'Mensalidade diferente de ' . $real($c['valor_padrao']) . ', o valor da maioria.'],
+            ['valor', 'Valor diferente do esperado', $c['valor_diferente']->count(), 'warning', 'bi-cash-coin',
+                'Com plano cadastrado: diferente do preço do plano.'
+                . ($c['sem_plano'] > 0 && $c['valor_referencia'] !== null
+                    ? " Sem plano ({$c['sem_plano']}): abaixo do valor mais comum da folha (R$ " . number_format($c['valor_referencia'], 2, ',', '.') . ').'
+                    : '')],
+            ['simbolico', 'Desconto simbólico (bloqueio)', $c['simbolicos']->count(), 'secondary', 'bi-slash-circle',
+                'Até R$ 5,00: valor usado para impedir o desconto no Consig enquanto a exclusão não sai.'],
             ['duplo', 'Mais de um desconto', $c['mais_de_um']->count(), 'info', 'bi-files',
                 'O mesmo CPF com mais de uma mensalidade (ex.: pensões).'],
             ['entraram', 'Entraram na folha', $c['entraram']->count(), 'success', 'bi-person-plus',
@@ -35,8 +41,6 @@
     <div class="container py-4">
         <a href="{{ route('folhas.index') }}" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Folhas importadas</a>
 
-        @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
-        @if (session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
         @foreach ((array) session('avisos', []) as $aviso)
             <div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>{{ $aviso }}</div>
         @endforeach
@@ -57,7 +61,8 @@
             @foreach ([
                 ['Associados descontados', $folha->qtd_cpfs . ' CPFs', $folha->qtd_descontos . ' descontos · ' . $c['cadastrados_na_folha'] . ' com cadastro', 'primary'],
                 ['Valor bruto', $real($folha->valor_bruto), 'soma da planilha detalhada', 'info'],
-                ['Retenção do governo', $real($folha->valor_retencao), $folha->valor_retencao !== null && (float) $folha->valor_bruto > 0 ? number_format((float) $folha->valor_retencao / (float) $folha->valor_bruto * 100, 2, ',', '.') . '% do bruto' : 'informe na confirmação', 'danger'],
+                ['Retido pelo governo', $real($folha->valor_retencao), $folha->valor_retencao === null ? 'informe na confirmação'
+                    : ($atraso > 0 ? 'inclui ' . $real($atraso) . ' de repasse em atraso (a receber)' : number_format((float) $folha->valor_retencao / max((float) $folha->valor_bruto, 0.01) * 100, 2, ',', '.') . '% do bruto'), 'danger'],
                 ['Líquido para a ASPRA', $real($folha->valor_liquido), $folha->data_credito ? 'creditado em ' . $folha->data_credito->format('d/m/Y') . ($folha->conta ? ' · ' . $folha->conta->nome : '') : 'bruto menos retenção', 'success'],
             ] as [$titulo, $valor, $nota, $cor])
                 <div class="col-6 col-lg-3">
@@ -78,7 +83,8 @@
                 <div class="card-body">
                     <p class="small mb-3">
                         Ao confirmar, o sistema registra o pagamento do mês de cada associado com cadastro
-                        (quem já tiver pagamento deste mês é mantido), lança a retenção do governo como despesa e
+                        (quem já tiver pagamento deste mês é mantido), lança a retenção do governo como despesa,
+                        o repasse em atraso (secretarias com 100% retido) como valor a receber do governo e
                         os descontos de CPFs sem cadastro numa receita à parte. Confira os pontos de atenção antes.
                     </p>
                     <form action="{{ route('folhas.confirmar', $folha) }}" method="POST" class="row g-2 align-items-end"
@@ -177,8 +183,56 @@
 
         <div class="collapse" id="sec-valor">
             <div class="card shadow-sm mb-3">
-                <div class="card-header"><strong>Mensalidade diferente de {{ $real($c['valor_padrao']) }}</strong></div>
-                @include('financeiro.folhas._lista', ['linhas' => $c['valor_diferente']->take($limite), 'total' => $c['valor_diferente']->count(), 'comValor' => true])
+                <div class="card-header"><strong>Mensalidade diferente do esperado</strong>
+                    <small class="text-muted">— preço do plano ou, sem plano cadastrado, o valor mais comum da folha</small></div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>Nome</th><th>CPF</th><th class="text-end">Descontado</th><th class="text-end">Esperado</th></tr></thead>
+                        <tbody>
+                            @forelse ($c['valor_diferente']->take($limite) as $linha)
+                                <tr>
+                                    <td>@if ($podeVerFicha)<a href="{{ $ficha($linha['item']->associado_id) }}">{{ $linha['item']->nome }}</a>@else{{ $linha['item']->nome }}@endif</td>
+                                    <td>{{ $mascara($linha['item']->cpf) }}</td>
+                                    <td class="text-end">{{ $real($linha['valor']) }}</td>
+                                    <td class="text-end">
+                                        {{ $real($linha['esperado']) }}
+                                        <small class="text-muted d-block">{{ $linha['pelo_plano'] ? 'preço do plano' : 'mais comum (sem plano)' }}</small>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="4" class="text-muted text-center">Nenhuma mensalidade fora do esperado.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                @if ($c['valores']->count() > 1)
+                    <div class="card-footer small text-muted">
+                        Valores de mensalidade nesta folha:
+                        @foreach ($c['valores'] as $valor => $qtd) {{ $real($valor) }} ({{ $qtd }})@if (!$loop->last), @endif @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <div class="collapse" id="sec-simbolico">
+            <div class="card shadow-sm mb-3">
+                <div class="card-header"><strong>Descontos simbólicos</strong> <small class="text-muted">— lembrete para acompanhar a exclusão no Consig</small></div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light"><tr><th>Nome</th><th>CPF</th><th class="text-end">Valor</th></tr></thead>
+                        <tbody>
+                            @forelse ($c['simbolicos'] as $linha)
+                                <tr>
+                                    <td>@if ($linha['item']->associado_id && $podeVerFicha)<a href="{{ $ficha($linha['item']->associado_id) }}">{{ $linha['item']->nome }}</a>@else{{ $linha['item']->nome }}@endif</td>
+                                    <td>{{ $mascara($linha['item']->cpf) }}</td>
+                                    <td class="text-end">{{ $real($linha['valor']) }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-muted text-center">Nenhum.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -245,7 +299,7 @@
                                         <td class="text-end text-danger text-nowrap">
                                             {{ $real($s->retencao) }}
                                             @if ((float) $s->total > 0 && (float) $s->retencao >= (float) $s->total)
-                                                <span class="badge bg-danger" title="O governo reteve o valor inteiro">100%</span>
+                                                <span class="badge bg-warning text-dark" title="O governo reteve o valor inteiro: repasse em atraso, fica a receber">repasse em atraso</span>
                                             @endif
                                         </td>
                                         <td class="text-end text-nowrap">{{ $real($s->liquido) }}</td>

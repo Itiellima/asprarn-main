@@ -31,6 +31,9 @@ class FolhaConsignacaoService
 {
     public const ORIGEM = 'folha_consignacao';
 
+    /** Desconto até este valor é simbólico: usado para bloquear o desconto no Consig (ex.: R$ 1,00) */
+    public const VALOR_SIMBOLICO_MAX = 5.00;
+
     public function __construct(private LeitorPlanilha $leitor)
     {
     }
@@ -146,6 +149,42 @@ class FolhaConsignacaoService
         $mensalidades = $itens->filter(fn ($i) => $this->tipoPagamento($i->especie) === 'mensalidade');
         $valorPadrao = $mensalidades->countBy(fn ($i) => (string) $i->valor)->sortDesc()->keys()->first();
 
+        // O valor da mensalidade depende da categoria do associado: compara com o plano ativo de cada um
+        $precoPlano = DB::table('associado_plano')
+            ->join('planos', 'planos.id', '=', 'associado_plano.plano_id')
+            ->whereIn('associado_plano.associado_id', $itens->pluck('associado_id')->filter()->unique())
+            ->where('associado_plano.ativo', true)
+            ->where('planos.preco', '>', 0)
+            ->pluck('planos.preco', 'associado_plano.associado_id');
+
+        $porCpf = $mensalidades->groupBy('cpf')->map(fn ($g) => [
+            'item' => $g->first(),
+            'valor' => round((float) $g->sum('valor'), 2),
+            'esperado' => $g->first()->associado_id && isset($precoPlano[$g->first()->associado_id])
+                ? round((float) $precoPlano[$g->first()->associado_id], 2) : null,
+        ]);
+
+        // Sem plano cadastrado: referência é o valor mais comum da própria folha (o plano básico).
+        // Vem da folha do mês, então acompanha o reajuste sozinho. Só acusa quem paga MENOS que ela:
+        // quem paga mais está num plano mais caro.
+        $referencia = $porCpf->filter(fn ($x) => $x['valor'] > self::VALOR_SIMBOLICO_MAX)
+            ->countBy(fn ($x) => number_format($x['valor'], 2, '.', ''))
+            ->sortDesc()->keys()->first();
+        $referencia = $referencia !== null ? (float) $referencia : null;
+
+        $valorDiferente = $porCpf->filter(function ($x) use ($referencia) {
+            if ($x['valor'] <= self::VALOR_SIMBOLICO_MAX) {
+                return false; // simbólico tem lista própria
+            }
+            if ($x['esperado'] !== null) {
+                return abs($x['valor'] - $x['esperado']) > 0.009;
+            }
+
+            return $x['item']->associado_id && $referencia !== null && $x['valor'] < $referencia - 0.009;
+        })->map(fn ($x) => $x + ['pelo_plano' => $x['esperado'] !== null])
+            ->map(fn ($x) => $x['pelo_plano'] ? $x : array_merge($x, ['esperado' => $referencia]))
+            ->sortBy(fn ($x) => $x['item']->nome)->values();
+
         $desfiliados = Associado::withoutGlobalScope('regional')->whereNotNull('desfiliado_em')->pluck('id')->flip();
 
         // Quem saiu da folha desde o mês anterior: forte sinal de desfiliação no Consig
@@ -170,7 +209,11 @@ class FolhaConsignacaoService
             'sem_cadastro' => $itens->whereNull('associado_id')->groupBy('cpf')->map(fn ($g) => [
                 'item' => $g->first(), 'valor' => $g->sum('valor'), 'qtd' => $g->count(),
             ])->sortBy(fn ($x) => $x['item']->nome)->values(),
-            'valor_diferente' => $valorPadrao === null ? collect() : $mensalidades->filter(fn ($i) => (string) $i->valor !== $valorPadrao)->sortBy('nome')->values(),
+            'simbolicos' => $porCpf->filter(fn ($x) => $x['valor'] <= self::VALOR_SIMBOLICO_MAX)->sortBy(fn ($x) => $x['item']->nome)->values(),
+            'valor_diferente' => $valorDiferente,
+            'valor_referencia' => $referencia,
+            'sem_plano' => $porCpf->filter(fn ($x) => $x['item']->associado_id && $x['esperado'] === null)->count(),
+            'valores' => $porCpf->filter(fn ($x) => $x['valor'] > self::VALOR_SIMBOLICO_MAX)->countBy(fn ($x) => number_format($x['valor'], 2, '.', ''))->sortDesc(),
             'mais_de_um' => $mensalidades->groupBy('cpf')->filter(fn ($g) => $g->count() > 1)->map(fn ($g) => [
                 'item' => $g->first(), 'qtd' => $g->count(), 'valor' => $g->sum('valor'),
             ])->values(),
@@ -196,6 +239,9 @@ class FolhaConsignacaoService
         }
 
         $data = Carbon::parse($dataCredito)->toDateString();
+
+        // Data de crédito num mês já enviado ao Conselho Fiscal: o mês está fechado
+        app(\App\Services\Financeiro\LancamentoService::class)->exigirMesAberto($data);
 
         return DB::transaction(function () use ($folha, $usuario, $data, $contaId, $retencaoInformada) {
             // Trava a folha: duas pessoas confirmando ao mesmo tempo geram uma confirmação só
@@ -250,15 +296,31 @@ class FolhaConsignacaoService
             }
 
             $retencao = $retencaoInformada ?? ($folha->valor_retencao !== null ? (float) $folha->valor_retencao : null);
-            if ($retencao !== null && $retencao > 0) {
-                $this->lancar($folha, 'despesa', round($retencao, 2), 'Retenção da folha (Governo do RN)', $data, $contaId,
+
+            // Secretaria com 100% retido é repasse atrasado pelo governo: vira valor a receber, não perda.
+            // (Com a retenção digitada à mão, sem o resumo, não há como separar: entra toda como retenção.)
+            $atraso = $retencaoInformada === null ? $this->repasseEmAtraso($folha) : 0.0;
+            $retencaoNormal = $retencao !== null ? round($retencao - $atraso, 2) : null;
+
+            if ($retencaoNormal !== null && $retencaoNormal > 0) {
+                $this->lancar($folha, 'despesa', $retencaoNormal, 'Retenção da folha (Governo do RN)', $data, $contaId,
                     "Retenção do governo sobre as consignações {$mes}");
+            }
+
+            if ($atraso > 0) {
+                // Sai do caixa agora (não entrou) e fica a receber do governo; a tesouraria dá baixa quando chegar
+                $this->lancar($folha, 'despesa', $atraso, 'Repasse retido pelo governo (em atraso)', $data, $contaId,
+                    "Repasse das consignações {$mes} retido pelo governo (secretarias com 100% retido)");
+                $this->lancar($folha, 'receita', $atraso, 'Repasse em atraso (Governo do RN)', $data, $contaId,
+                    "Repasse em atraso das consignações {$mes} - a receber do governo", false,
+                    Carbon::parse($data)->addMonthNoOverflow()->toDateString());
             }
 
             $folha->forceFill([
                 'data_credito' => $data,
                 'conta_id' => $contaId,
                 'valor_retencao' => $retencao,
+                'valor_repasse_atraso' => $atraso > 0 ? $atraso : null,
                 'valor_liquido' => $retencao !== null ? round((float) $folha->valor_bruto - $retencao, 2) : $folha->valor_liquido,
             ])->save();
 
@@ -283,7 +345,16 @@ class FolhaConsignacaoService
         return $tipo === '' ? 'mensalidade' : $tipo;
     }
 
-    private function lancar(FolhaConsignacao $folha, string $tipo, float $valor, string $categoria, string $data, ?int $contaId, string $descricao): void
+    /** Soma das secretarias em que o governo reteve o valor inteiro (repasse em atraso) */
+    public function repasseEmAtraso(FolhaConsignacao $folha): float
+    {
+        return round((float) $folha->secretarias()
+            ->where('total', '>', 0)
+            ->whereColumn('retencao', '>=', 'total')
+            ->sum('retencao'), 2);
+    }
+
+    private function lancar(FolhaConsignacao $folha, string $tipo, float $valor, string $categoria, string $data, ?int $contaId, string $descricao, bool $pago = true, ?string $vencimento = null): void
     {
         $cat = FinanceiroCategoria::firstOrCreate(
             ['nome' => $categoria, 'tipo' => $tipo],
@@ -294,8 +365,9 @@ class FolhaConsignacaoService
             'tipo' => $tipo,
             'valor' => $valor,
             'data_lancamento' => $data,
-            'data_pagamento' => $data,
-            'situacao' => 'pago',
+            'data_vencimento' => $vencimento,
+            'data_pagamento' => $pago ? $data : null,
+            'situacao' => $pago ? 'pago' : 'pendente',
             'repeticao' => 'unica',
             'categoria_id' => $cat->id,
             'categoria_nome' => $cat->nome,

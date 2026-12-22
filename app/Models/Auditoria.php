@@ -28,6 +28,9 @@ class Auditoria extends Model
         'aprovacao_aprovada' => ['Autorizou', 'success'],
         'aprovacao_recusada' => ['Recusou', 'danger'],
         'exportou' => ['Exportou dados', 'dark'],
+        'assinou' => ['Assinou', 'success'],
+        'ajuste_liberado' => ['Liberou ajuste em mês fechado', 'warning'],
+        'ajuste_encerrado' => ['Encerrou ajuste em mês fechado', 'info'],
     ];
 
     protected $guarded = ['id'];

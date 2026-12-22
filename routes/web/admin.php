@@ -30,7 +30,7 @@ use App\Http\Controllers\Admin\Controle\RegionalController;
 use Illuminate\Support\Facades\Route;
 
 // Painel administrativo: presidente, admin ou moderador
-Route::middleware(['auth', 'role:presidente|admin|moderador'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador'])->group(function () {
 
     //////////////////////////////// ********* ASSOCIADO ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/associado', [AssociadoController::class, 'index'])->name('associado.index');
@@ -176,15 +176,16 @@ Route::middleware(['auth', 'role:presidente|admin|moderador'])->group(function (
 });
 
 // Somente o presidente, confirmando a própria senha (a "senha master") a cada 15 minutos
-Route::middleware(['auth', 'role:presidente', 'password.confirm'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
     Route::post('/aprovacoes/{aprovacao}/aprovar', [AprovacaoController::class, 'aprovar'])->name('aprovacoes.aprovar');
     Route::post('/aprovacoes/{aprovacao}/recusar', [AprovacaoController::class, 'recusar'])->name('aprovacoes.recusar');
 });
 
 // Somente presidente e admin
-Route::middleware(['auth', 'role:presidente|admin'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
     Route::get('/usuarios', [UsuariosController::class, 'index'])->name('usuarios.index');
     Route::post('/usuarios/{user}/regional', [UsuariosController::class, 'updateRegional'])->name('usuarios.updateRegional');
+    Route::post('/usuarios/{user}/conselho-cargo', [UsuariosController::class, 'updateConselhoCargo'])->name('usuarios.updateConselhoCargo');
 
     //////////////////////////////// ********* AUDITORIA E ACESSOS ********* \\\\\\\\\\\\\\\\\\\
     // Só consulta: os registros nunca são alterados nem apagados

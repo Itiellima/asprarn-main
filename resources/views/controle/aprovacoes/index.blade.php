@@ -9,11 +9,9 @@
         <h3 class="mb-1">Autorizações do presidente</h3>
         <p class="text-muted small mb-3">
             Mudar perfis ou a regional de um usuário, apagar usuário e apagar associado dependem da autorização do presidente.
-            Para autorizar, o presidente confirma a própria senha.
+            Autorizam sozinhos o Presidente Executivo e o Presidente do Conselho Deliberativo (Estatuto, art. 14, §5º), confirmando a própria senha.
         </p>
 
-        @if (session('success')) <div class="alert alert-success">{{ session('success') }}</div> @endif
-        @if (session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
         @if ($errors->any()) <div class="alert alert-danger">{{ $errors->first() }}</div> @endif
 
         @unless ($existePresidente)

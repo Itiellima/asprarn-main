@@ -29,12 +29,12 @@ class AprovacaoService
 
     public function existePresidente(): bool
     {
-        return User::role('presidente')->exists();
+        return User::role(User::AUTORIZADORES)->exists();
     }
 
     public function precisaAutorizacao(User $ator): bool
     {
-        return !$ator->hasRole('presidente') && $this->existePresidente();
+        return !$ator->autorizaSozinho() && $this->existePresidente();
     }
 
     /**
@@ -141,6 +141,7 @@ class AprovacaoService
         match ($tipo) {
             'usuario_perfis' => $this->alterarPerfis($dados, $ator),
             'usuario_regional' => $this->alterarRegional($dados),
+            'usuario_conselho_cargo' => $this->usuario($dados)->forceFill(['conselho_cargo' => $dados['conselho_cargo'] ?? null])->save(),
             'usuario_exclusao' => $this->usuario($dados)->delete(),
             'associado_exclusao' => $this->apagarAssociado($dados),
             'associado_desfiliacao' => app(MovimentacaoAssociadoService::class)->desfiliar(
@@ -179,6 +180,24 @@ class AprovacaoService
                 $this->usuario($dados);
                 if (($dados['regional_id'] ?? null) !== null && !Regional::whereKey($dados['regional_id'])->exists()) {
                     throw new AprovacaoException('Regional não encontrada.');
+                }
+                break;
+
+            case 'usuario_conselho_cargo':
+                // Revalidado na execução: entre o pedido e a autorização a situação pode ter mudado
+                $user = $this->usuario($dados);
+                $cargo = $dados['conselho_cargo'] ?? null;
+
+                if ($cargo !== null && !array_key_exists($cargo, User::CARGOS_CONSELHO)) {
+                    throw new AprovacaoException('Cargo inválido.');
+                }
+
+                if (!$user->hasRole('conselho_fiscal')) {
+                    throw new AprovacaoException('Dê primeiro o perfil conselho_fiscal a este usuário.');
+                }
+
+                if ($cargo === 'presidente' && User::where('conselho_cargo', 'presidente')->whereKeyNot($user->id)->exists()) {
+                    throw new AprovacaoException('Já existe um presidente do Conselho Fiscal. Mude o cargo dele antes.');
                 }
                 break;
 
@@ -265,8 +284,8 @@ class AprovacaoService
 
     private function exigirPresidentePendente(Aprovacao $aprovacao, User $presidente): void
     {
-        if (!$presidente->hasRole('presidente')) {
-            throw new AprovacaoException('Somente o presidente pode decidir os pedidos de autorização.');
+        if (!$presidente->autorizaSozinho()) {
+            throw new AprovacaoException('Somente o Presidente Executivo ou o Presidente do Conselho Deliberativo podem decidir os pedidos de autorização.');
         }
 
         if (!$aprovacao->pendente()) {

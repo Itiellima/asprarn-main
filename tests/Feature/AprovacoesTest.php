@@ -246,4 +246,98 @@ class AprovacoesTest extends TestCase
             ->assertSee(route('dashboard'), false)
             ->assertDontSee('Ative a verificação em duas etapas');
     }
+
+    /** Estatuto, art. 14, §5º: o Presidente do Conselho Deliberativo tem autonomia e decide sozinho */
+    private function presidenteDeliberativo(): User
+    {
+        $u = User::factory()->create(['name' => 'Presidente do Conselho Deliberativo']);
+        $u->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $u->assignRole('presidente_deliberativo');
+
+        return $u;
+    }
+
+    public function test_presidente_do_conselho_deliberativo_autoriza_sozinho(): void
+    {
+        $cd = $this->presidenteDeliberativo();
+        $usuario = User::factory()->create();
+        $usuario->assignRole('associado');
+
+        $this->actingAs($this->admin)->post("/usuarios/{$usuario->id}/role", ['roles' => ['moderador']]);
+        $pedido = Aprovacao::firstOrFail();
+
+        $this->actingAs($cd)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/aprovacoes/{$pedido->id}/aprovar", ['motivo' => 'Autorizado'])
+            ->assertSessionHas('success');
+
+        $this->assertSame('aprovada', $pedido->fresh()->status);
+        $this->assertTrue($usuario->fresh()->hasRole('moderador'));
+    }
+
+    public function test_presidente_do_conselho_deliberativo_executa_direto(): void
+    {
+        $cd = $this->presidenteDeliberativo();
+        $usuario = User::factory()->create();
+        $caico = Regional::where('nome', 'Regional Caicó')->first();
+
+        $this->actingAs($cd)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/usuarios/{$usuario->id}/regional", ['regional_id' => $caico->id])
+            ->assertSessionHas('success', fn ($m) => str_starts_with($m, 'Feito'));
+
+        $this->assertSame($caico->id, $usuario->fresh()->regional_id);
+        $this->assertSame(0, Aprovacao::count());
+
+        // E movimenta o financeiro sozinho
+        $this->actingAs($cd)->get('/financeiro')->assertOk();
+    }
+
+    public function test_so_presidente_do_conselho_deliberativo_tambem_ativa_o_controle(): void
+    {
+        $this->presidente->removeRole('presidente');
+        $this->presidenteDeliberativo();
+        $usuario = User::factory()->create();
+
+        $this->actingAs($this->admin)->delete("/usuarios/{$usuario->id}")
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido'));
+        $this->assertModelExists($usuario);
+    }
+
+    public function test_presidente_do_conselho_deliberativo_precisa_de_dois_fatores(): void
+    {
+        $u = User::factory()->create();
+        $u->assignRole('presidente_deliberativo');
+
+        $this->actingAs($u)->get('/aprovacoes')->assertRedirect(route('profile.show'));
+    }
+
+    public function test_cargo_no_conselho_fiscal_passa_pela_autorizacao_do_presidente(): void
+    {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'conselho_fiscal']);
+        $conselheiro = User::factory()->create(['name' => 'Conselheiro Efetivo']);
+        $conselheiro->assignRole('conselho_fiscal');
+        $conselheiro->forceFill(['conselho_cargo' => 'efetivo'])->save();
+
+        // O admin tenta tirar o voto dele: vira pedido, nada muda ainda
+        $this->actingAs($this->admin)
+            ->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'suplente'])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido enviado ao presidente'));
+
+        $this->assertSame('efetivo', $conselheiro->fresh()->conselho_cargo);
+        $pedido = Aprovacao::firstOrFail();
+        $this->assertSame('usuario_conselho_cargo', $pedido->tipo);
+
+        $this->comoPresidente()->post("/aprovacoes/{$pedido->id}/aprovar")->assertSessionHas('success');
+        $this->assertSame('suplente', $conselheiro->fresh()->conselho_cargo);
+
+        // O presidente muda direto; dois presidentes do Conselho não pode
+        $outro = User::factory()->create();
+        $outro->assignRole('conselho_fiscal');
+        $outro->forceFill(['conselho_cargo' => 'presidente'])->save();
+
+        $this->comoPresidente()->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'presidente'])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'Já existe um presidente do Conselho Fiscal'));
+        $this->comoPresidente()->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'secretario'])
+            ->assertSessionHas('success');
+        $this->assertSame('secretario', $conselheiro->fresh()->conselho_cargo);
+    }
 }

@@ -31,7 +31,7 @@
             </a>
         </div>
 
-        @hasanyrole('presidente|admin|moderador')
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador')
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('associado.index') }}" class="btn btn-primary w-100">
                     <i class="bi bi-people me-1"></i> Associados
@@ -54,7 +54,7 @@
             </div>
         @endhasanyrole
 
-        @hasanyrole('presidente|admin')
+        @hasanyrole('presidente|presidente_deliberativo|admin')
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="{{ route('diretoria.index') }}" class="btn btn-primary w-100">
                     <i class="bi bi-bank me-1"></i> Diretorias
@@ -62,7 +62,7 @@
             </div>
         @endhasanyrole
 
-        @hasanyrole('presidente|admin|financeiro')
+        @hasanyrole('presidente|presidente_deliberativo|admin|financeiro')
             {{-- Financeiro --}}
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
@@ -73,15 +73,42 @@
                     <ul class="dropdown-menu w-100">
                         <li><a href="{{ route('financeiro.index') }}" class="dropdown-item">Gestão Financeira</a></li>
                         <li><a href="{{ route('folhas.index') }}" class="dropdown-item">Folha de consignações (governo)</a></li>
-                        <li><a href="{{ route('importar-pagamentos.index') }}" class="dropdown-item">Importar Pagamentos</a></li>
+                        {{-- "Importar Pagamentos" (CSV antigo) saiu do menu: a Folha de consignações faz o mesmo com conferência.
+                             A tela ainda existe em /importar-pagamentos; remover de vez depois de algumas folhas confirmadas. --}}
                         <li><a href="{{ route('pagamentos.index') }}" class="dropdown-item">Pagamentos</a></li>
                         <li><a href="{{ route('planos.index') }}" class="dropdown-item">Planos</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a href="{{ route('financeiro.relatorios.resultado') }}" class="dropdown-item">Resultado do período</a></li>
+                        <li><a href="{{ route('financeiro.relatorios.fluxo') }}" class="dropdown-item">Fluxo de caixa</a></li>
                     </ul>
                 </div>
             </div>
         @endhasanyrole
 
-        @hasanyrole('presidente|admin|moderador')
+        @hasanyrole('presidente|presidente_deliberativo|admin|financeiro|conselho_fiscal')
+            {{-- Prestação de contas ao Conselho Fiscal --}}
+            @php
+                $prestacoesAbertas = \App\Models\PrestacaoContas::where('status', \App\Models\PrestacaoContas::EM_ANALISE)->count();
+            @endphp
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('prestacoes.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-journal-check me-1"></i> Prestação de contas
+                    @if ($prestacoesAbertas > 0)
+                        <span class="badge bg-warning text-dark ms-1" title="Em análise pelo Conselho Fiscal">{{ $prestacoesAbertas }}</span>
+                    @endif
+                </a>
+            </div>
+        @endhasanyrole
+
+        @hasanyrole('associado|conselho_fiscal')
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('transparencia.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-pie-chart me-1"></i> Transparência
+                </a>
+            </div>
+        @endhasanyrole
+
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador')
             {{-- Gestão --}}
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
@@ -107,7 +134,7 @@
                     <ul class="dropdown-menu w-100">
                         <li><a href="{{ route('sorteios.index') }}" class="dropdown-item">Sorteios</a></li>
                         <li><a href="{{ route('automacoes.index') }}" class="dropdown-item">Mensagens WhatsApp</a></li>
-                        @hasanyrole('presidente|admin')
+                        @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><a href="{{ route('usuarios.index') }}" class="dropdown-item">Controle de Acesso</a></li>
                         @endhasanyrole
                         <li><a href="{{ route('posts.index') }}" class="dropdown-item">Comunicação</a></li>
@@ -122,7 +149,7 @@
 
             {{-- Controle: autorizações do presidente, auditoria, acessos e regionais --}}
             @php
-                $pedidosPendentes = auth()->user()->hasRole('presidente')
+                $pedidosPendentes = auth()->user()->autorizaSozinho()
                     ? \App\Models\Aprovacao::pendentes()->count()
                     : \App\Models\Aprovacao::pendentes()->where('solicitado_por', auth()->id())->count();
             @endphp
@@ -145,7 +172,7 @@
                             </a>
                         </li>
                         <li><a href="{{ route('relatorios.movimentacao') }}" class="dropdown-item">Filiações e desfiliações</a></li>
-                        @hasanyrole('presidente|admin')
+                        @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><hr class="dropdown-divider"></li>
                             <li><a href="{{ route('auditoria.index') }}" class="dropdown-item">Auditoria</a></li>
                             <li><a href="{{ route('auditoria.acessos') }}" class="dropdown-item">Acessos ao sistema</a></li>

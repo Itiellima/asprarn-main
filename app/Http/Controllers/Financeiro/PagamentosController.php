@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Associado;
 use App\Models\Pagamento;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -42,7 +43,11 @@ class PagamentosController extends Controller
 
         $dados = $this->validarFormulario($request, $pagamento->associado_id, $pagamento->id);
 
-        DB::transaction(fn () => $pagamento->update($dados));
+        try {
+            DB::transaction(fn () => $pagamento->update($dados));
+        } catch (DomainException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('pagamentos.show', $pagamento->associado_id)->with('success', 'Pagamento atualizado com sucesso.');
     }
@@ -63,12 +68,16 @@ class PagamentosController extends Controller
 
         $dados = $this->validarFormulario($request, $associado->id);
 
-        DB::transaction(fn () => Pagamento::create($dados + [
-            'associado_id' => $associado->id,
-            'user_id' => $user->id,
-            'associado_nome' => $associado->nome,
-            'associado_cpf' => $associado->cpf,
-        ]));
+        try {
+            DB::transaction(fn () => Pagamento::create($dados + [
+                'associado_id' => $associado->id,
+                'user_id' => $user->id,
+                'associado_nome' => $associado->nome,
+                'associado_cpf' => $associado->cpf,
+            ]));
+        } catch (DomainException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('pagamentos.show', $associadoId)->with('success', 'Pagamento criado com sucesso.');
     }
@@ -79,7 +88,11 @@ class PagamentosController extends Controller
         $associadoId = $pagamento->associado_id;
 
         // A receita do financeiro é removida junto (Pagamento::booted)
-        DB::transaction(fn () => $pagamento->delete());
+        try {
+            DB::transaction(fn () => $pagamento->delete());
+        } catch (DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
         return redirect()->route('pagamentos.show', $associadoId)->with('success', 'Pagamento excluído com sucesso.');
     }

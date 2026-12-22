@@ -100,7 +100,10 @@ class FolhaConsignacaoTest extends TestCase
     {
         $saiu = $this->associado('Saiu da Folha', '11144477735');
         $this->associado('Continua', '04281153007');
-        $this->associado('Valor Diferente', '39053344705');
+        $diferente = $this->associado('Valor Diferente', '39053344705');
+        $plano = \App\Models\Plano::create(['nome' => 'Praça ativo', 'preco' => 86.30, 'ativo' => true]);
+        $diferente->planos()->attach($plano->id, ['data_inicio' => '2026-01-01', 'ativo' => true]);
+        $this->associado('Bloqueado', '86288366757');
         $marcado = $this->associado('Desfiliado Descontado', '15350946056');
         // Desfiliado pelo campo fixo (não pela situação, que é etiqueta livre)
         $marcado->forceFill(['desfiliado_em' => '2026-08-01'])->save();
@@ -118,17 +121,22 @@ class FolhaConsignacaoTest extends TestCase
             ['DESFILIADO DESCONTADO', '15350946056', 86.3],
             ['ESTRANHO', '52998224725', 86.3],
             ['CONTINUA', '04281153007', 86.3, 'MENSALIDADE', 'PENSIONISTA'],
+            ['BLOQUEADO', '86288366757', 1.0],
         ]);
         $outubro = FolhaConsignacao::latest('id')->firstOrFail();
 
         $resposta = $this->actingAs($this->financeiro)->get("/folhas/{$outubro->id}")->assertOk();
-        $resposta->assertSee('Saiu da Folha')->assertSee('ESTRANHO')->assertSee('VALOR DIFERENTE')->assertSee('DESFILIADO DESCONTADO');
+        $resposta->assertSee('Saiu da Folha')->assertSee('ESTRANHO')->assertSee('DESFILIADO DESCONTADO')->assertSee('Desconto simbólico');
 
         $c = app(\App\Services\Consignacao\FolhaConsignacaoService::class)->conciliacao($outubro);
         $this->assertSame(['11144477735'], $c['sairam']->pluck('cpf')->all());
         $this->assertSame(['52998224725'], $c['sem_cadastro']->map(fn ($x) => $x['item']->cpf)->all());
         $this->assertSame('86.30', $c['valor_padrao']);
-        $this->assertSame(['39053344705'], $c['valor_diferente']->pluck('cpf')->all());
+        // Compara com o plano do associado (quem não tem plano não entra)
+        $this->assertSame(['39053344705'], $c['valor_diferente']->map(fn ($x) => $x['item']->cpf)->all());
+        $this->assertSame(86.3, $c['valor_diferente']->first()['esperado']);
+        // R$ 1,00 é o desconto simbólico usado para bloquear no Consig: fica separado
+        $this->assertSame(['86288366757'], $c['simbolicos']->map(fn ($x) => $x['item']->cpf)->all());
         $this->assertSame(['15350946056'], $c['desfiliados_descontados']->pluck('cpf')->all());
         $this->assertSame(['04281153007'], $c['mais_de_um']->map(fn ($x) => $x['item']->cpf)->all());
         $this->assertContains('Paga por Pix', $c['fora_da_folha']->pluck('nome')->all());
@@ -152,7 +160,7 @@ class FolhaConsignacaoTest extends TestCase
             ['FULANO', '04281153007', 17.0, 'BENEFICIOS'],
             ['BELTRANO', '11144477735', 86.3],
             ['SEM CADASTRO', '52998224725', 86.3],
-        ], [['POLICIA MILITAR PM', 362.2, 10.87]]);
+        ], [['POLICIA MILITAR PM', 275.9, 8.28], ['SECRETARIA DA EDUC SEEC', 86.3, 86.3]]);
         $folha = FolhaConsignacao::firstOrFail();
 
         $this->actingAs($this->financeiro)->post("/folhas/{$folha->id}/confirmar", ['data_credito' => '2026-11-05'])
@@ -176,10 +184,26 @@ class FolhaConsignacaoTest extends TestCase
         // Financeiro: CPFs sem cadastro numa receita e a retenção como despesa
         $semCadastro = FinanceiroLancamento::where('origem', 'folha_consignacao')->where('tipo', 'receita')->firstOrFail();
         $this->assertSame('86.30', (string) $semCadastro->valor);
-        $retencao = FinanceiroLancamento::where('origem', 'folha_consignacao')->where('tipo', 'despesa')->firstOrFail();
-        $this->assertSame('10.87', (string) $retencao->valor);
+        $retencao = FinanceiroLancamento::where('categoria_nome', 'Retenção da folha (Governo do RN)')->firstOrFail();
+        $this->assertSame('8.28', (string) $retencao->valor);
         $this->assertSame('pago', $retencao->situacao);
         $this->assertTrue($retencao->veioDePagamento()); // não se edita pelo financeiro
+
+        // Secretaria com 100% retido = repasse em atraso: sai do caixa e fica a receber do governo
+        $this->assertSame('86.30', (string) FinanceiroLancamento::where('categoria_nome', 'Repasse retido pelo governo (em atraso)')->value('valor'));
+        $aReceber = FinanceiroLancamento::where('categoria_nome', 'Repasse em atraso (Governo do RN)')->firstOrFail();
+        $this->assertSame('pendente', $aReceber->situacao);
+        $this->assertSame('86.30', (string) $aReceber->valor);
+        $this->assertSame('86.30', (string) $folha->valor_repasse_atraso);
+
+        // Quando o governo paga, a tesouraria dá baixa normalmente
+        app(\App\Services\Financeiro\LancamentoService::class)->pagar($aReceber, '2026-12-10');
+        $this->assertSame('pago', $aReceber->fresh()->situacao);
+        try {
+            app(\App\Services\Financeiro\LancamentoService::class)->excluir($retencao);
+            $this->fail('A retenção gerada pela folha não pode ser apagada pelo financeiro');
+        } catch (\DomainException) {
+        }
 
         // Não confirma duas vezes nem cancela depois de confirmada
         $this->actingAs($this->financeiro)->post("/folhas/{$folha->id}/confirmar", ['data_credito' => '2026-11-05'])->assertSessionHas('error');
@@ -259,5 +283,43 @@ class FolhaConsignacaoTest extends TestCase
 
         $this->actingAs($this->financeiro)->get('/folhas')->assertOk()->assertSee('Folha de consignações');
         $this->actingAs($this->financeiro)->get('/folhas/importar')->assertOk();
+    }
+
+    public function test_sem_plano_cadastrado_acusa_so_quem_paga_menos_que_o_valor_mais_comum(): void
+    {
+        foreach ([['Basico Um', '11144477735'], ['Basico Dois', '04281153007'], ['Basico Tres', '71428793860'],
+                  ['Plano Caro', '39053344705'], ['Paga Menos', '86288366757'], ['Bloqueado', '15350946056']] as [$nome, $cpf]) {
+            $this->associado($nome, $cpf);
+        }
+
+        // Outubro: nenhum associado tem plano cadastrado
+        $this->importar([
+            ['BASICO UM', '11144477735', 86.3], ['BASICO DOIS', '04281153007', 86.3], ['BASICO TRES', '71428793860', 86.3],
+            ['PLANO CARO', '39053344705', 112.85], // plano mais caro: não é erro
+            ['PAGA MENOS', '86288366757', 72.3],   // abaixo do básico: suspeito
+            ['BLOQUEADO', '15350946056', 1.0],     // simbólico: lista própria
+            ['SEM CADASTRO', '52998224725', 46.0], // sem cadastro: lista própria
+        ]);
+        $outubro = FolhaConsignacao::latest('id')->firstOrFail();
+
+        $c = app(\App\Services\Consignacao\FolhaConsignacaoService::class)->conciliacao($outubro);
+        $this->assertSame(86.3, $c['valor_referencia']);
+        $this->assertSame(['86288366757'], $c['valor_diferente']->map(fn ($x) => $x['item']->cpf)->all());
+        $this->assertSame(86.3, $c['valor_diferente']->first()['esperado']);
+        $this->assertFalse($c['valor_diferente']->first()['pelo_plano']);
+
+        $this->actingAs($this->financeiro)->get("/folhas/{$outubro->id}")->assertOk()
+            ->assertSee('mais comum (sem plano)')->assertSee('PAGA MENOS');
+
+        // Novembro, depois do reajuste: a referência acompanha a folha (90,00) e quem ficou no valor antigo aparece
+        $this->importar([
+            ['BASICO UM', '11144477735', 90.0], ['BASICO DOIS', '04281153007', 90.0], ['BASICO TRES', '71428793860', 90.0],
+            ['PAGA MENOS', '86288366757', 86.3],
+        ], null, 46327);
+        $novembro = FolhaConsignacao::latest('id')->firstOrFail();
+
+        $c = app(\App\Services\Consignacao\FolhaConsignacaoService::class)->conciliacao($novembro);
+        $this->assertSame(90.0, $c['valor_referencia']);
+        $this->assertSame(['86288366757'], $c['valor_diferente']->map(fn ($x) => $x['item']->cpf)->all());
     }
 }

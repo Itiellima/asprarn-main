@@ -10,10 +10,11 @@ use App\Http\Controllers\Financeiro\ImportarPagamentosController;
 use App\Http\Controllers\Financeiro\LancamentosController;
 use App\Http\Controllers\Financeiro\PagamentosController;
 use App\Http\Controllers\Financeiro\PlanosController;
+use App\Http\Controllers\Financeiro\RelatoriosFinanceirosController;
 use Illuminate\Support\Facades\Route;
 
 // Financeiro da associação: admin ou perfil financeiro
-Route::middleware(['auth', 'role:presidente|admin|financeiro'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financeiro'])->group(function () {
 
     //////////////////////////////// ********* MENSALIDADES DOS ASSOCIADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/importar-pagamentos', [ImportarPagamentosController::class, 'index'])->name('importar-pagamentos.index');
@@ -84,4 +85,8 @@ Route::middleware(['auth', 'role:presidente|admin|financeiro'])->group(function 
     Route::put('/financeiro/lancamentos/{id}/cancelar-recebimento', [LancamentosController::class, 'cancelarRecebimento'])->name('financeiro.lancamentos.cancelar-recebimento');
 
     Route::get('/financeiro/extrato', [ExtratoController::class, 'index'])->name('financeiro.extrato');
+
+    //////////////////////////////// ********* RELATÓRIOS ********* \\\\\\\\\\\\\\\\\\\
+    Route::get('/financeiro/relatorios/resultado', [RelatoriosFinanceirosController::class, 'resultado'])->name('financeiro.relatorios.resultado');
+    Route::get('/financeiro/relatorios/fluxo-de-caixa', [RelatoriosFinanceirosController::class, 'fluxo'])->name('financeiro.relatorios.fluxo');
 });

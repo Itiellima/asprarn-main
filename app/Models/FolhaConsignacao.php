@@ -43,6 +43,7 @@ class FolhaConsignacao extends Model
         'valor_bruto' => 'decimal:2',
         'valor_retencao' => 'decimal:2',
         'valor_liquido' => 'decimal:2',
+        'valor_repasse_atraso' => 'decimal:2',
     ];
 
     public function itens()

@@ -227,7 +227,7 @@ class AssociadoController extends Controller
         $associado = Associado::findOrFail($id);
 
         // Só admin pode resetar a senha de outro admin
-        if ($associado->user && $associado->user->hasAnyRole(['admin', 'presidente']) && !$user->hasAnyRole(['admin', 'presidente'])) {
+        if ($associado->user && $associado->user->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo']) && !$user->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo'])) {
             return redirect()->back()->with('error', 'Apenas administradores podem resetar a senha de um administrador.');
         }
 
