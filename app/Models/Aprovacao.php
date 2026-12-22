@@ -31,6 +31,7 @@ class Aprovacao extends Model
         'usuario_regional' => 'Alterar regional de usuário',
         'usuario_exclusao' => 'Apagar usuário',
         'associado_exclusao' => 'Apagar associado',
+        'associado_desfiliacao' => 'Desfiliar associado',
     ];
 
     protected $fillable = [

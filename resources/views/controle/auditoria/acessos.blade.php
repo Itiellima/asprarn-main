@@ -114,7 +114,7 @@
                         </table>
                     </div>
                 </div>
-                <div class="mt-3">{{ $sessoes->links() }}</div>
+                <div class="mt-3">{{ $sessoes->links('pagination::bootstrap-5') }}</div>
             </div>
         </div>
     </div>

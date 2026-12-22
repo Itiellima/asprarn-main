@@ -72,6 +72,7 @@
 
                     <ul class="dropdown-menu w-100">
                         <li><a href="{{ route('financeiro.index') }}" class="dropdown-item">Gestão Financeira</a></li>
+                        <li><a href="{{ route('folhas.index') }}" class="dropdown-item">Folha de consignações (governo)</a></li>
                         <li><a href="{{ route('importar-pagamentos.index') }}" class="dropdown-item">Importar Pagamentos</a></li>
                         <li><a href="{{ route('pagamentos.index') }}" class="dropdown-item">Pagamentos</a></li>
                         <li><a href="{{ route('planos.index') }}" class="dropdown-item">Planos</a></li>
@@ -143,6 +144,7 @@
                                 @endif
                             </a>
                         </li>
+                        <li><a href="{{ route('relatorios.movimentacao') }}" class="dropdown-item">Filiações e desfiliações</a></li>
                         @hasanyrole('presidente|admin')
                             <li><hr class="dropdown-divider"></li>
                             <li><a href="{{ route('auditoria.index') }}" class="dropdown-item">Auditoria</a></li>

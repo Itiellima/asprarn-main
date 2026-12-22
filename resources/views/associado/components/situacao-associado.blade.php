@@ -41,6 +41,99 @@
 
             </form>
 
+            {{-- Filiação: campo fixo desfiliado_em (não depende das situações acima, que são etiquetas livres) --}}
+            @php
+                $movimentacoes = app(\App\Services\MovimentacaoAssociadoService::class);
+                $ultimaDesfiliacao = $associado->desfiliado_em ? $movimentacoes->ultimaDesfiliacao($associado) : null;
+            @endphp
+
+            <hr>
+
+            @if ($associado->desfiliado_em)
+                <div class="alert alert-danger py-2 mb-2">
+                    <i class="bi bi-person-dash me-1"></i>
+                    <strong>Desfiliado em {{ $associado->desfiliado_em->format('d/m/Y') }}</strong>
+                    @if ($ultimaDesfiliacao?->motivo)
+                        · {{ $ultimaDesfiliacao->motivo }}
+                    @endif
+                    @if ($ultimaDesfiliacao?->observacao)
+                        <div class="small">{{ $ultimaDesfiliacao->observacao }}</div>
+                    @endif
+                </div>
+
+                <details @if ($errors->has('refiliacao_data')) open @endif>
+                    <summary class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-person-check me-1"></i> Refiliar (voltar ao quadro)
+                    </summary>
+                    <form action="{{ route('associado.refiliar', $associado->id) }}" method="POST" class="border rounded p-3 mt-2 bg-light">
+                        @csrf
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1" for="refiliacao_data">Data da refiliação</label>
+                                <input type="date" name="refiliacao_data" id="refiliacao_data" max="{{ now()->toDateString() }}"
+                                    min="{{ $associado->desfiliado_em->toDateString() }}"
+                                    value="{{ old('refiliacao_data', now()->toDateString()) }}"
+                                    class="form-control form-control-sm @error('refiliacao_data') is-invalid @enderror">
+                                @error('refiliacao_data') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-7">
+                                <label class="form-label small mb-1" for="refiliacao_observacao">Observação</label>
+                                <input type="text" name="refiliacao_observacao" id="refiliacao_observacao" maxlength="500"
+                                    value="{{ old('refiliacao_observacao') }}" class="form-control form-control-sm">
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button class="btn btn-success btn-sm w-100">Refiliar</button>
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-2">Tira a situação {{ \App\Services\MovimentacaoAssociadoService::SITUACAO_ETIQUETA }} e registra a refiliação no relatório.</div>
+                    </form>
+                </details>
+            @else
+                <details @if ($errors->hasAny(['desfiliacao_data', 'desfiliacao_motivo'])) open @endif>
+                    <summary class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-person-dash me-1"></i> Desfiliar
+                    </summary>
+                    <form action="{{ route('associado.desfiliar', $associado->id) }}" method="POST" class="border rounded p-3 mt-2 bg-light">
+                        @csrf
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1" for="desfiliacao_data">Data da desfiliação</label>
+                                <input type="date" name="desfiliacao_data" id="desfiliacao_data" max="{{ now()->toDateString() }}"
+                                    value="{{ old('desfiliacao_data', now()->toDateString()) }}"
+                                    class="form-control form-control-sm @error('desfiliacao_data') is-invalid @enderror">
+                                @error('desfiliacao_data') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small mb-1" for="desfiliacao_motivo">Motivo</label>
+                                <select name="desfiliacao_motivo" id="desfiliacao_motivo"
+                                    class="form-select form-select-sm @error('desfiliacao_motivo') is-invalid @enderror">
+                                    <option value="">Selecione</option>
+                                    @foreach (\App\Models\MovimentacaoAssociado::MOTIVOS_DESFILIACAO as $motivo)
+                                        <option value="{{ $motivo }}" @selected(old('desfiliacao_motivo') === $motivo)>{{ $motivo }}</option>
+                                    @endforeach
+                                </select>
+                                @error('desfiliacao_motivo') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1" for="desfiliacao_observacao">Observação</label>
+                                <input type="text" name="desfiliacao_observacao" id="desfiliacao_observacao" maxlength="500"
+                                    value="{{ old('desfiliacao_observacao') }}" class="form-control form-control-sm"
+                                    placeholder="Ex.: pedido protocolado em mãos">
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <button class="btn btn-danger btn-sm w-100">Desfiliar</button>
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-2">
+                            Marca a situação {{ \App\Services\MovimentacaoAssociadoService::SITUACAO_ETIQUETA }} e entra no relatório de desfiliações.
+                            @unless (auth()->user()->hasRole('presidente'))
+                                Depende da autorização do presidente.
+                            @endunless
+                        </div>
+                    </form>
+                </details>
+            @endif
+
         </div>
     </div>
 </div>

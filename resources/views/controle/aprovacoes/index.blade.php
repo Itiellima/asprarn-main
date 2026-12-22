@@ -96,6 +96,6 @@
             <div class="text-center text-muted py-5">Nenhum pedido aqui.</div>
         @endforelse
 
-        {{ $aprovacoes->links() }}
+        {{ $aprovacoes->links('pagination::bootstrap-5') }}
     </div>
 @endsection

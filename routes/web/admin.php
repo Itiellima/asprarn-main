@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\Gestao\ComoNosEncontrouController;
 use App\Http\Controllers\Admin\Gestao\ConfiguracoesController;
 use App\Http\Controllers\Admin\Gestao\EmpresaController;
 use App\Http\Controllers\Admin\Gestao\FuncionarioController;
+use App\Http\Controllers\Admin\Gestao\MovimentacaoAssociadosController;
 use App\Http\Controllers\Admin\Gestao\NotificacaoController;
 use App\Http\Controllers\Admin\Gestao\OpmController;
 use App\Http\Controllers\Admin\Gestao\PrestadorDeServicosController;
@@ -41,6 +42,8 @@ Route::middleware(['auth', 'role:presidente|admin|moderador'])->group(function (
     //////////////////////////////// ********* SITUACAO ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::post('/situacao/store', [SituacaoController::class, 'store'])->name('situacao.store');
     Route::post('/situacao/update/{associadoId}', [SituacaoController::class, 'update'])->name('situacao.update');
+    Route::post('/associado/{associadoId}/desfiliar', [SituacaoController::class, 'desfiliar'])->name('associado.desfiliar');
+    Route::post('/associado/{associadoId}/refiliar', [SituacaoController::class, 'refiliar'])->name('associado.refiliar');
     Route::delete('/situacao/destroy/{id}', [SituacaoController::class, 'destroy'])->name('situacao.destroy');
     Route::put('/situacao/edit/{id}', [SituacaoController::class, 'edit'])->name('situacao.edit');
 
@@ -133,6 +136,8 @@ Route::middleware(['auth', 'role:presidente|admin|moderador'])->group(function (
 
     Route::get('/relatorios', [RelatorioController::class, 'index'])->name('relatorios.index');
     Route::get('/relatorios/gerar/todos', [RelatorioController::class, 'gerarRelatorio'])->name('relatorios.gerar.todos');
+    Route::get('/relatorios/filiacoes-desfiliacoes', [MovimentacaoAssociadosController::class, 'index'])->name('relatorios.movimentacao');
+    Route::get('/relatorios/filiacoes-desfiliacoes/exportar', [MovimentacaoAssociadosController::class, 'exportar'])->name('relatorios.movimentacao.exportar');
     Route::get('/como-nos-encontrou', [ComoNosEncontrouController::class, 'index'])->name('como-nos-encontrou.index');
 
     //////////////////////////////// ********* SORTEIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\

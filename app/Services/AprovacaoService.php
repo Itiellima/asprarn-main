@@ -7,6 +7,7 @@ use App\Models\Aprovacao;
 use App\Models\Associado;
 use App\Models\Regional;
 use App\Models\User;
+use App\Services\MovimentacaoAssociadoService;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -142,6 +143,13 @@ class AprovacaoService
             'usuario_regional' => $this->alterarRegional($dados),
             'usuario_exclusao' => $this->usuario($dados)->delete(),
             'associado_exclusao' => $this->apagarAssociado($dados),
+            'associado_desfiliacao' => app(MovimentacaoAssociadoService::class)->desfiliar(
+                $this->associado($dados),
+                $dados['data'],
+                $dados['motivo'],
+                $dados['observacao'] ?? null,
+                $ator
+            ),
             default => throw new AprovacaoException('Tipo de pedido desconhecido.'),
         };
     }
@@ -187,6 +195,18 @@ class AprovacaoService
 
                 if ($this->ehUltimo($user, 'presidente')) {
                     throw new AprovacaoException('Este é o único presidente cadastrado e não pode ser apagado.');
+                }
+                break;
+
+            case 'associado_desfiliacao':
+                $associado = $this->associado($dados);
+
+                if (app(MovimentacaoAssociadoService::class)->estaDesfiliado($associado)) {
+                    throw new AprovacaoException('Este associado já está desfiliado.');
+                }
+
+                if (empty($dados['data']) || empty($dados['motivo'])) {
+                    throw new AprovacaoException('Informe a data e o motivo da desfiliação.');
                 }
                 break;
 

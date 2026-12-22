@@ -167,7 +167,9 @@ class LancamentoService
     private function impedirAlteracaoDePagamento(FinanceiroLancamento $lancamento): void
     {
         if ($lancamento->veioDePagamento()) {
-            throw new DomainException('Este lançamento foi gerado por um pagamento de associado. Altere-o pela tela de pagamentos.');
+            throw new DomainException($lancamento->origem === FinanceiroLancamento::ORIGEM_FOLHA
+                ? 'Este lançamento foi gerado pela folha de consignações e não pode ser alterado aqui.'
+                : 'Este lançamento foi gerado por um pagamento de associado. Altere-o pela tela de pagamentos.');
         }
     }
 }

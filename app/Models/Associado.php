@@ -34,6 +34,8 @@ class Associado extends Model
     protected $casts = [
         'dt_nasc' => 'date',
         'dt_inclusao' => 'date',
+        // Preenchido só pela desfiliação (MovimentacaoAssociadoService), nunca pelo formulário
+        'desfiliado_em' => 'date',
     ];
 
     public function regional()
@@ -114,6 +116,18 @@ class Associado extends Model
     {
         // Usuário de regional só enxerga os associados da própria regional
         static::addGlobalScope('regional', new RegionalScope());
+
+        // Todo associado novo entra no relatório de filiações
+        static::created(function ($associado) {
+            app(\App\Services\MovimentacaoAssociadoService::class)->registrar(
+                $associado,
+                \App\Models\MovimentacaoAssociado::FILIACAO,
+                $associado->dt_inclusao ?? now(),
+                null,
+                null,
+                'cadastro'
+            );
+        });
 
         static::deleting(function ($associado) {
             // Apaga as pastas pelo Eloquent (e não só pelo cascade do banco)
