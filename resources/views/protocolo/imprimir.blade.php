@@ -1,0 +1,34 @@
+@extends('associado.pdf.layout')
+
+@section('titulo', $doc->especieDescricao() . ' ' . $doc->numeroDocumento())
+
+@section('conteudo')
+    <style>
+        .barra-acoes .btn-secondary { display: none; }
+        .texto-doc { white-space: pre-wrap; text-align: justify; font-size: 11.5pt; line-height: 1.5; }
+        .assin { font-size: 9.5pt; border-top: 1px solid #999; margin-top: 1.5rem; padding-top: .5rem; }
+        .assin p { margin: 0 0 .35rem; }
+    </style>
+
+    <div class="titulo-documento">{{ mb_strtoupper($doc->especieDescricao()) }} – {{ $doc->titulo }}</div>
+
+    <div class="conteudo compacto">
+        <p style="font-size: 10pt">Processo nº <strong>{{ $doc->processo->numero }}</strong> · Documento nº <strong>{{ $doc->numeroDocumento() }}</strong>
+            @if ($doc->cancelado()) · <strong style="color:#b00">CANCELADO</strong> ({{ $doc->cancelado_motivo }}) @endif</p>
+
+        <div class="texto-doc">{{ $doc->conteudo }}</div>
+
+        <div class="assin">
+            @forelse ($doc->assinaturas as $a)
+                <p>Documento assinado eletronicamente por <strong>{{ $a->nome }}</strong>@if ($a->cargo), {{ $a->cargo }}@endif,
+                    em {{ $a->assinado_em->format('d/m/Y') }}, às {{ $a->assinado_em->format('H:i') }}.
+                    Código de verificação: <strong>{{ $a->codigo }}</strong>.</p>
+            @empty
+                <p><em>Rascunho – ainda não assinado.</em></p>
+            @endforelse
+            @if ($doc->assinaturas->isNotEmpty())
+                <p>A autenticidade pode ser conferida em {{ url('/verificar-documento') }}/<em>código</em>.</p>
+            @endif
+        </div>
+    </div>
+@endsection

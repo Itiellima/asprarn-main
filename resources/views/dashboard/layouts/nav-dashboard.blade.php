@@ -25,6 +25,31 @@
             </div>
         @endif
 
+        @if (auth()->user()->hasRole('associado') && auth()->user()->associado_id)
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('meus-protocolos.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-folder2-open me-1"></i> Meus protocolos
+                </a>
+            </div>
+        @endif
+
+        {{-- Protocolo ASPRA: a caixa mostra quantos processos chegaram aos setores do usuário e ainda não foram recebidos --}}
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal')
+            @php
+                $setoresProtocolo = auth()->user()->unidadesProtocolo()->pluck('protocolo_unidades.id');
+                $protocoloNovos = $setoresProtocolo->isEmpty() ? 0 : \Illuminate\Support\Facades\DB::table('protocolo_processo_unidade')
+                    ->whereIn('unidade_id', $setoresProtocolo)->whereNull('recebido_em')->count();
+            @endphp
+            @if ($setoresProtocolo->isNotEmpty() || auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin']))
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <a href="{{ route('protocolo.index') }}" class="btn btn-primary w-100">
+                        <i class="bi bi-folder2-open me-1"></i> Protocolo
+                        @if ($protocoloNovos > 0)<span class="badge bg-warning text-dark ms-1">{{ $protocoloNovos }}</span>@endif
+                    </a>
+                </div>
+            @endif
+        @endhasanyrole
+
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('profile.show') }}" class="btn btn-primary w-100">
                 <i class="bi bi-person-gear me-1"></i> Perfil

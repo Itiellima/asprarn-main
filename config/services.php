@@ -38,6 +38,8 @@ return [
     'n8n' => [
         // Mesma chave usada no header x-api-key nas chamadas entre Laravel e n8n
         'token' => env('N8N_API_KEY'),
+        // Webhook do n8n que envia por WhatsApp os avisos do Protocolo (fila EnviarAvisoProtocolo)
+        'webhook_protocolo' => env('N8N_WEBHOOK_PROTOCOLO'),
     ],
 
     'instagram' => [

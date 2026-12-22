@@ -62,6 +62,36 @@ class RegionaisTest extends TestCase
         $this->actingAs($moderadorCaico)->get("/associado/show/{$outro->id}")->assertNotFound();
     }
 
+    public function test_equipe_ligada_a_regional_sede_ve_todas(): void
+    {
+        $this->associado('Associado de Caicó', '52998224725', $this->caico);
+        $this->associado('Associado sem regional', '11144477735', null);
+
+        $sede = Regional::where('matriz', true)->firstOrFail();
+        $moderador = User::factory()->create(['regional_id' => $sede->id]);
+        $moderador->assignRole('moderador');
+
+        $this->assertNull($moderador->regionalRestrita());
+        $this->actingAs($moderador)->get('/associado')->assertOk()
+            ->assertSee('Associado de Caicó')->assertSee('Associado sem regional');
+    }
+
+    public function test_associado_ligado_a_regional_ainda_ve_o_proprio_cadastro(): void
+    {
+        // Caso real: usuário associado ligado à Sede, cadastro sem regional -> dava 403 no painel
+        $cadastro = $this->associado('Viviane Teste', '52998224725', null);
+        $socio = User::factory()->create(['regional_id' => $this->caico->id, 'associado_id' => $cadastro->id]);
+        $socio->assignRole('associado');
+
+        $this->assertNull($socio->regionalRestrita()); // associado não é filtrado por regional
+        $this->actingAs($socio)->get('/dashboard')->assertOk();
+
+        // Mesmo se o usuário também for da equipe de uma regional, o próprio cadastro aparece
+        $socio->assignRole('moderador');
+        $this->actingAs($socio->fresh());
+        $this->assertSame($cadastro->id, $socio->fresh()->associado?->id);
+    }
+
     public function test_sede_admin_e_presidente_veem_todas(): void
     {
         $this->associado('Associado de Caicó', '52998224725', $this->caico);

@@ -76,9 +76,10 @@ class User extends Authenticatable
         ];
     }
 
+    /** O próprio cadastro: nunca passa pelo filtro por regional (o associado sempre vê os próprios dados) */
     public function associado()
     {
-        return $this->belongsTo(Associado::class);
+        return $this->belongsTo(Associado::class)->withoutGlobalScope('regional');
     }
 
     /** Cargos no Conselho Fiscal (Estatuto, arts. 41 e 44) */
@@ -106,10 +107,22 @@ class User extends Authenticatable
         return $this->belongsTo(Regional::class);
     }
 
-    /** Admin e presidente enxergam todas as regionais, mesmo se tiverem uma regional no cadastro */
+    /**
+     * Perfis da equipe que ficam restritos à regional do cadastro. Associado e "user" não entram:
+     * eles só consultam os próprios dados, e o filtro poderia esconder o próprio cadastro.
+     */
+    public const PERFIS_POR_REGIONAL = ['moderador', 'financeiro', 'conselho_fiscal'];
+
+    /**
+     * Enxerga todas as regionais: sem regional no cadastro, ligado à Sede (regional matriz),
+     * admin e presidentes, ou quem não é da equipe restringível.
+     */
     public function veTodasRegionais(): bool
     {
-        return $this->regional_id === null || $this->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo']);
+        return $this->regional_id === null
+            || $this->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo'])
+            || !$this->hasAnyRole(self::PERFIS_POR_REGIONAL)
+            || (bool) $this->regional?->matriz;
     }
 
     /** Id da regional a que o usuário está restrito, ou null se enxerga todas */
@@ -171,5 +184,11 @@ class User extends Authenticatable
     public function autorizaSozinho(): bool
     {
         return $this->hasAnyRole(self::AUTORIZADORES);
+    }
+
+    /** Setores do Protocolo ASPRA a que o usuário pertence */
+    public function unidadesProtocolo(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id');
     }
 }

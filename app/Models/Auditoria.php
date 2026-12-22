@@ -32,6 +32,8 @@ class Auditoria extends Model
         'assinatura_enviada' => ['Enviou para assinatura', 'primary'],
         'ajuste_liberado' => ['Liberou ajuste em mês fechado', 'warning'],
         'ajuste_encerrado' => ['Encerrou ajuste em mês fechado', 'info'],
+        'setor_incluido' => ['Incluiu em setor do Protocolo', 'primary'],
+        'setor_removido' => ['Retirou de setor do Protocolo', 'secondary'],
     ];
 
     protected $guarded = ['id'];

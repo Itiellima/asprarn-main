@@ -63,6 +63,11 @@ class PlanilhaFake
         foreach ($xmlAbas as $i => $x) {
             $zip->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', $x);
         }
+        // Data fixa nas entradas do zip: senão a mesma planilha gerada duas vezes, em segundos
+        // diferentes, sai com bytes (e hash) diferentes e o teste de "mesma planilha" falha às vezes
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $zip->setMtimeIndex($i, mktime(0, 0, 0, 1, 1, 2026));
+        }
         $zip->close();
 
         return new UploadedFile($caminho, $nome, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
