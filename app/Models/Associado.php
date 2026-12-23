@@ -174,4 +174,54 @@ class Associado extends Model
     {
         return $this->hasOne(DiretoriaMembro::class);
     }
+
+    // ================================================================= Jurídico
+
+    /** Casos do Jurídico ASPRA em que o associado aparece */
+    public function casosJuridicos()
+    {
+        return $this->belongsToMany(Juridico\Caso::class, 'jur_caso_associado', 'associado_id', 'caso_id')->withPivot('papel');
+    }
+
+    public function cpfFormatado(): string
+    {
+        $c = preg_replace('/\D/', '', (string) $this->cpf);
+
+        return strlen($c) === 11 ? substr($c, 0, 3) . '.' . substr($c, 3, 3) . '.' . substr($c, 6, 3) . '-' . substr($c, 9) : (string) $this->cpf;
+    }
+
+    public function enderecoCompleto(): ?string
+    {
+        $e = $this->endereco;
+        if (!$e || !$e->logradouro) {
+            return null;
+        }
+
+        return trim(collect([
+            $e->logradouro . ($e->nmr ? ", nº {$e->nmr}" : ''),
+            $e->complemento,
+            $e->bairro,
+            trim(($e->cidade ?? '') . ($e->uf ? "/{$e->uf}" : '')),
+            $e->cep ? 'CEP ' . $e->cep : null,
+        ])->filter()->join(', '));
+    }
+
+    /**
+     * Situação para o jurídico: desfiliado (pela data de desfiliação) ou as etiquetas de situação
+     * do cadastro (ex.: "ATIVO, RESERVA"). Nulo se não houver nenhuma.
+     */
+    public function situacaoDescricao(): ?string
+    {
+        if ($this->desfiliado_em) {
+            return 'Desfiliado em ' . $this->desfiliado_em->format('d/m/Y');
+        }
+
+        return $this->situacoes->pluck('nome')->filter()->join(', ') ?: null;
+    }
+
+    /** Busca pelo CPF só com os números (há cadastros antigos com o CPF com pontos e traço) */
+    public function scopeDoCpf($query, ?string $cpf)
+    {
+        return $query->whereRaw("REPLACE(REPLACE(REPLACE(cpf, '.', ''), '-', ''), ' ', '') = ?", [preg_replace('/\D/', '', (string) $cpf) ?: '-']);
+    }
 }

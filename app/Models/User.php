@@ -39,6 +39,8 @@ class User extends Authenticatable
         'email',
         'password',
         'associado_id',
+        'oab',
+        'oab_uf',
     ];
 
     /**
@@ -190,5 +192,48 @@ class User extends Authenticatable
     public function unidadesProtocolo(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id');
+    }
+
+    // ================================================================= Jurídico
+
+    /**
+     * Equipe do Jurídico ASPRA:
+     * - advogado: conduz os casos e assina as peças;
+     * - estagiario: trabalha nos casos, mas só assina junto com um advogado;
+     * - secretaria_juridica: atendimento, triagem e documentos;
+     * - presidente / admin: gestão (veem também os casos sigilosos).
+     */
+    public const EQUIPE_JURIDICA = ['presidente', 'admin', 'advogado', 'estagiario', 'secretaria_juridica'];
+
+    public function ehEquipeJuridica(): bool
+    {
+        return $this->hasAnyRole(self::EQUIPE_JURIDICA);
+    }
+
+    public function ehAdvogado(): bool
+    {
+        return $this->hasRole('advogado');
+    }
+
+    public function ehEstagiario(): bool
+    {
+        return $this->hasRole('estagiario') && !$this->hasRole('advogado');
+    }
+
+    /** Gestão do jurídico: vê casos sigilosos e configura tipos de caso */
+    public function gestorJuridico(): bool
+    {
+        return $this->hasAnyRole(['presidente', 'admin']);
+    }
+
+    public function oabFormatada(): ?string
+    {
+        if (!$this->oab) {
+            return null;
+        }
+        // 18314 -> 18.314 (como sai nas peças); números com letras (ex.: 1234-A) ficam como estão
+        $num = ctype_digit((string) $this->oab) ? number_format((int) $this->oab, 0, ',', '.') : $this->oab;
+
+        return 'OAB/' . ($this->oab_uf ?: 'RN') . " {$num}";
     }
 }

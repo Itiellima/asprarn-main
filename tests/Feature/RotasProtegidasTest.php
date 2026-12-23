@@ -36,6 +36,10 @@ class RotasProtegidasTest extends TestCase
         'GET carteira-associado-verificacao/{id}',
         'GET verificar-assinatura/{codigo}',
         'GET verificar-documento/{codigo}',
+        // Triagem do jurídico: o associado abre pelo link (token) e confirma o CPF (routes/web/juridico.php)
+        'GET triagem/{token}',
+        'POST triagem/{token}/confirmar',
+        'POST triagem/{token}',
     ];
 
     // Só login, qualquer perfil (routes/web/associado.php)

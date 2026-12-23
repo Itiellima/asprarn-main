@@ -50,6 +50,15 @@
             @endif
         @endhasanyrole
 
+        {{-- Jurídico ASPRA: casos, triagem, documentos e peças --}}
+        @hasanyrole('presidente|admin|advogado|estagiario|secretaria_juridica')
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('juridico.painel') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-bank2 me-1"></i> Jurídico
+                </a>
+            </div>
+        @endhasanyrole
+
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('profile.show') }}" class="btn btn-primary w-100">
                 <i class="bi bi-person-gear me-1"></i> Perfil

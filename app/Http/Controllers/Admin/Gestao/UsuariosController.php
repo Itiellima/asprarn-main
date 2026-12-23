@@ -23,6 +23,9 @@ class UsuariosController extends Controller
         'moderador' => ['cor' => 'warning', 'descricao' => 'Administrativo: associados, documentos, configurações'],
         'financeiro' => ['cor' => 'info', 'descricao' => 'Pagamentos, planos e gestão financeira'],
         'conselho_fiscal' => ['cor' => 'primary', 'descricao' => 'Analisa, vota e assina a prestação de contas mensal'],
+        'advogado' => ['cor' => 'primary', 'descricao' => 'Jurídico: conduz os casos e assina as peças (precisa da OAB e da verificação em duas etapas)'],
+        'estagiario' => ['cor' => 'primary', 'descricao' => 'Jurídico: trabalha nos casos; a peça só vale com a assinatura de um advogado'],
+        'secretaria_juridica' => ['cor' => 'primary', 'descricao' => 'Jurídico: atendimento, triagem e documentos dos casos'],
         'associado' => ['cor' => 'success', 'descricao' => 'Carteirinha e os próprios dados'],
         'user' => ['cor' => 'secondary', 'descricao' => 'Sem acesso ao painel'],
     ];

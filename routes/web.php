@@ -23,3 +23,4 @@ require __DIR__ . '/web/diretoria.php';
 require __DIR__ . '/web/conselho.php';
 require __DIR__ . '/web/assinaturas.php';
 require __DIR__ . '/web/protocolo.php';
+require __DIR__ . '/web/juridico.php';

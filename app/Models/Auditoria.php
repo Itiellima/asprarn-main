@@ -34,6 +34,9 @@ class Auditoria extends Model
         'ajuste_encerrado' => ['Encerrou ajuste em mês fechado', 'info'],
         'setor_incluido' => ['Incluiu em setor do Protocolo', 'primary'],
         'setor_removido' => ['Retirou de setor do Protocolo', 'secondary'],
+        'acessou_dados' => ['Consultou dados (Jurídico)', 'info'],
+        'baixou' => ['Baixou documento', 'dark'],
+        'gerou_peca' => ['Gerou peça (Jurídico)', 'primary'],
     ];
 
     protected $guarded = ['id'];
