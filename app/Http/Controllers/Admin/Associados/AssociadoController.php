@@ -147,6 +147,11 @@ class AssociadoController extends Controller
                 $associado->forceFill(['regional_id' => $request->input('regional_id') ?: null])->save();
             }
 
+            // Categoria (Estatuto, arts. 50 a 52): define quem vota. Fora do fillable para o cadastro público não mexer.
+            if ($request->filled('categoria') && array_key_exists($request->input('categoria'), Associado::CATEGORIAS)) {
+                $associado->forceFill(['categoria' => $request->input('categoria')])->save();
+            }
+
             $associado->endereco()->updateOrCreate(
                 ['associado_id' => $associado->id],
                 $request->only(AssociadoRequest::ENDERECO)

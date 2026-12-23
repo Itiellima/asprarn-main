@@ -40,6 +40,21 @@ class RotasProtegidasTest extends TestCase
         'GET triagem/{token}',
         'POST triagem/{token}/confirmar',
         'POST triagem/{token}',
+        // Votação: entrada com CPF + código de acesso da Comissão Eleitoral (routes/web/votacao.php)
+        'GET votacao/entrar',
+        'POST votacao/entrar',
+        'POST votacao/sair',
+    ];
+
+    // Telas do eleitor: associado logado OU sessão aberta com CPF + código (middleware VotanteAutenticado)
+    private const VOTANTE = [
+        'GET votacao',
+        'GET votacao/{pleito}',
+        'POST votacao/{pleito}/confirmar',
+        'POST votacao/{pleito}/votar',
+        'GET votacao/{pleito}/comprovante',
+        'GET votacao/{pleito}/resultado',
+        'GET votacao/foto/{opcao}',
     ];
 
     // Só login, qualquer perfil (routes/web/associado.php)
@@ -96,6 +111,14 @@ class RotasProtegidasTest extends TestCase
             }
 
             $middlewares = $rota->gatherMiddleware();
+
+            if (in_array($chave, self::VOTANTE)) {
+                if (!in_array(\App\Http\Middleware\VotanteAutenticado::class, $middlewares)) {
+                    $semProtecao[] = $chave;
+                }
+                continue;
+            }
+
             $temLogin = in_array('auth', $middlewares);
             $temPerfil = collect($middlewares)->contains(fn ($m) => Str::startsWith($m, 'role:'));
 
@@ -113,6 +136,7 @@ class RotasProtegidasTest extends TestCase
 
         $this->assertSame([], array_values(array_diff(self::PUBLICAS, $existentes)));
         $this->assertSame([], array_values(array_diff(self::SO_LOGIN, $existentes)));
+        $this->assertSame([], array_values(array_diff(self::VOTANTE, $existentes)));
     }
 
     public static function rotasDoPainel(): array

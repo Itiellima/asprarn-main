@@ -224,4 +224,29 @@ class Associado extends Model
     {
         return $query->whereRaw("REPLACE(REPLACE(REPLACE(cpf, '.', ''), '-', ''), ' ', '') = ?", [preg_replace('/\D/', '', (string) $cpf) ?: '-']);
     }
+
+    /**
+     * Categoria do associado (Estatuto, arts. 50 a 52). Votam os efetivos e as viúvas(os) efetivas(os);
+     * beneméritos, honorários e alunos não votam. Todos começam como efetivo (padrão da coluna).
+     */
+    public const CATEGORIAS = [
+        'efetivo' => 'Efetivo',
+        'viuva_efetiva' => 'Viúva(o) efetiva(o)',
+        'benemerito' => 'Benemérito',
+        'honorario' => 'Honorário',
+        'aluno' => 'Aluno',
+    ];
+
+    public const CATEGORIAS_VOTAM = ['efetivo', 'viuva_efetiva'];
+
+    public function categoriaDescricao(): string
+    {
+        return self::CATEGORIAS[$this->categoria ?? 'efetivo'] ?? (string) $this->categoria;
+    }
+
+    /** Linhas da folha de votação (Votação ASPRA) em que o associado aparece */
+    public function eleitorVotacoes()
+    {
+        return $this->hasMany(Votacao\Eleitor::class, 'associado_id');
+    }
 }

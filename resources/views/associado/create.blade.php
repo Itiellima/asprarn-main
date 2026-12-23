@@ -423,6 +423,18 @@
                                     </select>
                                 </div>
                             @endif
+                            {{-- Categoria (Estatuto): só na edição pela secretaria; o cadastro público não mostra --}}
+                            @if ($associado->id && isset($regionais))
+                                <div class="mb-3 col-md-4 col-sm-6">
+                                    <label for="categoria" class="form-label">Categoria:</label>
+                                    <select class="form-select" name="categoria" id="categoria">
+                                        @foreach (\App\Models\Associado::CATEGORIAS as $valor => $nome)
+                                            <option value="{{ $valor }}" @selected(old('categoria', $associado->categoria ?? 'efetivo') === $valor)>{{ $nome }}</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="form-text">Só efetivos e viúvas(os) efetivas(os) votam nas eleições.</div>
+                                </div>
+                            @endif
                         </div>
 
                         {{-- Dependentes e Observações --}}

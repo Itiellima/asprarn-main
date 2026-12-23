@@ -59,6 +59,34 @@
             </div>
         @endhasanyrole
 
+        {{-- Votação ASPRA: gestão (Comissão Eleitoral) --}}
+        @hasanyrole('presidente|admin|comissao_eleitoral')
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('votacao.gestao.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-check2-square me-1"></i> Gestão das votações
+                </a>
+            </div>
+        @endhasanyrole
+
+        {{-- Votação ASPRA: o associado vê o botão quando está na folha de votação (depois da zerésima; some 30 dias após a apuração) --}}
+        @if (auth()->user()->associado_id)
+            @php
+                $minhasVotacoes = \App\Models\Votacao\Eleitor::where('associado_id', auth()->user()->associado_id)
+                    ->whereHas('pleito', fn ($q) => $q->whereNull('cancelado_em')->whereNotNull('zeresima_em')
+                        ->where(fn ($q) => $q->whereNull('apurado_em')->orWhere('apurado_em', '>=', now()->subDays(30))))
+                    ->with('pleito')->get();
+                $votarAgora = $minhasVotacoes->filter(fn ($e) => !$e->votou_em && $e->pleito->situacao() === 'aberta')->count();
+            @endphp
+            @if ($minhasVotacoes->isNotEmpty())
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <a href="{{ route('votacao.lista') }}" class="btn btn-primary w-100">
+                        <i class="bi bi-check2-square me-1"></i> Votações
+                        @if ($votarAgora > 0)<span class="badge bg-warning text-dark ms-1" title="Votação aberta esperando o seu voto">{{ $votarAgora }}</span>@endif
+                    </a>
+                </div>
+            @endif
+        @endif
+
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('profile.show') }}" class="btn btn-primary w-100">
                 <i class="bi bi-person-gear me-1"></i> Perfil

@@ -226,6 +226,18 @@ class User extends Authenticatable
         return $this->hasAnyRole(['presidente', 'admin']);
     }
 
+    /**
+     * Votação ASPRA: quem conduz as votações (cria, monta a folha, emite a zerésima, apura).
+     * O Estatuto dá a condução das eleições à Comissão Eleitoral; o presidente e o admin
+     * também entram para as deliberações e consultas.
+     */
+    public const GESTAO_VOTACAO = ['presidente', 'admin', 'comissao_eleitoral'];
+
+    public function gereVotacao(): bool
+    {
+        return $this->hasAnyRole(self::GESTAO_VOTACAO);
+    }
+
     public function oabFormatada(): ?string
     {
         if (!$this->oab) {

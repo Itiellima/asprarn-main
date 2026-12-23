@@ -24,5 +24,6 @@ class RoleSeeder extends Seeder
         Role::firstOrCreate(['name' => 'advogado']);
         Role::firstOrCreate(['name' => 'estagiario']);
         Role::firstOrCreate(['name' => 'secretaria_juridica']);
+        Role::firstOrCreate(['name' => 'comissao_eleitoral']);
     }
 }
