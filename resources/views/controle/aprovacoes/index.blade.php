@@ -8,7 +8,7 @@
     <div class="container py-4">
         <h3 class="mb-1">Autorizações</h3>
         <p class="text-muted small mb-3">
-            Mudar perfis ou a regional de um usuário, apagar usuário, apagar associado, desfiliar e refiliar dependem de autorização.
+            Mudar perfis ou a regional de um usuário, apagar usuário, apagar associado, desfiliar, refiliar e a filiação feita pelo site dependem de autorização.
             Autorizam o Presidente Executivo e o Presidente do Conselho Deliberativo (Estatuto, art. 14, §5º) ou quem eles delegarem, por tipo de pedido.
             O cargo no Conselho Fiscal é autorizado pelo Presidente do Conselho Fiscal e, na falta dele, pelo Presidente do Conselho Deliberativo.
             Quem autoriza confirma a própria senha; ninguém autoriza o próprio pedido.
@@ -45,6 +45,11 @@
                             </small>
                             @if ($aprovacao->justificativa)
                                 <div class="small mt-1"><i class="bi bi-chat-left-text me-1"></i>{{ $aprovacao->justificativa }}</div>
+                            @endif
+                            @if ($aprovacao->tipo === 'associado_filiacao' && ($aprovacao->dados['pedido_id'] ?? null))
+                                <a href="{{ route('filiacoes.show', $aprovacao->dados['pedido_id']) }}" class="btn btn-sm btn-outline-primary mt-2">
+                                    <i class="bi bi-person-vcard me-1"></i> Conferir os dados do pedido
+                                </a>
                             @endif
                         </div>
                         <div class="text-end">

@@ -101,4 +101,15 @@ class AprovacaoController extends Controller
 
         return back()->with('success', 'Pedido cancelado.');
     }
+
+    /** Conferência dos dados do pedido de filiação feito no site, antes de autorizar ou recusar */
+    public function filiacao(Request $request, \App\Models\PedidoFiliacao $pedido, AprovacaoService $servico)
+    {
+        abort_unless($servico->podeDecidir($request->user(), 'associado_filiacao') || $request->user()->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin']), 403);
+
+        return view('controle.aprovacoes.filiacao', [
+            'pedido' => $pedido,
+            'aprovacao' => \App\Models\Aprovacao::where('tipo', 'associado_filiacao')->where('alvo_id', $pedido->id)->latest('id')->first(),
+        ]);
+    }
 }

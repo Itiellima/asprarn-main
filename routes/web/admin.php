@@ -156,6 +156,8 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
     Route::get('/aprovacoes', [AprovacaoController::class, 'index'])->name('aprovacoes.index');
     Route::post('/aprovacoes/{aprovacao}/cancelar', [AprovacaoController::class, 'cancelar'])->name('aprovacoes.cancelar');
+    // Dados do pedido de filiação feito no site (só quem pode decidir esse tipo; o controller confere)
+    Route::get('/filiacoes/{pedido}', [AprovacaoController::class, 'filiacao'])->name('filiacoes.show');
 });
 
 // Quem pode decidir (presidente, delegado ou presidente do CF), confirmando a própria senha (a "senha master") a cada 15 minutos.

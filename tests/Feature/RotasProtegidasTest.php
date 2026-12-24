@@ -32,6 +32,7 @@ class RotasProtegidasTest extends TestCase
         'GET register',
         'GET associado/create',
         'POST associado/store',
+        'GET filiacao/recebida',
         'GET api/cidades/{uf}',
         'GET carteira-associado-verificacao/{id}',
         'GET verificar-assinatura/{codigo}',

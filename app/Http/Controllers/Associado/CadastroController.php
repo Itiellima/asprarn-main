@@ -13,7 +13,10 @@ use App\Models\Contato;
 use App\Models\DadosBancarios;
 use App\Models\Endereco;
 use App\Models\Opm;
+use App\Models\PedidoFiliacao;
 use App\Models\PictureProfile;
+use App\Services\AprovacaoService;
+use App\Services\Associado\CadastroAssociadoService;
 use App\Models\User;
 use App\Services\IbgeService;
 use Illuminate\Support\Facades\Auth;
@@ -44,68 +47,55 @@ class CadastroController extends Controller
         return $cidades; // sempre retorna ARRAY de cidades
     }
 
-    public function store(StoreAssociadoRequest $request)
+    public function store(StoreAssociadoRequest $request, CadastroAssociadoService $cadastro, AprovacaoService $aprovacoes)
     {
-        DB::beginTransaction();
-        try {
-            // Quem é de uma regional cadastra na própria regional (senão o associado some da lista dele)
-            $associado = new Associado($request->only(AssociadoRequest::DADOS_PESSOAIS));
-            $associado->regional_id = Auth::user()?->regionalRestrita();
-            $associado->save();
+        $dados = $request->only(CadastroAssociadoService::campos());
+        $authUser = Auth::user();
+        $equipe = $authUser && $authUser->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin', 'moderador']);
 
-            Endereco::create($request->only(AssociadoRequest::ENDERECO) + ['associado_id' => $associado->id]);
-            Contato::create($request->only(AssociadoRequest::CONTATO) + ['associado_id' => $associado->id]);
-            DadosBancarios::create($request->only(AssociadoRequest::DADOS_BANCARIOS) + ['associado_id' => $associado->id]);
-
-            // Login do associado: e-mail + CPF como senha inicial (a troca é exigida no primeiro acesso)
-            $user = User::create([
-                'name' => $associado->nome,
-                'email' => $request->email,
-                'password' => Hash::make($request->cpf),
-                'associado_id' => $associado->id,
-            ]);
-
-            $user->syncRoles(['associado', 'user']);
-
-            if ($request->hasFile('picture_profile')) {
-                $path = $request->file('picture_profile')->store('picture_profiles', 'midia');
-                PictureProfile::create([
-                    'associado_id' => $associado->id,
-                    'path' => $path,
-                ]);
-            }
-
-            ComoNosEncontrou::create([
-                'associado_id' => $associado->id,
-                'nome' => $request->input('nome'),
-                'descricao' => $request->input('como_nos_encontrou_descricao'),
-                'indicacao' => $request->input('como_nos_encontrou_indicacao'),
-            ]);
-
-            DB::commit();
-
-            event(new NotificacaoCriada([
-                'titulo' => 'Novo asssociado cadastrado',
-                'mensagem' => 'Novo asssociado cadastrado com sucesso, ' . $associado->nome . ' - ' . $associado->cpf,
-                'associado_id' => $associado->id,
-            ]));
-
-            event(new AssociadoCriado($associado));
-
-            $authUser = Auth::user();
-
-            if ($authUser && $authUser->hasRole('presidente|presidente_deliberativo|admin|moderador')) {
-                return redirect(route('associado.show', $associado->id))->with('msg', 'Associado criado com sucesso');
-            } elseif (!$authUser) {
-                // Cadastro público: leva ao login explicando como é o primeiro acesso
-                return redirect()->route('login')->with('primeiro_acesso', $request->email);
-            } else {
-                return redirect('/dashboard')->with('msg', 'Associado criado com sucesso!');
-            }
-        } catch (\Exception $e) {
-            DB::rollBack();
-            report($e); // detalhe técnico vai para o log, não para a tela
-            return redirect()->back()->with('error', 'Erro ao criar associado. Tente novamente.')->withInput();
+        // Um pedido já esperando autorização bloqueia outro com o mesmo CPF ou e-mail
+        $cpf = preg_replace('/\D/', '', (string) $request->cpf);
+        if (PedidoFiliacao::pendentes()->where(fn ($q) => $q->whereIn('cpf', [$request->cpf, $cpf])->orWhere('email', mb_strtolower($request->email)))->exists()) {
+            return back()->withInput()->with('error', 'Já existe um pedido de filiação com este CPF ou e-mail aguardando a análise da ASPRA.');
         }
+
+        try {
+            $fotoPath = $request->hasFile('picture_profile') ? $request->file('picture_profile')->store('picture_profiles', 'midia') : null;
+
+            // Equipe cadastrando: o associado nasce na hora (na regional de quem cadastrou)
+            if ($equipe) {
+                $associado = $cadastro->criar($dados, $fotoPath, $authUser->regionalRestrita());
+
+                return redirect(route('associado.show', $associado->id))->with('msg', 'Associado criado com sucesso');
+            }
+
+            // Filiação pelo site: vira pedido e só vira associado com a autorização do presidente (ou de quem ele delegou)
+            $pedido = DB::transaction(function () use ($dados, $fotoPath, $request, $aprovacoes) {
+                $pedido = PedidoFiliacao::create([
+                    'nome' => $request->nome, 'cpf' => $request->cpf, 'email' => mb_strtolower($request->email),
+                    'dados' => $dados, 'foto_path' => $fotoPath,
+                ]);
+                $aprovacoes->registrarPedidoFiliacao($pedido);
+
+                return $pedido;
+            });
+
+            // O aviso para a equipe é o número de pedidos em Controle → Autorizações (e o botão em Associados);
+            // a tabela de notificações exige um associado, que ainda não existe.
+
+
+            return redirect()->route('filiacao.recebida')->with('pedidoFiliacao', ['nome' => $pedido->nome, 'email' => $pedido->email]);
+        } catch (\Exception $e) {
+            report($e); // detalhe técnico vai para o log, não para a tela
+            return redirect()->back()->with('error', 'Erro ao enviar o cadastro. Tente novamente.')->withInput();
+        }
+    }
+
+    /** Página de confirmação do pedido de filiação feito no site */
+    public function recebida()
+    {
+        abort_unless(session('pedidoFiliacao'), 404);
+
+        return view('associado.filiacao-recebida', ['pedido' => session('pedidoFiliacao')]);
     }
 }

@@ -157,7 +157,12 @@ class AprovacaoService
     public function recusar(Aprovacao $aprovacao, User $presidente, string $motivo): void
     {
         $this->exigirPresidentePendente($aprovacao, $presidente);
-        $this->decidir($aprovacao, Aprovacao::RECUSADA, $presidente, $motivo);
+        DB::transaction(function () use ($aprovacao, $presidente, $motivo) {
+            $this->decidir($aprovacao, Aprovacao::RECUSADA, $presidente, $motivo);
+            if ($aprovacao->tipo === 'associado_filiacao') {
+                \App\Models\PedidoFiliacao::whereKey($aprovacao->dados['pedido_id'] ?? 0)->update(['status' => \App\Models\PedidoFiliacao::RECUSADO]);
+            }
+        });
 
         $this->auditoria->registrar('aprovacao_recusada', [
             'recurso_tipo' => 'Aprovacao',
@@ -239,6 +244,7 @@ class AprovacaoService
                 $dados['observacao'] ?? null,
                 $ator
             ),
+            'associado_filiacao' => $this->autorizarFiliacao($dados),
             'associado_refiliacao' => app(MovimentacaoAssociadoService::class)->refiliar(
                 $this->associado($dados),
                 $dados['data'],
@@ -249,10 +255,55 @@ class AprovacaoService
         };
     }
 
+    /**
+     * Pedido de filiação feito no site: não há quem pediu dentro do sistema (é o próprio militar),
+     * então vai direto para a lista de autorizações do presidente e de quem ele delegou.
+     */
+    public function registrarPedidoFiliacao(\App\Models\PedidoFiliacao $pedido): Aprovacao
+    {
+        $aprovacao = Aprovacao::create([
+            'tipo' => 'associado_filiacao',
+            'alvo_tipo' => 'PedidoFiliacao',
+            'alvo_id' => $pedido->id,
+            'descricao' => "Filiação de {$pedido->nome} (CPF {$pedido->cpf}) pelo site",
+            'dados' => ['pedido_id' => $pedido->id],
+            'solicitado_por' => null,
+            'justificativa' => 'Cadastro feito pelo próprio militar em "Quero me associar".',
+        ]);
+
+        $this->auditoria->registrar('aprovacao_solicitada', [
+            'recurso_tipo' => 'Aprovacao', 'recurso_id' => $aprovacao->id, 'recurso_descricao' => $aprovacao->descricao,
+        ], null, false);
+
+        return $aprovacao;
+    }
+
+    /** Autorizado: o associado e o login nascem agora, com os dados do formulário (e o e-mail de boas-vindas) */
+    private function autorizarFiliacao(array $dados): void
+    {
+        $pedido = \App\Models\PedidoFiliacao::findOrFail($dados['pedido_id']);
+        $associado = app(\App\Services\Associado\CadastroAssociadoService::class)->criar($pedido->dados, $pedido->foto_path, null);
+        $pedido->forceFill(['status' => \App\Models\PedidoFiliacao::AUTORIZADO, 'associado_id' => $associado->id])->save();
+    }
+
     /** Regras de cada ação. Lança AprovacaoException com a mensagem para o usuário. */
     private function validar(string $tipo, array $dados, User $ator): void
     {
         switch ($tipo) {
+            case 'associado_filiacao':
+                $pedido = \App\Models\PedidoFiliacao::find($dados['pedido_id'] ?? 0);
+                if (!$pedido || $pedido->status !== \App\Models\PedidoFiliacao::PENDENTE) {
+                    throw new AprovacaoException('Este pedido de filiação não está mais pendente.');
+                }
+                $cpf = preg_replace('/\D/', '', $pedido->cpf);
+                if (Associado::withoutGlobalScopes()->whereIn('cpf', [$pedido->cpf, $cpf])->exists()) {
+                    throw new AprovacaoException('Já existe associado com este CPF. Recuse o pedido e confira o cadastro existente.');
+                }
+                if (User::where('email', $pedido->email)->exists()) {
+                    throw new AprovacaoException('Já existe usuário com este e-mail. Recuse o pedido e confira o cadastro existente.');
+                }
+                break;
+
             case 'usuario_perfis':
                 $user = $this->usuario($dados);
                 $novos = $dados['roles'] ?? [];
@@ -424,6 +475,10 @@ class AprovacaoService
 
     private function alvo(string $tipo, array $dados): array
     {
+        if ($tipo === 'associado_filiacao') {
+            return ['PedidoFiliacao', $dados['pedido_id'] ?? null];
+        }
+
         return str_starts_with($tipo, 'associado_')
             ? ['Associado', $dados['associado_id'] ?? null]
             : ['User', $dados['user_id'] ?? null];

@@ -34,6 +34,7 @@ class Aprovacao extends Model
         'associado_exclusao' => 'Apagar associado',
         'associado_desfiliacao' => 'Desfiliar associado',
         'associado_refiliacao' => 'Refiliar associado',
+        'associado_filiacao' => 'Autorizar filiação pelo site',
     ];
 
     protected $fillable = [

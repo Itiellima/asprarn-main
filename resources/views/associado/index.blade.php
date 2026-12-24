@@ -19,6 +19,19 @@
                     Consulte e filtre os associados cadastrados.
                 </p>
             </div>
+            @hasanyrole('presidente|presidente_deliberativo|admin|moderador')
+                <div class="d-flex gap-2 mt-3 mt-md-0">
+                    @php $filiacoesPendentes = \App\Models\PedidoFiliacao::pendentes()->count(); @endphp
+                    @if ($filiacoesPendentes)
+                        <a href="{{ route('aprovacoes.index') }}" class="btn btn-outline-warning">
+                            <i class="bi bi-hourglass-split me-1"></i> Pedidos de filiação <span class="badge bg-warning text-dark">{{ $filiacoesPendentes }}</span>
+                        </a>
+                    @endif
+                    <a href="{{ route('associado.create') }}" class="btn btn-primary">
+                        <i class="bi bi-person-plus me-1"></i> Novo associado
+                    </a>
+                </div>
+            @endhasanyrole
         </div>
 
         {{-- Filtros --}}
