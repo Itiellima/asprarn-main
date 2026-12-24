@@ -44,6 +44,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/situacao/update/{associadoId}', [SituacaoController::class, 'update'])->name('situacao.update');
     Route::post('/associado/{associadoId}/desfiliar', [SituacaoController::class, 'desfiliar'])->name('associado.desfiliar');
     Route::post('/associado/{associadoId}/refiliar', [SituacaoController::class, 'refiliar'])->name('associado.refiliar');
+    Route::post('/associado/{associadoId}/situacao-militar', [SituacaoController::class, 'militar'])->name('associado.situacao-militar');
     Route::delete('/situacao/destroy/{id}', [SituacaoController::class, 'destroy'])->name('situacao.destroy');
     Route::put('/situacao/edit/{id}', [SituacaoController::class, 'edit'])->name('situacao.edit');
 
@@ -171,16 +172,32 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     // Moderador também reseta (o controller impede resetar a senha de um admin)
     Route::post('/usuarios/{id}/reset-password', [UsuariosController::class, 'resetPassword'])->name('usuarios.resetPassword');
 
-    //////////////////////////////// ********* AUTORIZAÇÕES DO PRESIDENTE ********* \\\\\\\\\\\\\\\\\\\
-    // Cada um vê os próprios pedidos; o presidente vê e decide todos
+});
+
+// Autorizações: cada um vê os próprios pedidos e os que pode decidir (presidente, delegado, presidente do CF).
+// Equipe da administração: o controller filtra o que cada um vê.
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
     Route::get('/aprovacoes', [AprovacaoController::class, 'index'])->name('aprovacoes.index');
     Route::post('/aprovacoes/{aprovacao}/cancelar', [AprovacaoController::class, 'cancelar'])->name('aprovacoes.cancelar');
 });
 
-// Somente o presidente, confirmando a própria senha (a "senha master") a cada 15 minutos
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
+// Quem pode decidir (presidente, delegado ou presidente do CF), confirmando a própria senha (a "senha master") a cada 15 minutos.
+// O AprovacaoService confere se a pessoa pode decidir aquele tipo de pedido.
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal', 'password.confirm'])->group(function () {
     Route::post('/aprovacoes/{aprovacao}/aprovar', [AprovacaoController::class, 'aprovar'])->name('aprovacoes.aprovar');
     Route::post('/aprovacoes/{aprovacao}/recusar', [AprovacaoController::class, 'recusar'])->name('aprovacoes.recusar');
+});
+
+// Conferência das desfiliações da carga inicial (situação INATIVO): presidente ou delegado (o controller confere)
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
+    Route::get('/associados/conferir-desfiliacoes', [\App\Http\Controllers\Admin\Associados\ConferenciaDesfiliacaoController::class, 'index'])->name('desfiliacoes.conferir');
+    Route::post('/associados/conferir-desfiliacoes/{movimentacao}/confirmar', [\App\Http\Controllers\Admin\Associados\ConferenciaDesfiliacaoController::class, 'confirmar'])->name('desfiliacoes.confirmar');
+    Route::post('/associados/conferir-desfiliacoes/{movimentacao}/manter', [\App\Http\Controllers\Admin\Associados\ConferenciaDesfiliacaoController::class, 'manter'])->name('desfiliacoes.manter');
+});
+
+// Delegação das autorizações: só os presidentes
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
+    Route::post('/aprovacoes/delegar', [AprovacaoController::class, 'delegar'])->name('aprovacoes.delegar');
 });
 
 // Somente presidente e admin
@@ -188,6 +205,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
     Route::get('/usuarios', [UsuariosController::class, 'index'])->name('usuarios.index');
     Route::post('/usuarios/{user}/regional', [UsuariosController::class, 'updateRegional'])->name('usuarios.updateRegional');
     Route::post('/usuarios/{user}/conselho-cargo', [UsuariosController::class, 'updateConselhoCargo'])->name('usuarios.updateConselhoCargo');
+    Route::post('/usuarios/{user}/regional-cargo', [UsuariosController::class, 'updateRegionalCargo'])->name('usuarios.updateRegionalCargo');
 
     //////////////////////////////// ********* AUDITORIA E ACESSOS ********* \\\\\\\\\\\\\\\\\\\
     // Só consulta: os registros nunca são alterados nem apagados

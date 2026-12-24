@@ -1,0 +1,169 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Aprovacao;
+use App\Models\AprovacaoDelegacao;
+use App\Models\Associado;
+use App\Models\Auditoria;
+use App\Models\MovimentacaoAssociado;
+use App\Models\Regional;
+use App\Models\Situacao;
+use App\Models\User;
+use App\Services\MovimentacaoAssociadoService;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Ajustes pedidos pelo presidente em 24/12/2026 */
+class AjustesPresidenteTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $presidente;
+    private User $moderador;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'conselho_fiscal']);
+        $this->presidente = User::factory()->create();
+        $this->presidente->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $this->presidente->assignRole('presidente');
+        $this->moderador = User::factory()->create(['name' => 'Secretário-Geral']);
+        $this->moderador->assignRole('moderador');
+    }
+
+    private function associado(string $nome = 'Fulano'): Associado
+    {
+        return Associado::forceCreate(['nome' => $nome, 'cpf' => (string) random_int(10000000000, 99999999999)]);
+    }
+
+    private function confirmado(User $u): static
+    {
+        return $this->actingAs($u)->withSession(['auth.password_confirmed_at' => time()]);
+    }
+
+    public function test_delegacao_por_tipo(): void
+    {
+        $a = $this->associado();
+        $b = $this->associado('Beltrano');
+
+        // Sem delegação: o moderador pede
+        $this->actingAs($this->moderador)->post("/associado/{$a->id}/desfiliar", ['desfiliacao_data' => now()->toDateString(), 'desfiliacao_motivo' => 'A pedido do associado'])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido enviado'));
+        $pedido = Aprovacao::firstOrFail();
+        $this->confirmado($this->moderador)->post("/aprovacoes/{$pedido->id}/aprovar")->assertSessionHas('error');
+
+        // O presidente delega só desfiliação e refiliação
+        $this->confirmado($this->presidente)->post('/aprovacoes/delegar', ['user_id' => $this->moderador->id, 'tipos' => ['associado_desfiliacao', 'associado_refiliacao'], 'observacao' => 'Portaria 1/2027'])
+            ->assertSessionHas('success');
+        $this->assertSame(2, AprovacaoDelegacao::ativas()->count());
+        $this->assertTrue(Auditoria::where('evento', 'delegacao_alterada')->exists());
+
+        // Quem pediu não autoriza o próprio pedido
+        $this->confirmado($this->moderador)->post("/aprovacoes/{$pedido->id}/aprovar")
+            ->assertSessionHas('error', 'Quem fez o pedido não pode autorizá-lo.');
+
+        // Agora ele desfilia direto e vê/decide pedidos desse tipo feitos por outros
+        $this->actingAs($this->moderador)->post("/associado/{$b->id}/desfiliar", ['desfiliacao_data' => now()->toDateString(), 'desfiliacao_motivo' => 'A pedido do associado'])
+            ->assertSessionHas('success', fn ($m) => str_starts_with($m, 'Feito'));
+        $this->assertNotNull($b->fresh()->desfiliado_em);
+
+        // Mas não apaga associado (não delegado)
+        $this->actingAs($this->moderador)->get('/aprovacoes')->assertOk();
+        $this->assertFalse(app(\App\Services\AprovacaoService::class)->podeDecidir($this->moderador, 'associado_exclusao'));
+
+        // Retirar a delegação
+        $this->confirmado($this->presidente)->post('/aprovacoes/delegar', ['user_id' => $this->moderador->id])->assertSessionHas('success', 'Delegação retirada.');
+        $this->assertSame(0, AprovacaoDelegacao::ativas()->count());
+        $this->assertFalse(app(\App\Services\AprovacaoService::class)->podeDecidir($this->moderador, 'associado_desfiliacao'));
+
+        // Só presidente delega
+        $this->confirmado($this->moderador)->post('/aprovacoes/delegar', ['user_id' => $this->moderador->id, 'tipos' => ['associado_exclusao']])->assertRedirect();
+        $this->assertSame(0, AprovacaoDelegacao::ativas()->count());
+    }
+
+    public function test_conferencia_dos_inativos_da_carga_inicial(): void
+    {
+        $inativo = Situacao::create(['nome' => 'INATIVO']);
+        $reserva = $this->associado('Militar da Reserva');
+        $saiu = $this->associado('Saiu da ASPRA');
+        foreach ([$reserva, $saiu] as $x) {
+            $x->situacoes()->attach($inativo->id, ['data_inicio' => '2025-03-10']);
+        }
+
+        // Carga inicial (como rodou na instalação) e depois os ajustes
+        $carga = require database_path('migrations/2026_12_22_100100_create_movimentacoes_associados_table.php');
+        $carga->down();
+        $carga->up();
+        $ajuste = require database_path('migrations/2026_12_28_100000_ajustes_do_presidente.php');
+        $ajuste->up();
+
+        $this->assertSame(2, MovimentacaoAssociado::where('conferir', true)->count());
+
+        // Moderador sem delegação não confere
+        $this->actingAs($this->moderador)->get('/associados/conferir-desfiliacoes')->assertForbidden();
+
+        $this->actingAs($this->presidente)->get('/associados/conferir-desfiliacoes')->assertOk()
+            ->assertSee('2 a conferir')->assertSee('Militar da Reserva')->assertSee('Saiu da ASPRA');
+
+        $movReserva = MovimentacaoAssociado::where('associado_id', $reserva->id)->where('tipo', 'desfiliacao')->firstOrFail();
+        $this->actingAs($this->presidente)->post("/associados/conferir-desfiliacoes/{$movReserva->id}/manter", ['situacao_militar' => 'reserva'])
+            ->assertSessionHas('success');
+        $reserva->refresh();
+        $this->assertNull($reserva->desfiliado_em);
+        $this->assertSame('reserva', $reserva->situacao_militar);
+        $this->assertTrue($reserva->situacoes()->whereKey($inativo->id)->exists(), 'INATIVO continua: é a etiqueta do militar inativo');
+        $this->assertSame(0, MovimentacaoAssociado::where('associado_id', $reserva->id)->where('tipo', 'desfiliacao')->count());
+
+        $movSaiu = MovimentacaoAssociado::where('associado_id', $saiu->id)->where('tipo', 'desfiliacao')->firstOrFail();
+        $this->actingAs($this->presidente)->post("/associados/conferir-desfiliacoes/{$movSaiu->id}/confirmar", ['motivo' => 'Inadimplência'])
+            ->assertSessionHas('success');
+        $this->assertNotNull($saiu->fresh()->desfiliado_em);
+        $this->assertTrue($saiu->situacoes()->where('nome', 'DESFILIADO')->exists());
+        $this->assertSame('Inadimplência', $movSaiu->fresh()->motivo);
+        $this->assertFalse($movSaiu->fresh()->conferir);
+
+        $this->assertSame(2, Auditoria::where('evento', 'desfiliacao_conferida')->count());
+        $this->actingAs($this->presidente)->post("/associados/conferir-desfiliacoes/{$movSaiu->id}/confirmar")->assertSessionHas('error');
+    }
+
+    public function test_situacao_militar_na_ficha_nao_desfilia(): void
+    {
+        $a = $this->associado();
+        $this->actingAs($this->moderador)->post("/associado/{$a->id}/situacao-militar", ['situacao_militar' => 'reformado'])->assertSessionHas('success');
+        $this->assertSame('reformado', $a->fresh()->situacao_militar);
+        $this->assertNull($a->fresh()->desfiliado_em);
+        $this->actingAs($this->presidente)->get("/associado/show/{$a->id}")->assertOk()->assertSee('Situação militar')->assertSee('Reformado');
+    }
+
+    public function test_conselho_fiscal_so_na_sede_e_cargo_na_regional(): void
+    {
+        $sede = Regional::where('matriz', true)->firstOrFail();
+        $caico = Regional::where('matriz', false)->firstOrFail();
+        $tesoureiro = User::factory()->create(['regional_id' => $caico->id]);
+        $tesoureiro->assignRole('financeiro');
+
+        // CF numa regional: recusado
+        $this->confirmado($this->presidente)->post("/usuarios/{$tesoureiro->id}/role", ['roles' => ['financeiro', 'conselho_fiscal']])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'só da sede estadual'));
+        $this->assertFalse($tesoureiro->fresh()->hasRole('conselho_fiscal'));
+
+        // Cargo na regional
+        $this->actingAs($this->presidente)->post("/usuarios/{$tesoureiro->id}/regional-cargo", ['regional_cargo' => 'Tesoureiro'])->assertSessionHas('success');
+        $this->assertSame('Tesoureiro', $tesoureiro->fresh()->regional_cargo);
+
+        // Conselheiro da sede vê todas as regionais; não pode ir para uma regional
+        $cf = User::factory()->create(['regional_id' => $sede->id]);
+        $cf->assignRole('conselho_fiscal');
+        $this->assertTrue($cf->veTodasRegionais());
+        $this->actingAs($this->presidente)->post("/usuarios/{$cf->id}/regional", ['regional_id' => $caico->id])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'só da sede estadual'));
+        $this->assertSame($sede->id, $cf->fresh()->regional_id);
+
+        // Usuário da Sede não tem cargo de regional
+        $this->actingAs($this->presidente)->post("/usuarios/{$cf->id}/regional-cargo", ['regional_cargo' => 'Presidente'])->assertSessionHas('error');
+    }
+}

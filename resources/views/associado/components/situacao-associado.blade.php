@@ -41,6 +41,21 @@
 
             </form>
 
+            {{-- Situação militar: separada da filiação ("INATIVO" era usado para as duas coisas) --}}
+            <hr>
+            <form action="{{ route('associado.situacao-militar', $associado->id) }}" method="POST" class="d-flex flex-wrap align-items-center gap-2">
+                @csrf
+                <label class="small fw-semibold mb-0">Situação militar</label>
+                <select name="situacao_militar" class="form-select form-select-sm w-auto">
+                    <option value="">Não informada</option>
+                    @foreach (\App\Models\Associado::SITUACOES_MILITARES as $chave => $nome)
+                        <option value="{{ $chave }}" @selected($associado->situacao_militar === $chave)>{{ $nome }}</option>
+                    @endforeach
+                </select>
+                <button class="btn btn-outline-primary btn-sm">Salvar</button>
+                <span class="small text-muted">Reserva ou reformado continua associado normalmente.</span>
+            </form>
+
             {{-- Filiação: campo fixo desfiliado_em (não depende das situações acima, que são etiquetas livres) --}}
             @php
                 $movimentacoes = app(\App\Services\MovimentacaoAssociadoService::class);
@@ -50,6 +65,15 @@
             <hr>
 
             @if ($associado->desfiliado_em)
+                @if (\App\Models\MovimentacaoAssociado::where('associado_id', $associado->id)->where('conferir', true)->exists())
+                    <div class="alert alert-warning py-2 mb-2 small">
+                        <i class="bi bi-exclamation-triangle me-1"></i> Desfiliação lançada pela carga inicial porque estava como INATIVO, <strong>ainda não conferida</strong>.
+                        Pode ser militar da reserva ou reformado que continua associado.
+                        @if (app(\App\Services\AprovacaoService::class)->podeDecidir(auth()->user(), 'associado_desfiliacao'))
+                            <a href="{{ route('desfiliacoes.conferir', ['q' => $associado->cpf]) }}">Conferir agora</a>
+                        @endif
+                    </div>
+                @endif
                 <div class="alert alert-danger py-2 mb-2">
                     <i class="bi bi-person-dash me-1"></i>
                     <strong>Desfiliado em {{ $associado->desfiliado_em->format('d/m/Y') }}</strong>
@@ -86,6 +110,11 @@
                             </div>
                         </div>
                         <div class="small text-muted mt-2">Tira a situação {{ \App\Services\MovimentacaoAssociadoService::SITUACAO_ETIQUETA }} e registra a refiliação no relatório.</div>
+                    <div class="small text-muted mt-2">
+                            @if (app(\App\Services\AprovacaoService::class)->precisaAutorizacao(auth()->user(), 'associado_refiliacao'))
+                                Depende da autorização do presidente ou de quem ele delegou.
+                            @endif
+                        </div>
                     </form>
                 </details>
             @else
@@ -126,9 +155,9 @@
                         </div>
                         <div class="small text-muted mt-2">
                             Marca a situação {{ \App\Services\MovimentacaoAssociadoService::SITUACAO_ETIQUETA }} e entra no relatório de desfiliações.
-                            @unless (auth()->user()->hasRole('presidente'))
-                                Depende da autorização do presidente.
-                            @endunless
+                            @if (app(\App\Services\AprovacaoService::class)->precisaAutorizacao(auth()->user(), 'associado_desfiliacao'))
+                                Depende da autorização do presidente ou de quem ele delegou.
+                            @endif
                         </div>
                     </form>
                 </details>

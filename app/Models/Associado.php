@@ -31,6 +31,13 @@ class Associado extends Model
         'dt_inclusao'
     ];
 
+    /** Situação do militar na corporação (não é a situação na associação: essa é desfiliado_em) */
+    public const SITUACOES_MILITARES = [
+        'ativo' => 'Militar da ativa',
+        'reserva' => 'Reserva remunerada',
+        'reformado' => 'Reformado',
+    ];
+
     protected $casts = [
         'dt_nasc' => 'date',
         'dt_inclusao' => 'date',

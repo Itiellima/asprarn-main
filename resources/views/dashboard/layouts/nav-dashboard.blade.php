@@ -212,9 +212,9 @@
 
             {{-- Controle: autorizações do presidente, auditoria, acessos e regionais --}}
             @php
-                $pedidosPendentes = auth()->user()->autorizaSozinho()
-                    ? \App\Models\Aprovacao::pendentes()->count()
-                    : \App\Models\Aprovacao::pendentes()->where('solicitado_por', auth()->id())->count();
+                $tiposQueDecido = app(\App\Services\AprovacaoService::class)->tiposQueDecide(auth()->user());
+                $pedidosPendentes = \App\Models\Aprovacao::pendentes()
+                    ->where(fn ($q) => $q->whereIn('tipo', $tiposQueDecido)->orWhere('solicitado_por', auth()->id()))->count();
             @endphp
             <div class="col-12 col-sm-6 col-lg-3">
                 <div class="dropdown">
@@ -235,6 +235,11 @@
                             </a>
                         </li>
                         <li><a href="{{ route('relatorios.movimentacao') }}" class="dropdown-item">Filiações e desfiliações</a></li>
+                        @php $aConferir = \App\Models\MovimentacaoAssociado::where('conferir', true)->count(); @endphp
+                        @if ($aConferir > 0 && app(\App\Services\AprovacaoService::class)->podeDecidir(auth()->user(), 'associado_desfiliacao'))
+                            <li><a href="{{ route('desfiliacoes.conferir') }}" class="dropdown-item d-flex justify-content-between">Conferir desfiliações (INATIVO)
+                                <span class="badge bg-warning text-dark">{{ $aConferir }}</span></a></li>
+                        @endif
                         <li><a href="{{ route('assinaturas.index') }}" class="dropdown-item">Assinaturas de documentos</a></li>
                         @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><hr class="dropdown-divider"></li>
@@ -248,6 +253,20 @@
         @endhasanyrole
 
     </div>
+
+    {{-- Pedidos que este usuário pode autorizar (delegado ou presidente do CF), quando ele não vê o menu Controle --}}
+    @unlessrole('presidente|presidente_deliberativo|admin|moderador')
+        @php
+            $tiposDecido = app(\App\Services\AprovacaoService::class)->tiposQueDecide(auth()->user());
+            $paraAutorizar = $tiposDecido ? \App\Models\Aprovacao::pendentes()->whereIn('tipo', $tiposDecido)->count() : 0;
+        @endphp
+        @if ($paraAutorizar > 0)
+            <div class="alert alert-warning d-flex justify-content-between align-items-center mt-3 mb-0 py-2">
+                <span><i class="bi bi-shield-check me-1"></i> {{ $paraAutorizar }} pedido(s) esperando a sua autorização.</span>
+                <a href="{{ route('aprovacoes.index') }}" class="btn btn-sm btn-warning">Ver pedidos</a>
+            </div>
+        @endif
+    @endunlessrole
 
     {{-- Documentos esperando a assinatura (gov.br) do usuário logado --}}
     @php $paraAssinar = app(\App\Services\Assinaturas\AssinaturaService::class)->pendentesDoUsuario(auth()->user())->count(); @endphp

@@ -110,10 +110,17 @@ class User extends Authenticatable
     }
 
     /**
-     * Perfis da equipe que ficam restritos à regional do cadastro. Associado e "user" não entram:
+     * Perfis da equipe que ficam restritos à regional do cadastro. Conselho Fiscal não entra: é só da sede.
+     * Associado e "user" não entram:
      * eles só consultam os próprios dados, e o filtro poderia esconder o próprio cadastro.
      */
-    public const PERFIS_POR_REGIONAL = ['moderador', 'financeiro', 'conselho_fiscal'];
+    public const PERFIS_POR_REGIONAL = ['moderador', 'financeiro'];
+
+    /**
+     * Cargos da diretoria de uma regional (presidente em 24/12/2026). É só informação: o que a pessoa pode
+     * fazer no sistema vem dos perfis. Regional não tem Conselho Fiscal: o CF é só da sede estadual.
+     */
+    public const CARGOS_REGIONAL = ['Presidente', 'Vice-presidente', 'Tesoureiro', 'Secretário'];
 
     /**
      * Enxerga todas as regionais: sem regional no cadastro, ligado à Sede (regional matriz),

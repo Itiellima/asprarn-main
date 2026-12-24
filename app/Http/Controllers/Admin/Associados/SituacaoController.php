@@ -90,7 +90,7 @@ class SituacaoController extends Controller
         return redirect()->back()->with('success', $mensagem);
     }
 
-    /** Volta ao quadro (sem autorização: é a entrada de volta, como uma nova filiação) */
+    /** Volta ao quadro: depende de autorização, como a desfiliação (decisão do presidente em 24/12/2026) */
     public function refiliar(Request $request, $associadoId, MovimentacaoAssociadoService $movimentacoes)
     {
         $associado = Associado::findOrFail($associadoId);
@@ -108,9 +108,34 @@ class SituacaoController extends Controller
             'refiliacao_data.after_or_equal' => 'A refiliação não pode ser antes da desfiliação.',
         ]);
 
-        $movimentacoes->refiliar($associado, $dados['refiliacao_data'], $dados['refiliacao_observacao'] ?? null);
+        // Refiliar também depende de autorização (presidente ou quem ele delegar)
+        try {
+            $mensagem = app(AprovacaoService::class)->executarOuSolicitar(
+                'associado_refiliacao',
+                Auth::user(),
+                [
+                    'associado_id' => $associado->id,
+                    'data' => $dados['refiliacao_data'],
+                    'observacao' => $dados['refiliacao_observacao'] ?? null,
+                ],
+                "refiliar {$associado->descricaoAuditoria()} (em " . Carbon::parse($dados['refiliacao_data'])->format('d/m/Y') . ')',
+                $dados['refiliacao_observacao'] ?? null
+            );
+        } catch (AprovacaoException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
 
-        return redirect()->back()->with('success', "{$associado->nome} voltou ao quadro de associados.");
+        return redirect()->back()->with('success', $mensagem);
+    }
+
+    /** Situação militar (ativa, reserva, reformado): não tem relação com estar ou não filiado */
+    public function militar(Request $request, $associadoId)
+    {
+        $associado = Associado::findOrFail($associadoId);
+        $dados = $request->validate(['situacao_militar' => ['nullable', Rule::in(array_keys(Associado::SITUACOES_MILITARES))]]);
+        $associado->forceFill(['situacao_militar' => $dados['situacao_militar'] ?? null])->save(); // Auditavel registra
+
+        return redirect()->back()->with('success', 'Situação militar atualizada.');
     }
 
     public function destroy($id)

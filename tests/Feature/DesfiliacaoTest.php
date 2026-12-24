@@ -91,8 +91,9 @@ class DesfiliacaoTest extends TestCase
             ->post("/aprovacoes/{$pedido->id}/aprovar")->assertSessionHas('success');
 
         $this->assertSame('2026-12-15', $a->fresh()->desfiliado_em->toDateString());
-        // A etiqueta INATIVO é marcada junto, e as outras situações ficam como estavam
-        $this->assertTrue($a->situacoes()->whereKey($this->inativo->id)->exists());
+        // A etiqueta DESFILIADO é marcada junto (criada se não existir); INATIVO não, porque também marca reserva/reformado
+        $this->assertTrue($a->situacoes()->where('nome', 'DESFILIADO')->exists());
+        $this->assertFalse($a->situacoes()->whereKey($this->inativo->id)->exists());
         $this->assertTrue($a->situacoes()->whereKey($this->ativo->id)->exists());
 
         $mov = MovimentacaoAssociado::where('tipo', 'desfiliacao')->firstOrFail();
@@ -142,10 +143,11 @@ class DesfiliacaoTest extends TestCase
         $a = $this->associado();
         app(\App\Services\MovimentacaoAssociadoService::class)->desfiliar($a, '2026-12-01', 'Inadimplência', null, $this->presidente);
 
-        $this->inativo->update(['nome' => 'Fora do quadro']);
+        $etiqueta = Situacao::where('nome', 'DESFILIADO')->firstOrFail();
+        $etiqueta->update(['nome' => 'Fora do quadro']);
         $this->assertTrue(app(\App\Services\MovimentacaoAssociadoService::class)->estaDesfiliado($a->fresh()));
 
-        $this->inativo->delete();
+        $etiqueta->delete();
         $this->assertTrue(app(\App\Services\MovimentacaoAssociadoService::class)->estaDesfiliado($a->fresh()));
         $this->assertSame(0, app(\App\Services\MovimentacaoAssociadoService::class)->quadroAtual());
     }
@@ -159,21 +161,27 @@ class DesfiliacaoTest extends TestCase
         $this->actingAs($this->admin)->post("/associado/{$a->id}/refiliar", ['refiliacao_data' => '2026-11-01'])
             ->assertSessionHasErrors(['refiliacao_data']);
 
+        // Refiliar também depende de autorização (decisão do presidente em 24/12/2026)
         $this->actingAs($this->admin)->post("/associado/{$a->id}/refiliar", [
             'refiliacao_data' => '2026-12-01',
             'refiliacao_observacao' => 'Quitou as mensalidades',
-        ])->assertSessionHas('success');
+        ])->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido enviado ao presidente'));
+        $this->assertNotNull($a->fresh()->desfiliado_em);
+
+        $pedido = Aprovacao::where('tipo', 'associado_refiliacao')->firstOrFail();
+        $this->actingAs($this->presidente)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/aprovacoes/{$pedido->id}/aprovar")->assertSessionHas('success');
 
         $a->refresh();
         $this->assertNull($a->desfiliado_em);
-        $this->assertFalse($a->situacoes()->whereKey($this->inativo->id)->exists());
+        $this->assertFalse($a->situacoes()->where('nome', 'DESFILIADO')->exists());
 
         $mov = MovimentacaoAssociado::latest('id')->firstOrFail();
         $this->assertSame('refiliacao', $mov->tipo);
         $this->assertSame('2026-12-01', $mov->data->toDateString());
 
         // Quem não está desfiliado não é refiliado
-        $this->actingAs($this->admin)->post("/associado/{$a->id}/refiliar", ['refiliacao_data' => '2026-12-01'])
+        $this->actingAs($this->presidente)->post("/associado/{$a->id}/refiliar", ['refiliacao_data' => '2026-12-01'])
             ->assertSessionHas('error');
     }
 

@@ -197,6 +197,14 @@
                                                     <i class="bi bi-floppy me-1"></i> Salvar regional
                                                 </button>
                                             </form>
+                                            @if ($user->regional_id && !$user->regional?->matriz)
+                                                <form action="{{ route('usuarios.updateRegionalCargo', $user->id) }}" method="POST" class="mt-3">
+                                                    @csrf
+                                                    <label class="small text-muted">Cargo na regional</label>
+                                                    <input name="regional_cargo" value="{{ $user->regional_cargo }}" list="cargos-regional" class="form-control form-control-sm" placeholder="Presidente, Vice, Tesoureiro…">
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary mt-2"><i class="bi bi-floppy me-1"></i> Salvar cargo</button>
+                                                </form>
+                                            @endif
                                             @if ($nomesPerfis->contains('conselho_fiscal'))
                                                 <form action="{{ route('usuarios.updateConselhoCargo', $user->id) }}" method="POST" class="mt-3">
                                                     @csrf
@@ -260,4 +268,5 @@
 
     </div>
 
+    <datalist id="cargos-regional">@foreach (\App\Models\User::CARGOS_REGIONAL as $c)<option value="{{ $c }}">@endforeach</datalist>
 @endsection

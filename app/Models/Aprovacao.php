@@ -19,7 +19,7 @@ class Aprovacao extends Model
     public const FALHOU = 'falhou';
 
     public const STATUS = [
-        self::PENDENTE => ['Aguardando o presidente', 'warning'],
+        self::PENDENTE => ['Aguardando autorização', 'warning'],
         self::APROVADA => ['Autorizada', 'success'],
         self::RECUSADA => ['Recusada', 'danger'],
         self::CANCELADA => ['Cancelada', 'secondary'],
@@ -33,6 +33,7 @@ class Aprovacao extends Model
         'usuario_exclusao' => 'Apagar usuário',
         'associado_exclusao' => 'Apagar associado',
         'associado_desfiliacao' => 'Desfiliar associado',
+        'associado_refiliacao' => 'Refiliar associado',
     ];
 
     protected $fillable = [

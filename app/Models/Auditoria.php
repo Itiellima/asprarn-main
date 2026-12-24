@@ -33,6 +33,8 @@ class Auditoria extends Model
         'ajuste_liberado' => ['Liberou ajuste em mês fechado', 'warning'],
         'ajuste_encerrado' => ['Encerrou ajuste em mês fechado', 'info'],
         'setor_incluido' => ['Incluiu em setor do Protocolo', 'primary'],
+        'delegacao_alterada' => ['Alterou autorizações delegadas', 'warning'],
+        'desfiliacao_conferida' => ['Conferiu desfiliação da carga inicial', 'info'],
         'setor_removido' => ['Retirou de setor do Protocolo', 'secondary'],
         'acessou_dados' => ['Consultou dados (Jurídico)', 'info'],
         'baixou' => ['Baixou documento', 'dark'],

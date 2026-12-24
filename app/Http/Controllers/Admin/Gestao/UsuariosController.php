@@ -110,6 +110,21 @@ class UsuariosController extends Controller
         );
     }
 
+    /** Cargo na diretoria da regional (Presidente, Vice, Tesoureiro, Secretário ou outro). Só informação; fica na auditoria. */
+    public function updateRegionalCargo(Request $request, $id)
+    {
+        $dados = $request->validate(['regional_cargo' => ['nullable', 'string', 'max:60']]);
+        $user = User::findOrFail($id);
+
+        if ($user->regional_id === null || $user->regional?->matriz) {
+            return redirect()->back()->with('error', 'Ligue o usuário a uma regional antes de informar o cargo nela.');
+        }
+
+        $user->forceFill(['regional_cargo' => trim((string) ($dados['regional_cargo'] ?? '')) ?: null])->save();
+
+        return redirect()->back()->with('success', 'Cargo na regional atualizado.');
+    }
+
     /** Cargo no Conselho Fiscal (Estatuto, arts. 41 e 44): define quem vota e quem desempata */
     public function updateConselhoCargo(Request $request, $id)
     {
