@@ -19,7 +19,7 @@
         <ul class="nav nav-tabs mb-3">
             @foreach (['fila' => 'Na fila', 'meus' => 'Meus atendimentos', 'andamento' => 'Em andamento no setor', 'encerrados' => 'Encerrados'] + ($gestor ? ['robo' => 'Escolhendo o setor'] : []) as $k => $nome)
                 <li class="nav-item">
-                    <a class="nav-link {{ $aba === $k ? 'active' : '' }}" href="{{ route('atendimento.index', ['aba' => $k, 'setor' => request('setor')]) }}">
+                    <a class="nav-link {{ $aba === $k ? 'active' : '' }}" style="color: var(--bs-body-color)" href="{{ route('atendimento.index', ['aba' => $k, 'setor' => request('setor')]) }}">
                         {{ $nome }} @if (isset($contagem[$k]) && $contagem[$k] > 0)<span class="badge bg-{{ $k === 'fila' ? 'warning text-dark' : 'secondary' }}">{{ $contagem[$k] }}</span>@endif
                     </a>
                 </li>
@@ -47,7 +47,7 @@
                         <div class="small text-muted">{{ $c->numero }} · {{ $c->telefoneFormatado() }} · número {{ $c->canal->nome }}{{ $c->fila ? ' · ' . $c->fila->nome : '' }}{{ $c->atendente ? ' · com ' . $c->atendente->name : '' }}</div>
                     </div>
                     <div class="text-end">
-                        <div class="small text-muted">{{ $c->ultima_mensagem_em?->diffForHumans() }}</div>
+                        <div class="small text-muted">{{ $c->ultima_mensagem_em?->locale('pt_BR')->diffForHumans() }}</div>
                         @if ($novas > 0)<span class="badge bg-success">{{ $novas }} nova(s)</span>@endif
                     </div>
                 </a>
