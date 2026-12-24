@@ -175,6 +175,8 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
 // Delegação das autorizações: só os presidentes
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
     Route::post('/aprovacoes/delegar', [AprovacaoController::class, 'delegar'])->name('aprovacoes.delegar');
+    // Quem perdeu o acesso ao aplicativo autenticador volta a configurar no próximo login (registrado na auditoria)
+    Route::post('/usuarios/{user}/zerar-duas-etapas', [UsuariosController::class, 'zerarDuasEtapas'])->name('usuarios.zerarDuasEtapas');
 });
 
 // Somente presidente e admin

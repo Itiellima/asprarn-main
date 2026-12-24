@@ -235,6 +235,19 @@
                                                     </button>
                                                 </form>
 
+                                                @hasanyrole('presidente|presidente_deliberativo')
+                                                    @if ($user->two_factor_confirmed_at)
+                                                        <form action="{{ route('usuarios.zerarDuasEtapas', $user->id) }}" method="POST"
+                                                            onsubmit="const m = prompt('Zerar a verificação em duas etapas de {{ addslashes($user->name) }}? A senha não muda; no próximo login ele configura de novo com um QR Code novo. Fica registrado na auditoria.\n\nMotivo:'); if (!m) return false; this.motivo.value = m; return true;">
+                                                            @csrf
+                                                            <input type="hidden" name="motivo">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger w-100" title="Para quem perdeu o código do aplicativo autenticador">
+                                                                <i class="bi bi-shield-x me-1"></i> Zerar 2 etapas
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                @endhasanyrole
+
                                                 <form action="{{ route('usuarios.destroy', $user->id) }}" method="POST">
                                                     @csrf
                                                     @method('DELETE')

@@ -174,4 +174,26 @@ class AjustesPresidenteTest extends TestCase
 
         $this->actingAs($this->presidente)->get(route('aprovacoes.index'))->assertOk()->assertSee('Cargo de Fulano no Conselho Fiscal');
     }
+
+    public function test_presidencia_zera_a_verificacao_em_duas_etapas_com_auditoria(): void
+    {
+        $alvo = User::factory()->create(['name' => 'Tesoureira', 'password' => 'senha-antiga-123']);
+        $alvo->forceFill(['two_factor_secret' => encrypt('segredo'), 'two_factor_recovery_codes' => encrypt('[]'), 'two_factor_confirmed_at' => now()])->save();
+        $alvo->assignRole('financeiro');
+        $senhaAntes = $alvo->password;
+
+        // Só a Presidência, e com a senha confirmada
+        $this->actingAs($this->presidente)->post(route('usuarios.zerarDuasEtapas', $alvo), ['motivo' => 'Trocou de celular'])->assertRedirect(route('password.confirm'));
+        $this->confirmado($this->moderador)->post(route('usuarios.zerarDuasEtapas', $alvo), ['motivo' => 'Trocou de celular'])->assertRedirect(route('index'));
+        $this->assertNotNull($alvo->fresh()->two_factor_confirmed_at);
+
+        $this->confirmado($this->presidente)->post(route('usuarios.zerarDuasEtapas', $alvo), ['motivo' => ''])->assertSessionHasErrors('motivo');
+        $this->confirmado($this->presidente)->post(route('usuarios.zerarDuasEtapas', $alvo), ['motivo' => 'Trocou de celular'])->assertSessionHas('success');
+
+        $alvo->refresh();
+        $this->assertNull($alvo->two_factor_secret);
+        $this->assertNull($alvo->two_factor_confirmed_at);
+        $this->assertSame($senhaAntes, $alvo->password);
+        $this->assertTrue(Auditoria::where('evento', 'dois_fatores_zerado')->where('recurso_id', $alvo->id)->where('user_id', $this->presidente->id)->exists());
+    }
 }

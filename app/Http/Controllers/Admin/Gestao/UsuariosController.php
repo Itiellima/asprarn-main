@@ -195,4 +195,34 @@ class UsuariosController extends Controller
 
         return redirect()->back()->with('success', "Senha de {$usuario->name} resetada para o CPF do associado!");
     }
+
+    /**
+     * Presidência zera a verificação em duas etapas de um usuário que perdeu o código do aplicativo
+     * (celular trocado, linha apagada ou confundida com a da instância de teste). A senha não muda.
+     * No próximo login o sistema pede para configurar de novo, com QR Code novo. Fica na auditoria.
+     */
+    public function zerarDuasEtapas(Request $request, User $user, \App\Services\AuditoriaService $auditoria)
+    {
+        $request->validate(['motivo' => ['required', 'string', 'min:5', 'max:300']], ['motivo.required' => 'Informe o motivo.', 'motivo.min' => 'Informe o motivo.']);
+
+        if (!$user->two_factor_secret && !$user->two_factor_confirmed_at) {
+            return back()->with('error', "{$user->name} não tem a verificação em duas etapas ativada.");
+        }
+
+        $user->forceFill([
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+            'remember_token' => null, // derruba o "lembrar-me" dos aparelhos antigos
+        ])->save();
+
+        $auditoria->registrar('dois_fatores_zerado', [
+            'recurso_tipo' => 'User',
+            'recurso_id' => $user->id,
+            'recurso_descricao' => "Verificação em duas etapas de {$user->name} ({$user->email})",
+            'depois' => ['motivo' => $request->input('motivo')],
+        ]);
+
+        return back()->with('success', "Verificação em duas etapas de {$user->name} zerada. No próximo login ele configura de novo, com um QR Code novo.");
+    }
 }
