@@ -166,4 +166,12 @@ class AjustesPresidenteTest extends TestCase
         // Usuário da Sede não tem cargo de regional
         $this->actingAs($this->presidente)->post("/usuarios/{$cf->id}/regional-cargo", ['regional_cargo' => 'Presidente'])->assertSessionHas('error');
     }
+
+    public function test_presidente_ve_todos_os_pedidos_de_autorizacao_para_fiscalizar(): void
+    {
+        // O cargo no Conselho Fiscal quem decide é o presidente do CF, mas o presidente da ASPRA acompanha
+        Aprovacao::forceCreate(['tipo' => 'usuario_conselho_cargo', 'descricao' => 'Cargo de Fulano no Conselho Fiscal', 'status' => 'pendente', 'solicitado_por' => $this->moderador->id]);
+
+        $this->actingAs($this->presidente)->get(route('aprovacoes.index'))->assertOk()->assertSee('Cargo de Fulano no Conselho Fiscal');
+    }
 }

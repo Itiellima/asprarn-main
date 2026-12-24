@@ -59,6 +59,15 @@ class ProtocoloController extends Controller
 
         $unidade = self::unidadeAtual($request, $this->servico);
         $aba = $request->input('aba', 'caixa');
+        $minhas = $this->servico->unidadesDo($user);
+
+        // Caixa: um setor, todos os meus setores, ou (Presidência, para fiscalizar) todos os setores
+        $presidencia = $user->hasAnyRole(ProtocoloService::PRESIDENCIA);
+        $visao = $request->input('visao', $request->session()->get('protocolo_visao', 'setor'));
+        if (!in_array($visao, ['setor', 'meus', 'todos'], true) || ($visao === 'todos' && !$presidencia) || ($visao === 'meus' && $minhas->isEmpty())) {
+            $visao = $presidencia ? 'todos' : 'setor';
+        }
+        $request->session()->put('protocolo_visao', $visao);
 
         if ($request->filled('q') || $aba === 'pesquisa') {
             $termo = trim((string) $request->q);
@@ -74,18 +83,29 @@ class ProtocoloController extends Controller
                 ->latest()->paginate(25)->withQueryString();
             $aba = 'pesquisa';
         } else {
-            $processos = $unidade
-                ? ProtocoloProcesso::with('tipo', 'interessado:id,nome', 'abertoEm')
-                    ->whereHas('abertoEm', fn ($q) => $q->whereKey($unidade->id))
+            // Ids dos setores da caixa (null = todos os setores)
+            $setores = match ($visao) {
+                'todos' => null,
+                'meus' => $minhas->pluck('id')->all(),
+                default => $unidade ? [$unidade->id] : [],
+            };
+            $processos = $setores === []
+                ? collect()
+                : ProtocoloProcesso::with('tipo', 'interessado:id,nome', 'abertoEm')
+                    ->whereHas('abertoEm', fn ($q) => $setores === null ? $q : $q->whereIn('protocolo_unidades.id', $setores))
                     ->get()
-                    ->map(function ($p) use ($unidade) {
-                        $p->pivotAqui = $p->abertoEm->firstWhere('id', $unidade->id)->pivot;
+                    // Uma linha por setor onde o processo está aberto (pode estar em mais de um ao mesmo tempo)
+                    ->flatMap(fn ($p) => $p->abertoEm
+                        ->filter(fn ($u) => $setores === null || in_array($u->id, $setores, true))
+                        ->map(function ($u) use ($p) {
+                            $linha = clone $p;
+                            $linha->pivotAqui = $u->pivot;
+                            $linha->setorAqui = $u;
 
-                        return $p;
-                    })
+                            return $linha;
+                        }))
                     ->sortByDesc(fn ($p) => $p->pivotAqui->enviado_em)
-                    ->values()
-                : collect();
+                    ->values();
         }
 
         $contagem = $processos instanceof \Illuminate\Support\Collection ? [
@@ -96,7 +116,9 @@ class ProtocoloController extends Controller
 
         return view('protocolo.index', [
             'unidade' => $unidade,
-            'minhas' => $this->servico->unidadesDo($user),
+            'minhas' => $minhas,
+            'visao' => $visao,
+            'presidencia' => $presidencia,
             'processos' => $processos,
             'aba' => $aba,
             'contagem' => $contagem,
@@ -105,9 +127,17 @@ class ProtocoloController extends Controller
 
     public function trocarUnidade(Request $request)
     {
-        $id = (int) $request->input('unidade_id');
+        $escolha = (string) $request->input('unidade_id');
+        if (in_array($escolha, ['meus', 'todos'], true)) {
+            abort_if($escolha === 'todos' && !$request->user()->hasAnyRole(ProtocoloService::PRESIDENCIA), 403);
+            $request->session()->put('protocolo_visao', $escolha);
+
+            return redirect()->route('protocolo.index');
+        }
+        $id = (int) $escolha;
         abort_unless($request->user()->unidadesProtocolo()->whereKey($id)->exists(), 403);
         $request->session()->put('protocolo_unidade_id', $id);
+        $request->session()->put('protocolo_visao', 'setor');
 
         return redirect()->route('protocolo.index');
     }

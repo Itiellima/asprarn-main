@@ -504,4 +504,29 @@ class ProtocoloTest extends TestCase
         (new EnviarAvisoProtocolo($aviso->id))->handle();
         \Illuminate\Support\Facades\Http::assertSentCount(2);
     }
+
+    public function test_caixa_todos_os_meus_setores_e_presidencia_ve_todos_os_setores(): void
+    {
+        // Pedido de assistência jurídica do associado vai para o JUR (sigiloso); comunicação interna fica no PROTOCOLO
+        $tipo = ProtocoloTipo::where('nome', 'Pedido de assistência jurídica')->firstOrFail();
+        $this->actingAs($this->socio)->post('/meus-protocolos', ['tipo_id' => $tipo->id, 'assunto' => 'Prisão em serviço', 'texto' => 'Preciso de advogado.', 'senha' => 'senha-socio'])->assertRedirect();
+        $pedido = ProtocoloProcesso::firstOrFail();
+        $interno = $this->abrir();
+
+        // Quem está em dois setores vê os dois na caixa "Todos os meus setores", com a coluna do setor
+        $this->jur->usuarios()->attach($this->atendente->id);
+        $this->actingAs($this->atendente)->post('/protocolo/setor', ['unidade_id' => 'meus'])->assertRedirect();
+        $this->actingAs($this->atendente)->get('/protocolo')->assertOk()
+            ->assertSee($pedido->numero)->assertSee($interno->numero)->assertSee('pedido do associado')->assertSee('Todos os meus setores');
+        // Quem não é da Presidência não escolhe "todos os setores"
+        $this->actingAs($this->atendente)->post('/protocolo/setor', ['unidade_id' => 'todos'])->assertForbidden();
+
+        // Presidente sem setor nenhum: entra direto em "todos os setores" e vê até o sigiloso
+        $pres = User::factory()->create(['name' => 'Presidente']);
+        $pres->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $pres->assignRole('presidente');
+        $this->actingAs($pres)->get('/protocolo')->assertOk()
+            ->assertSee('Todos os setores (Presidência – fiscalização)')->assertSee($pedido->numero)->assertSee($interno->numero)->assertSee('JUR');
+        $this->actingAs($pres)->get(route('protocolo.show', $pedido))->assertOk();
+    }
 }

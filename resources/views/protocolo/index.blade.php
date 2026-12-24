@@ -23,13 +23,19 @@
 
         <div class="row g-2 align-items-center mb-3">
             <div class="col-md-5">
-                @if ($minhas->count() > 1)
+                @if ($minhas->count() > 1 || $presidencia)
                     <form action="{{ route('protocolo.trocarUnidade') }}" method="POST" class="d-flex gap-2 align-items-center">
                         @csrf
-                        <label class="small text-muted text-nowrap">Setor:</label>
+                        <label class="small text-muted text-nowrap">Caixa:</label>
                         <select name="unidade_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                            @if ($presidencia)
+                                <option value="todos" @selected($visao === 'todos')>Todos os setores (Presidência – fiscalização)</option>
+                            @endif
+                            @if ($minhas->count() > 1)
+                                <option value="meus" @selected($visao === 'meus')>Todos os meus setores</option>
+                            @endif
                             @foreach ($minhas as $m)
-                                <option value="{{ $m->id }}" @selected($unidade?->id === $m->id)>{{ $m->rotulo() }}</option>
+                                <option value="{{ $m->id }}" @selected($visao === 'setor' && $unidade?->id === $m->id)>{{ $m->rotulo() }}</option>
                             @endforeach
                         </select>
                     </form>
@@ -48,6 +54,11 @@
             </div>
         </div>
 
+        @if ($aba !== 'pesquisa' && $presidencia)
+            <p class="small text-muted mb-2"><i class="bi bi-shield-check"></i> A Presidência vê todos os processos, inclusive os sigilosos.
+                <a href="{{ route('protocolo.index', ['aba' => 'pesquisa']) }}">Ver também os concluídos</a>.</p>
+        @endif
+
         @if ($aba !== 'pesquisa' && $contagem)
             <div class="row g-2 mb-3 small">
                 <div class="col-4"><div class="border rounded p-2 bg-light"><strong class="text-primary">{{ $contagem['recebidos'] }}</strong> não recebido(s)</div></div>
@@ -62,6 +73,7 @@
                     <thead class="table-light">
                         <tr>
                             <th>Processo</th>
+                            @if ($aba !== 'pesquisa' && $visao !== 'setor')<th>Setor</th>@endif
                             <th>Tipo / assunto</th>
                             <th>Interessado</th>
                             <th>{{ $aba === 'pesquisa' ? 'Aberto em' : 'Chegou / prazo' }}</th>
@@ -80,6 +92,9 @@
                                     <div><span class="badge bg-{{ $p->statusCor() }}">{{ $p->statusDescricao() }}</span>
                                         @if ($p->aguardando_interessado)<span class="badge bg-warning text-dark">aguardando interessado</span>@endif</div>
                                 </td>
+                                @if ($aba !== 'pesquisa' && $visao !== 'setor')
+                                    <td class="small"><span class="badge bg-light text-dark border">{{ $p->setorAqui->sigla }}</span>@if ($p->aberto_pelo_associado)<div class="text-muted">pedido do associado</div>@endif</td>
+                                @endif
                                 <td class="small"><div class="text-muted">{{ $p->tipo->nome }}</div>{{ $p->assunto }}</td>
                                 <td class="small">{{ $p->nomeInteressado() ?? '—' }}</td>
                                 <td class="small text-nowrap">
@@ -95,7 +110,7 @@
                                 <td class="text-end"><a href="{{ route('protocolo.show', $p) }}" class="btn btn-sm btn-outline-primary">Abrir</a></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="text-center text-muted py-4">{{ $aba === 'pesquisa' ? 'Nenhum processo encontrado.' : 'Nenhum processo aberto neste setor.' }}</td></tr>
+                            <tr><td colspan="6" class="text-center text-muted py-4">{{ $aba === 'pesquisa' ? 'Nenhum processo encontrado.' : ($visao === 'setor' ? 'Nenhum processo aberto neste setor.' : 'Nenhum processo aberto nesses setores.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
