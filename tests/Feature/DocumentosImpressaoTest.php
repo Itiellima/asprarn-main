@@ -50,6 +50,8 @@ class DocumentosImpressaoTest extends TestCase
             'termo de adesão ACP' => ['/pdf.termo-de-adesao-acp/%d', 'Fulano de Tal'],
             'beneficiários / procuração' => ['/pdf.beneficiarios-procuracao/%d', 'Fulano de Tal'],
             'declaração de associado' => ['/pdf.declaracao-associado-promocao/%d', 'Fulano de Tal'],
+            'hipossuficiência ACP' => ['/pdf.declaracao-hipossuficiencia-acp/%d', 'HIPOSSUFICIÊNCIA ECONÔMICA'],
+            'inexistência de duplicidade ACP' => ['/pdf.declaracao-inexistencia-duplicidade-acp/%d', 'INEXISTÊNCIA DE DUPLICIDADE'],
         ];
     }
 
@@ -101,6 +103,31 @@ class DocumentosImpressaoTest extends TestCase
             ->assertSee('20/05/1990')
             // Rodapé próprio do requerimento
             ->assertSee('contatoasprarn@gmail.com');
+    }
+
+    public function test_declaracoes_da_acp_preenchem_qualificacao_e_numero_da_acao(): void
+    {
+        $this->associado->forceFill(['estado_civil' => 'casado', 'org_expedidor' => 'PM/RN'])->save();
+        $this->associado->endereco()->create([
+            'logradouro' => 'Rua das Dores', 'nmr' => '12 A', 'complemento' => 'Loteamento III',
+            'bairro' => 'Santa Terezinha', 'cidade' => 'São Gonçalo do Amarante', 'uf' => 'rn', 'cep' => '59291-165',
+        ]);
+
+        $moderador = User::factory()->create();
+        $moderador->assignRole('moderador');
+
+        foreach (['/pdf.declaracao-hipossuficiencia-acp/%d', '/pdf.declaracao-inexistencia-duplicidade-acp/%d'] as $url) {
+            $this->actingAs($moderador)
+                ->get(sprintf($url, $this->associado->id))
+                ->assertOk()
+                ->assertSee('FULANO DE TAL')
+                ->assertSee('casado')
+                ->assertSee('1234567 PM/RN')
+                ->assertSee('Rua das Dores, nº 12 A, Loteamento III, Bairro Santa Terezinha, São Gonçalo do Amarante/RN, CEP 59291-165')
+                ->assertSee('0838522-63.2023.8.20.5001')
+                // Quem declara é o associado: sem cabeçalho nem assinatura da ASPRA
+                ->assertDontSee('assinatura-annay.png', false);
+        }
     }
 
     #[DataProvider('documentos')]
