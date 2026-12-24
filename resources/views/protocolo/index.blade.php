@@ -29,7 +29,7 @@
                         <label class="small text-muted text-nowrap">Caixa:</label>
                         <select name="unidade_id" class="form-select form-select-sm" onchange="this.form.submit()">
                             @if ($presidencia)
-                                <option value="todos" @selected($visao === 'todos')>Todos os setores (Presidência – fiscalização)</option>
+                                <option value="todos" @selected($visao === 'todos')>Todos os setores (Presidência – supervisão)</option>
                             @endif
                             @if ($minhas->count() > 1)
                                 <option value="meus" @selected($visao === 'meus')>Todos os meus setores</option>
@@ -55,7 +55,7 @@
         </div>
 
         @if ($aba !== 'pesquisa' && $presidencia)
-            <p class="small text-muted mb-2"><i class="bi bi-shield-check"></i> A Presidência vê todos os processos, inclusive os sigilosos.
+            <p class="small text-muted mb-2"><i class="bi bi-shield-check"></i> O Presidente Executivo supervisiona todos os órgãos e fiscaliza a Diretoria Executiva (Estatuto, art. 33, "e" e "f"): por isso vê todos os processos, inclusive os sigilosos.
                 <a href="{{ route('protocolo.index', ['aba' => 'pesquisa']) }}">Ver também os concluídos</a>.</p>
         @endif
 

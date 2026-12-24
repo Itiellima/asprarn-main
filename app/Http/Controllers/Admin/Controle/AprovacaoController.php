@@ -25,7 +25,7 @@ class AprovacaoController extends Controller
 
         $aprovacoes = Aprovacao::query()
             ->with(['solicitante:id,name', 'decisor:id,name'])
-            // Presidência e admin veem todos os pedidos (fiscalização); os demais, os seus e os que decidem
+            // Presidência (supervisão de todos os órgãos, Estatuto art. 33, "e" e "f") e admin veem todos os pedidos; os demais, os seus e os que decidem
             ->unless($user->hasAnyRole(['admin', 'presidente', 'presidente_deliberativo']), fn ($q) => $q->where(fn ($q) => $q->where('solicitado_por', $user->id)->orWhereIn('tipo', $decide)))
             ->when($status !== 'todas', fn ($q) => $q->where('status', $status))
             ->orderByDesc('created_at')

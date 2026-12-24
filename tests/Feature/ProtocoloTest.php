@@ -526,7 +526,7 @@ class ProtocoloTest extends TestCase
         $pres->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
         $pres->assignRole('presidente');
         $this->actingAs($pres)->get('/protocolo')->assertOk()
-            ->assertSee('Todos os setores (Presidência – fiscalização)')->assertSee($pedido->numero)->assertSee($interno->numero)->assertSee('JUR');
+            ->assertSee('Todos os setores (Presidência – supervisão)')->assertSee($pedido->numero)->assertSee($interno->numero)->assertSee('JUR');
         $this->actingAs($pres)->get(route('protocolo.show', $pedido))->assertOk();
     }
 }

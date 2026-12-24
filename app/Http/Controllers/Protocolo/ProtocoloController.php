@@ -61,7 +61,7 @@ class ProtocoloController extends Controller
         $aba = $request->input('aba', 'caixa');
         $minhas = $this->servico->unidadesDo($user);
 
-        // Caixa: um setor, todos os meus setores, ou (Presidência, para fiscalizar) todos os setores
+        // Caixa: um setor, todos os meus setores, ou (Presidência: supervisão de todos os órgãos, Estatuto art. 33, "e" e "f") todos os setores
         $presidencia = $user->hasAnyRole(ProtocoloService::PRESIDENCIA);
         $visao = $request->input('visao', $request->session()->get('protocolo_visao', 'setor'));
         if (!in_array($visao, ['setor', 'meus', 'todos'], true) || ($visao === 'todos' && !$presidencia) || ($visao === 'meus' && $minhas->isEmpty())) {
