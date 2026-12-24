@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Exceptions\AprovacaoException;
 use App\Models\Regional;
@@ -224,5 +226,87 @@ class UsuariosController extends Controller
         ]);
 
         return back()->with('success', "Verificação em duas etapas de {$user->name} zerada. No próximo login ele configura de novo, com um QR Code novo.");
+    }
+
+    /** Perfis que a Presidência pode dar ao criar alguém da equipe que não é associado */
+    public const PERFIS_EQUIPE = [
+        'advogado' => 'Advogado(a)',
+        'estagiario' => 'Estagiário(a)',
+        'secretaria_juridica' => 'Secretaria jurídica',
+        'moderador' => 'Secretaria / atendimento (moderador)',
+        'financeiro' => 'Financeiro',
+    ];
+
+    /**
+     * Cria o usuário de quem trabalha na ASPRA sem ser associado (advogado contratado, estagiário, secretária...).
+     * A pessoa cria a própria senha pelo link enviado ao e-mail; o link também aparece uma vez para a Presidência
+     * repassar (ex.: pelo WhatsApp). Advogado com "atende na agenda" já entra em Jurídico → Advogados da agenda.
+     */
+    public function criarEquipe(Request $request, \App\Services\AuditoriaService $auditoria)
+    {
+        $dados = $request->validate([
+            'nome' => ['required', 'string', 'min:5', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'perfil' => ['required', 'in:' . implode(',', array_keys(self::PERFIS_EQUIPE))],
+            'oab' => ['nullable', 'required_if:perfil,advogado', 'string', 'max:20'],
+            'oab_uf' => ['nullable', 'string', 'size:2'],
+            'telefone' => ['nullable', 'string', 'max:20'],
+            'agenda' => ['nullable', 'boolean'],
+        ], [
+            'email.unique' => 'Já existe um usuário com este e-mail. Procure-o na lista e marque o perfil.',
+            'oab.required_if' => 'Informe o número da OAB do advogado.',
+        ]);
+
+        $usuario = DB::transaction(function () use ($dados) {
+            $u = User::create([
+                'name' => trim($dados['nome']),
+                'email' => mb_strtolower(trim($dados['email'])),
+                'password' => Hash::make(Str::random(40)), // ninguém conhece: a pessoa cria a dela pelo link
+                'oab' => $dados['oab'] ?? null,
+                'oab_uf' => isset($dados['oab']) ? strtoupper($dados['oab_uf'] ?? 'RN') : null,
+            ]);
+            $u->assignRole($dados['perfil']);
+
+            if ($dados['perfil'] === 'advogado' && !empty($dados['agenda'])) {
+                \App\Models\Advogado::create([
+                    'nome' => $u->name, 'oab' => trim(($u->oab_uf ?? 'RN') . ' ' . $u->oab), 'email' => $u->email,
+                    'telefone' => $dados['telefone'] ?? null, 'ativo' => true, 'user_id' => $u->id,
+                ]);
+            }
+
+            return $u;
+        });
+
+        $auditoria->registrar('equipe_criada', [
+            'recurso_tipo' => 'User', 'recurso_id' => $usuario->id,
+            'recurso_descricao' => "{$usuario->name} ({$usuario->email}) – " . self::PERFIS_EQUIPE[$dados['perfil']],
+            'depois' => ['perfil' => $dados['perfil'], 'oab' => $usuario->oab ? "{$usuario->oab_uf} {$usuario->oab}" : null],
+        ]);
+
+        return back()->with('success', "Usuário de {$usuario->name} criado como " . self::PERFIS_EQUIPE[$dados['perfil']] . '.')
+            ->with('linkAcesso', ['nome' => $usuario->name, 'email' => $usuario->email, 'url' => $this->enviarLinkDeAcesso($usuario)]);
+    }
+
+    /** Novo link para criar a senha (o anterior vale 60 minutos) – para quem é da equipe e não é associado */
+    public function reenviarAcesso(User $user, \App\Services\AuditoriaService $auditoria)
+    {
+        $url = $this->enviarLinkDeAcesso($user);
+        $auditoria->registrar('acesso_reenviado', ['recurso_tipo' => 'User', 'recurso_id' => $user->id, 'recurso_descricao' => "{$user->name} ({$user->email})"]);
+
+        return back()->with('success', "Novo link de acesso enviado para {$user->email}.")
+            ->with('linkAcesso', ['nome' => $user->name, 'email' => $user->email, 'url' => $url]);
+    }
+
+    /** Gera o link de "criar senha", manda para o e-mail da pessoa (pelo n8n, como a recuperação de senha) e devolve o link */
+    private function enviarLinkDeAcesso(User $user): string
+    {
+        $token = \Illuminate\Support\Facades\Password::broker()->createToken($user);
+        try {
+            $user->sendPasswordResetNotification($token);
+        } catch (\Throwable $e) {
+            report($e); // sem e-mail, a Presidência ainda tem o link na tela para repassar
+        }
+
+        return url(route('password.reset', ['token' => $token, 'email' => $user->email], false));
     }
 }

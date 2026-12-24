@@ -177,6 +177,9 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.
     Route::post('/aprovacoes/delegar', [AprovacaoController::class, 'delegar'])->name('aprovacoes.delegar');
     // Quem perdeu o acesso ao aplicativo autenticador volta a configurar no próximo login (registrado na auditoria)
     Route::post('/usuarios/{user}/zerar-duas-etapas', [UsuariosController::class, 'zerarDuasEtapas'])->name('usuarios.zerarDuasEtapas');
+    // Usuário da equipe que não é associado (advogado contratado, estagiário, secretaria jurídica...)
+    Route::post('/usuarios/equipe', [UsuariosController::class, 'criarEquipe'])->name('usuarios.criarEquipe');
+    Route::post('/usuarios/{user}/reenviar-acesso', [UsuariosController::class, 'reenviarAcesso'])->name('usuarios.reenviarAcesso');
 });
 
 // Somente presidente e admin

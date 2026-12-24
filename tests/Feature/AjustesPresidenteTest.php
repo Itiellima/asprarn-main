@@ -196,4 +196,42 @@ class AjustesPresidenteTest extends TestCase
         $this->assertSame($senhaAntes, $alvo->password);
         $this->assertTrue(Auditoria::where('evento', 'dois_fatores_zerado')->where('recurso_id', $alvo->id)->where('user_id', $this->presidente->id)->exists());
     }
+
+    public function test_presidencia_cria_advogado_e_estagiario_que_nao_sao_associados(): void
+    {
+        \Illuminate\Support\Facades\Http::fake();
+
+        // Só a Presidência
+        $this->actingAs($this->moderador)->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('usuarios.criarEquipe'), ['nome' => 'Dra. Fulana de Tal', 'email' => 'fulana@adv.test', 'perfil' => 'advogado', 'oab' => '9999'])
+            ->assertRedirect(route('index'));
+        $this->assertDatabaseMissing('users', ['email' => 'fulana@adv.test']);
+
+        // Advogado sem OAB é recusado
+        $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), ['nome' => 'Dra. Fulana de Tal', 'email' => 'fulana@adv.test', 'perfil' => 'advogado'])
+            ->assertSessionHasErrors('oab');
+
+        $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), [
+            'nome' => 'Dra. Fulana de Tal', 'email' => 'Fulana@Adv.test', 'perfil' => 'advogado', 'oab' => '9999', 'oab_uf' => 'rn', 'telefone' => '84999990000', 'agenda' => '1',
+        ])->assertSessionHas('linkAcesso');
+
+        $adv = User::where('email', 'fulana@adv.test')->firstOrFail();
+        $this->assertTrue($adv->hasRole('advogado'));
+        $this->assertNull($adv->associado_id);
+        $this->assertSame(['9999', 'RN'], [$adv->oab, $adv->oab_uf]);
+        $this->assertTrue(\App\Models\Advogado::where('user_id', $adv->id)->where('nome', 'Dra. Fulana de Tal')->exists());
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => 'fulana@adv.test']);
+        $this->assertTrue(Auditoria::where('evento', 'equipe_criada')->where('recurso_id', $adv->id)->exists());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => $r['email'] === 'fulana@adv.test' && $r['evento'] === 'reset_password');
+
+        // Estagiário: sem OAB, sem agenda
+        $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), ['nome' => 'Beltrano Estudante', 'email' => 'beltrano@ufrn.test', 'perfil' => 'estagiario'])->assertSessionHas('linkAcesso');
+        $est = User::where('email', 'beltrano@ufrn.test')->firstOrFail();
+        $this->assertTrue($est->hasRole('estagiario'));
+        $this->assertNull($est->oab);
+
+        // E-mail repetido é recusado; reenviar acesso gera novo link
+        $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), ['nome' => 'Outro Nome Aqui', 'email' => 'beltrano@ufrn.test', 'perfil' => 'estagiario'])->assertSessionHasErrors('email');
+        $this->confirmado($this->presidente)->post(route('usuarios.reenviarAcesso', $est))->assertSessionHas('linkAcesso');
+    }
 }
