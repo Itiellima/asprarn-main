@@ -275,7 +275,7 @@ class VotacaoTest extends TestCase
         $this->assertSame(4, $c['total']);
 
         $this->actingAs($u)->get(route('votacao.gestao.resultado', $p))->assertOk()->assertSee('Resultado Final')->assertSee('Total Geral de Votos: 4')
-            ->assertSee('Comissão Eleitoral')->assertSee('brasao-tjrn.png'); // duas logos, como em 2018
+            ->assertSee('Comissão Eleitoral')->assertDontSee('TJRN'); // sistema próprio: só a logo da ASPRA
         $this->actingAs($u)->get(route('votacao.gestao.votantes', $p))->assertOk()->assertSee('Votaram: 4');
     }
 

@@ -40,6 +40,8 @@ return [
         'token' => env('N8N_API_KEY'),
         // Webhook do n8n que envia por WhatsApp os avisos do Protocolo (fila EnviarAvisoProtocolo)
         'webhook_protocolo' => env('N8N_WEBHOOK_PROTOCOLO'),
+        // Webhook do n8n que envia as mensagens do Atendimento por WhatsApp (recebe instancia, numero, mensagem)
+        'webhook_whatsapp' => env('N8N_WEBHOOK_WHATSAPP'),
     ],
 
     'instagram' => [

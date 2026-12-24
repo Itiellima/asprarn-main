@@ -59,6 +59,20 @@
             </div>
         @endhasanyrole
 
+        {{-- Atendimento por WhatsApp: equipe dos setores --}}
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador|financeiro|advogado|estagiario|secretaria_juridica')
+            @php
+                $wppServico = app(\App\Services\Whatsapp\AtendimentoService::class);
+                $naFila = \App\Models\Whatsapp\Conversa::where('status', 'fila')->whereIn('fila_id', $wppServico->filasDo(auth()->user()))->count();
+            @endphp
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('atendimento.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-whatsapp me-1"></i> Atendimento WhatsApp
+                    @if ($naFila > 0)<span class="badge bg-warning text-dark ms-1">{{ $naFila }}</span>@endif
+                </a>
+            </div>
+        @endhasanyrole
+
         {{-- Votação ASPRA: gestão (Comissão Eleitoral) --}}
         @hasanyrole('presidente|admin|comissao_eleitoral')
             <div class="col-12 col-sm-6 col-lg-3">

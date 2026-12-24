@@ -31,11 +31,12 @@ class Associado extends Model
         'dt_inclusao'
     ];
 
-    /** Situação do militar na corporação (não é a situação na associação: essa é desfiliado_em) */
+    /** Situação do militar na corporação, ou pensionista (não é a situação na associação: essa é desfiliado_em) */
     public const SITUACOES_MILITARES = [
         'ativo' => 'Militar da ativa',
         'reserva' => 'Reserva remunerada',
         'reformado' => 'Reformado',
+        'pensionista' => 'Pensionista',
     ];
 
     protected $casts = [

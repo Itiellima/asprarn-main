@@ -13,6 +13,7 @@
 //   web/conselho.php   -> login + presidente, admin, financeiro ou Conselho Fiscal (prestação de contas)
 //   web/juridico.php   -> equipe do Jurídico; triagem pública pelo link
 //   web/votacao.php    -> gestão (Comissão Eleitoral, presidente, admin); eleitor (associado logado ou CPF + código)
+//   web/atendimento.php -> atendimento por WhatsApp (equipe; o setor define o acesso), configuração (presidentes/admin)
 //
 // O teste tests/Feature/RotasProtegidasTest.php falha se uma rota ficar sem proteção
 // sem estar na lista de rotas públicas.
@@ -27,3 +28,4 @@ require __DIR__ . '/web/assinaturas.php';
 require __DIR__ . '/web/protocolo.php';
 require __DIR__ . '/web/juridico.php';
 require __DIR__ . '/web/votacao.php';
+require __DIR__ . '/web/atendimento.php';

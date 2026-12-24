@@ -16,6 +16,18 @@ Route::middleware(App\Http\Middleware\VerificarTokenN8n::class)->group(function 
     // Assinaturas na RUK: o n8n chama a cada 15 minutos para buscar os documentos já assinados
     Route::post('/assinaturas/sincronizar', fn () => response()->json(['status' => 'ok'] + app(App\Services\Assinaturas\AssinaturaService::class)->sincronizarPendentes()));
 
+    // Atendimento por WhatsApp: o n8n repassa cada mensagem recebida nos números da ASPRA
+    Route::post('/whatsapp/entrada', function (Illuminate\Http\Request $request) {
+        $dados = $request->validate([
+            'instancia' => ['required', 'string', 'max:60'], 'numero' => ['required', 'string', 'max:60'],
+            'nome' => ['nullable', 'string', 'max:120'], 'texto' => ['nullable', 'string'], 'id' => ['nullable', 'string', 'max:120'],
+            'midia_url' => ['nullable', 'string', 'max:500'], 'midia_tipo' => ['nullable', 'string', 'max:30'],
+        ]);
+        $c = app(App\Services\Whatsapp\AtendimentoService::class)->receber($dados);
+
+        return response()->json(['status' => $c ? 'ok' : 'ignorada', 'atendimento' => $c?->numero]);
+    });
+
     Route::get('/automacoes/test', [App\Http\Controllers\Admin\Gestao\AutomacaoController::class, 'test']);
     Route::post('/automacoes/test', [App\Http\Controllers\Admin\Gestao\AutomacaoController::class, 'test']);
 });

@@ -7,7 +7,7 @@
         @page { size: A4; margin: 18mm 16mm; }
         body { font-family: "Times New Roman", Times, serif; color: #000; max-width: 800px; margin: 0 auto; padding: 16px; }
         .cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .cab img.aspra { height: 70px; } .cab img.tjrn { height: 84px; }
+        .cab img.aspra { height: 70px; }
         .cab .txt { text-align: center; font-weight: bold; font-size: 15px; line-height: 1.35; }
         .sist { text-align: center; margin: 18px 0 8px; font-weight: bold; line-height: 1.35; }
         h2 { text-align: center; font-size: 19px; margin: 22px 0 6px; font-weight: normal; }
@@ -25,11 +25,11 @@
 </head>
 <body>
     <div class="imprimir"><button onclick="print()">Imprimir / salvar em PDF</button></div>
-    {{-- Duas logos, como no resultado de 2018 (sistema cedido pelo TJRN): decisão do presidente em 22/12/2026 --}}
+    {{-- Sistema próprio da ASPRA (não é cópia do código do TJRN): só a logo da ASPRA (decisão do presidente em 24/12/2026) --}}
     <div class="cab">
         <img class="aspra" src="/img/Aspra.png" alt="ASPRA PM/RN">
-        <div class="txt">TJRN - Tribunal de Justiça do Estado do Rio Grande do Norte<br><br>ASPRA PM/RN – Associação dos Praças da Polícia<br>Militar do Estado do Rio Grande do Norte</div>
-        <img class="tjrn" src="/img/brasao-tjrn.png" alt="TJRN">
+        <div class="txt">ASPRA PM/RN – Associação dos Praças da Polícia<br>Militar do Estado do Rio Grande do Norte</div>
+        <span style="width:70px"></span>
     </div>
     <div class="sist">Votação ASPRA<br>{{ $p->tipo === 'deliberacao' ? 'Deliberação' : ($p->tipo === 'consulta' ? 'Consulta aos associados' : 'Comissão Eleitoral') }}</div>
     <div><strong>{{ $p->porPergunta() ? 'Votação' : 'Pleito' }}:</strong> {{ $p->titulo }}</div>
