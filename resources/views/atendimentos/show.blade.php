@@ -3,7 +3,7 @@
 @section('title', 'ASPRA-RN - Atendimento')
 
 @section('content')
-    @include('dashboard.layouts.nav-dashboard')
+    @include('juridico._nav')
 
     @php
         $a = $atendimento;
@@ -116,6 +116,7 @@
             </div>
 
             <div class="col-lg-5">
+                @include('juridico._abrir_caso', ['caso' => $a->caso, 'acao' => route('juridico.caso.atendimento', $a), 'titulo' => $a->assunto])
                 @if ($a->aberto())
                     {{-- Fechar --}}
                     <div class="card shadow-sm mb-3">

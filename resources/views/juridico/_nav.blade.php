@@ -15,10 +15,17 @@
 <div class="container mb-3">
     <ul class="nav nav-pills nav-juridico flex-wrap gap-1 border-bottom pb-2">
         <li class="nav-item"><span class="nav-link disabled fw-semibold text-dark ps-0"><i class="bi bi-bank2 me-1"></i> Jurídico</span></li>
-        <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.painel') ? 'active' : '' }}" href="{{ route('juridico.painel') }}">Painel</a></li>
-        <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.casos.*') ? 'active' : '' }}" href="{{ route('juridico.casos.index') }}">Casos</a></li>
-        <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.associados.*') ? 'active' : '' }}" href="{{ route('juridico.associados.index') }}">Associados</a></li>
-        <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.modelos.*') ? 'active' : '' }}" href="{{ route('juridico.modelos.index') }}">Modelos de peças</a></li>
+        @php $equipeJuridica = auth()->user()->ehEquipeJuridica(); @endphp
+        @if ($equipeJuridica)
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.painel') ? 'active' : '' }}" href="{{ route('juridico.painel') }}">Painel</a></li>
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.casos.*') ? 'active' : '' }}" href="{{ route('juridico.casos.index') }}">Casos</a></li>
+        @endif
+        <li class="nav-item"><a class="nav-link {{ request()->routeIs('atendimentos.*') ? 'active' : '' }}" href="{{ route('atendimentos.index') }}">Agenda de atendimentos</a></li>
+        @if ($equipeJuridica)
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.associados.*') ? 'active' : '' }}" href="{{ route('juridico.associados.index') }}">Associados</a></li>
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.modelos.*') ? 'active' : '' }}" href="{{ route('juridico.modelos.index') }}">Modelos de peças</a></li>
+        @endif
+        <li class="nav-item"><a class="nav-link {{ request()->routeIs('advogados.*') ? 'active' : '' }}" href="{{ route('advogados.index') }}">Advogados da agenda</a></li>
         @hasanyrole('presidente|admin')
             <li class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle {{ request()->routeIs('juridico.tipos.*', 'juridico.equipe.*') ? 'active' : '' }}" href="#" data-bs-toggle="dropdown">Configurar</a>

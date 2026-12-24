@@ -3,7 +3,7 @@
 @section('title', 'ASPRA-RN - Editar advogado')
 
 @section('content')
-    @include('dashboard.layouts.nav-dashboard')
+    @include('juridico._nav')
 
     <div class="container py-4" style="max-width: 720px">
         <h3 class="mb-3">Editar advogado</h3>

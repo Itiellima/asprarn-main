@@ -13,7 +13,13 @@ class Advogado extends Model
 
     protected $table = 'advogados';
 
-    protected $fillable = ['nome', 'oab', 'telefone', 'email', 'ativo'];
+    protected $fillable = ['nome', 'oab', 'telefone', 'email', 'ativo', 'user_id'];
+
+    /** Usuário do advogado no sistema (para ser responsável pelos casos do Jurídico) */
+    public function usuario()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 
     protected $casts = [
         'ativo' => 'boolean',

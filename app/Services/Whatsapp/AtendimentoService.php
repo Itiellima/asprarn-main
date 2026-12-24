@@ -255,7 +255,7 @@ class AtendimentoService
         return $m;
     }
 
-    private function registro(Conversa $c, string $texto, ?User $u): void
+    public function registro(Conversa $c, string $texto, ?User $u): void
     {
         $c->mensagens()->create(['direcao' => 'sistema', 'texto' => $texto, 'user_id' => $u?->id]);
     }

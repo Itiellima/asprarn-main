@@ -51,9 +51,11 @@
         @endhasanyrole
 
         {{-- Jurídico ASPRA: casos, triagem, documentos e peças --}}
-        @hasanyrole('presidente|admin|advogado|estagiario|secretaria_juridica')
+        {{-- Jurídico ASPRA (unificado): casos, agenda de atendimentos com advogado e advogados.
+             A secretaria (moderador) e o presidente do CD entram direto na agenda. --}}
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador|advogado|estagiario|secretaria_juridica')
             <div class="col-12 col-sm-6 col-lg-3">
-                <a href="{{ route('juridico.painel') }}" class="btn btn-primary w-100">
+                <a href="{{ auth()->user()->ehEquipeJuridica() ? route('juridico.painel') : route('atendimentos.index') }}" class="btn btn-primary w-100">
                     <i class="bi bi-bank2 me-1"></i> Jurídico
                 </a>
             </div>
@@ -114,20 +116,7 @@
                 </a>
             </div>
 
-            {{-- Atendimentos com advogados --}}
-            <div class="col-12 col-sm-6 col-lg-3">
-                <div class="dropdown">
-                    <button class="btn btn-primary dropdown-toggle w-100" data-bs-toggle="dropdown">
-                        <i class="bi bi-briefcase me-1"></i> Atendimentos
-                    </button>
-
-                    <ul class="dropdown-menu w-100">
-                        <li><a href="{{ route('atendimentos.index') }}" class="dropdown-item">Agenda</a></li>
-                        <li><a href="{{ route('atendimentos.create') }}" class="dropdown-item">Marcar atendimento</a></li>
-                        <li><a href="{{ route('advogados.index') }}" class="dropdown-item">Advogados</a></li>
-                    </ul>
-                </div>
-            </div>
+            {{-- Atendimentos com advogados: agora dentro do Jurídico (agenda) --}}
         @endhasanyrole
 
         @hasanyrole('presidente|presidente_deliberativo|admin')

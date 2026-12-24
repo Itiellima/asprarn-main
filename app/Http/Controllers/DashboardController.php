@@ -92,7 +92,11 @@ class DashboardController extends Controller
             ->paginate(10);
 
         // Só os dados do próprio associado logado (não há id na URL para trocar)
-        $acoesJudiciais = $associado->acoesJudiciais()->orderByDesc('data_inicio')->get();
+        // Processos do Jurídico (unificação): o associado vê a etapa e só os andamentos marcados como visíveis para ele
+        $processos = $associado->casosJuridicos()
+            ->with(['tipo:id,nome', 'andamentos' => fn ($q) => $q->where('visivel_associado', true)->latest('created_at')])
+            ->orderByRaw("CASE WHEN etapa = 'encerrado' THEN 1 ELSE 0 END")->orderByDesc('jur_casos.created_at')
+            ->get();
         $situacoes = $associado->situacoes()->orderBy('nome')->get();
         $historicoSituacoes = $associado->historicoSituacoes()->orderByDesc('data_inicio')->get();
 
@@ -113,7 +117,7 @@ class DashboardController extends Controller
             ->get();
 
         return view('dashboard.associado', compact(
-            'user', 'associado', 'pagamentos', 'acoesJudiciais', 'situacoes', 'historicoSituacoes',
+            'user', 'associado', 'pagamentos', 'processos', 'situacoes', 'historicoSituacoes',
             'atendimentosProximos', 'atendimentosAnteriores'
         ));
     }

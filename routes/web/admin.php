@@ -9,7 +9,6 @@ use App\Http\Controllers\Admin\Associados\SituacaoController;
 use App\Http\Controllers\Admin\Conteudo\BannerController;
 use App\Http\Controllers\Admin\Conteudo\BeneficioController;
 use App\Http\Controllers\Admin\Conteudo\PostController;
-use App\Http\Controllers\Admin\Gestao\AcaoJudicialController;
 use App\Http\Controllers\Admin\Gestao\AutomacaoController;
 use App\Http\Controllers\Admin\Gestao\ComoNosEncontrouController;
 use App\Http\Controllers\Admin\Gestao\ConfiguracoesController;
@@ -22,8 +21,6 @@ use App\Http\Controllers\Admin\Gestao\PrestadorDeServicosController;
 use App\Http\Controllers\Admin\Gestao\RelatorioController;
 use App\Http\Controllers\Admin\Gestao\SorteioController;
 use App\Http\Controllers\Admin\Gestao\UsuariosController;
-use App\Http\Controllers\Atendimento\AdvogadoController;
-use App\Http\Controllers\Atendimento\AtendimentoController;
 use App\Http\Controllers\Admin\Controle\AprovacaoController;
 use App\Http\Controllers\Admin\Controle\AuditoriaController;
 use App\Http\Controllers\Admin\Controle\RegionalController;
@@ -124,10 +121,6 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/configuracoes/opms/store', [OpmController::class, 'store'])->name('opms.store');
     Route::delete('/configuracoes/opms/destroy/{id}', [OpmController::class, 'destroy'])->name('opms.destroy');
 
-    Route::post('/acao-judicial/store', [AcaoJudicialController::class, 'store'])->name('acao-judicial.store');
-    Route::delete('/acao-judicial/destroy/{id}', [AcaoJudicialController::class, 'destroy'])->name('acao-judicial.destroy');
-    Route::put('/acao-judicial/update/{id}', [AcaoJudicialController::class, 'update'])->name('acao-judicial.update');
-    Route::post('/acao-judicial/update-acoes/{id}', [AcaoJudicialController::class, 'updateAcoes'])->name('acao-judicial.update-acoes');
 
     Route::get('/automacoes/index', [AutomacaoController::class, 'index'])->name('automacoes.index');
     Route::post('/automacoes/create', [AutomacaoController::class, 'create'])->name('automacoes.create');
@@ -150,23 +143,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/sorteios/{id}/sortear', [SorteioController::class, 'sortear'])->name('sorteios.sortear');
     Route::post('/sorteios/{id}/encerrar', [SorteioController::class, 'encerrar'])->name('sorteios.encerrar');
 
-    //////////////////////////////// ********* ATENDIMENTOS COM ADVOGADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
-    // Só admin e moderador (o financeiro não tem acesso). O associado vê os dele no painel.
-    Route::get('/atendimentos', [AtendimentoController::class, 'index'])->name('atendimentos.index');
-    Route::get('/atendimentos/create', [AtendimentoController::class, 'create'])->name('atendimentos.create');
-    Route::post('/atendimentos', [AtendimentoController::class, 'store'])->name('atendimentos.store');
-    Route::get('/atendimentos/{atendimento}', [AtendimentoController::class, 'show'])->name('atendimentos.show');
-    Route::put('/atendimentos/{atendimento}', [AtendimentoController::class, 'update'])->name('atendimentos.update');
-    Route::put('/atendimentos/{atendimento}/remarcar', [AtendimentoController::class, 'remarcar'])->name('atendimentos.remarcar');
-    Route::post('/atendimentos/{atendimento}/cancelar', [AtendimentoController::class, 'cancelar'])->name('atendimentos.cancelar');
-    Route::post('/atendimentos/{atendimento}/concluir', [AtendimentoController::class, 'concluir'])->name('atendimentos.concluir');
-    Route::post('/atendimentos/{atendimento}/faltou', [AtendimentoController::class, 'faltou'])->name('atendimentos.faltou');
-
-    Route::get('/advogados', [AdvogadoController::class, 'index'])->name('advogados.index');
-    Route::post('/advogados', [AdvogadoController::class, 'store'])->name('advogados.store');
-    Route::get('/advogados/{advogado}/edit', [AdvogadoController::class, 'edit'])->name('advogados.edit');
-    Route::put('/advogados/{advogado}', [AdvogadoController::class, 'update'])->name('advogados.update');
-    Route::delete('/advogados/{advogado}', [AdvogadoController::class, 'destroy'])->name('advogados.destroy');
+    // Atendimentos com advogados e cadastro de advogados: agora no Jurídico (routes/web/juridico.php)
 
     //////////////////////////////// ********* USUÁRIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     // Moderador também reseta (o controller impede resetar a senha de um admin)

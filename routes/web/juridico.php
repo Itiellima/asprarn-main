@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\Atendimento\AdvogadoController;
+use App\Http\Controllers\Atendimento\AtendimentoController;
 use App\Http\Controllers\Juridico\AssociadoController;
+use App\Http\Controllers\Juridico\IntegracaoController;
 use App\Http\Controllers\Juridico\CasoController;
 use App\Http\Controllers\Juridico\DocumentoController;
 use App\Http\Controllers\Juridico\EquipeController;
@@ -60,4 +63,38 @@ Route::middleware('throttle:30,1')->prefix('triagem')->name('juridico.triagem.')
     Route::get('{token}', [TriagemPublicaController::class, 'inicio'])->name('inicio');
     Route::post('{token}/confirmar', [TriagemPublicaController::class, 'confirmar'])->name('confirmar');
     Route::post('{token}', [TriagemPublicaController::class, 'responder'])->name('responder');
+});
+
+// Unificação (24/12/2026): a agenda de atendimentos com advogado e o cadastro de advogados ficam no Jurídico.
+// Os nomes das rotas continuam os mesmos (atendimentos.*, advogados.*); a secretaria (moderador) continua marcando.
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->group(function () {
+    Route::get('/agenda', [AtendimentoController::class, 'index'])->name('atendimentos.index');
+    Route::get('/agenda/marcar', [AtendimentoController::class, 'create'])->name('atendimentos.create');
+    Route::post('/agenda', [AtendimentoController::class, 'store'])->name('atendimentos.store');
+    Route::get('/agenda/{atendimento}', [AtendimentoController::class, 'show'])->name('atendimentos.show');
+    Route::put('/agenda/{atendimento}', [AtendimentoController::class, 'update'])->name('atendimentos.update');
+    Route::put('/agenda/{atendimento}/remarcar', [AtendimentoController::class, 'remarcar'])->name('atendimentos.remarcar');
+    Route::post('/agenda/{atendimento}/cancelar', [AtendimentoController::class, 'cancelar'])->name('atendimentos.cancelar');
+    Route::post('/agenda/{atendimento}/concluir', [AtendimentoController::class, 'concluir'])->name('atendimentos.concluir');
+    Route::post('/agenda/{atendimento}/faltou', [AtendimentoController::class, 'faltou'])->name('atendimentos.faltou');
+
+    Route::get('/advogados', [AdvogadoController::class, 'index'])->name('advogados.index');
+    Route::post('/advogados', [AdvogadoController::class, 'store'])->name('advogados.store');
+    Route::get('/advogados/{advogado}/edit', [AdvogadoController::class, 'edit'])->name('advogados.edit');
+    Route::put('/advogados/{advogado}', [AdvogadoController::class, 'update'])->name('advogados.update');
+    Route::delete('/advogados/{advogado}', [AdvogadoController::class, 'destroy'])->name('advogados.destroy');
+});
+
+// Abrir um caso a partir do atendimento da agenda ou da conversa do WhatsApp (só a equipe jurídica abre casos)
+Route::middleware(['auth', 'role:presidente|admin|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
+    Route::post('/agenda/{atendimento}/caso', [IntegracaoController::class, 'casoDoAtendimento'])->name('caso.atendimento');
+    Route::post('/whatsapp/{conversa}/caso', [IntegracaoController::class, 'casoDaConversa'])->name('caso.conversa');
+});
+
+// Endereços antigos continuam funcionando
+Route::middleware('auth')->group(function () {
+    Route::redirect('/atendimentos', '/juridico/agenda', 301);
+    Route::redirect('/atendimentos/create', '/juridico/agenda/marcar', 301);
+    Route::get('/atendimentos/{id}', fn ($id) => redirect('/juridico/agenda/' . (int) $id, 301))->whereNumber('id');
+    Route::redirect('/advogados', '/juridico/advogados', 301);
 });

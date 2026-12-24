@@ -83,6 +83,10 @@
                     </div></div>
                 @endif
 
+                @if ($c->caso || str_contains(mb_strtolower((string) $c->fila?->nome), 'juríd'))
+                    @include('juridico._abrir_caso', ['caso' => $c->caso, 'acao' => route('juridico.caso.conversa', $c), 'titulo' => null])
+                @endif
+
                 @if ($anteriores->isNotEmpty())
                     <div class="card shadow-sm"><div class="card-body small">
                         <div class="fw-semibold mb-1">Atendimentos anteriores deste número</div>

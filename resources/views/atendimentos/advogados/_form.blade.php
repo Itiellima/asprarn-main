@@ -27,6 +27,15 @@
         @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
     <div class="col-12">
+        <label for="user_id" class="form-label">Usuário no sistema <small class="text-muted">(para ser responsável pelos casos do Jurídico)</small></label>
+        <select id="user_id" name="user_id" class="form-select">
+            <option value="">— sem usuário —</option>
+            @foreach (\App\Models\User::role('advogado')->orderBy('name')->get(['id', 'name', 'oab', 'oab_uf']) as $u)
+                <option value="{{ $u->id }}" @selected((int) old('user_id', $advogado?->user_id) === $u->id)>{{ $u->name }}@if ($u->oab) – OAB/{{ $u->oab_uf }} {{ $u->oab }}@endif</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-12">
         <div class="form-check">
             <input type="checkbox" class="form-check-input" id="ativo" name="ativo" value="1"
                 @checked(old('ativo', $advogado?->ativo ?? true))>

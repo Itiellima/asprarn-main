@@ -257,4 +257,10 @@ class Associado extends Model
     {
         return $this->hasMany(Votacao\Eleitor::class, 'associado_id');
     }
+
+    /** Conversas de atendimento pelo WhatsApp */
+    public function conversasWhatsapp()
+    {
+        return $this->hasMany(Whatsapp\Conversa::class, 'associado_id');
+    }
 }

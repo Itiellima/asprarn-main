@@ -17,7 +17,7 @@
             </button>
 
             <button id="btnMes" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#collapseMes">
-                Ações em andamento
+                Jurídico, votações e WhatsApp
             </button>
         </div>
 
@@ -27,8 +27,8 @@
         </div>
 
         <div id="collapseMes" class="collapse" data-bs-parent="#dashboardCollapse">
-            {{-- acoes judiciais --}}
-            @include('associado.components.acao-judicial')
+            {{-- Sistema unificado: processos do Jurídico, votações e WhatsApp (as antigas "ações em andamento" viraram casos do Jurídico) --}}
+            @include('associado.components.integracao')
         </div>
 
     </div>

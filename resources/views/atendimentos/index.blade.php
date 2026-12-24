@@ -3,7 +3,7 @@
 @section('title', 'ASPRA-RN - Agenda de atendimentos')
 
 @section('content')
-    @include('dashboard.layouts.nav-dashboard')
+    @include('juridico._nav')
 
     <div class="container py-4">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">

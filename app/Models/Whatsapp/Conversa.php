@@ -78,4 +78,10 @@ class Conversa extends Model
 
         return $t;
     }
+
+    /** Caso do Jurídico aberto a partir desta conversa */
+    public function caso()
+    {
+        return $this->belongsTo(\App\Models\Juridico\Caso::class, 'caso_id');
+    }
 }

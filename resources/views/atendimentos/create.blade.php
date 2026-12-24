@@ -3,7 +3,7 @@
 @section('title', 'ASPRA-RN - Marcar atendimento')
 
 @section('content')
-    @include('dashboard.layouts.nav-dashboard')
+    @include('juridico._nav')
 
     <div class="container py-4" style="max-width: 860px">
         <h3 class="mb-3">Marcar atendimento</h3>
