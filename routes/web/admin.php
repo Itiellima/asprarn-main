@@ -36,6 +36,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::put('/associado/update/{id}', [AssociadoController::class, 'update'])->name('associado.update');
     Route::delete('/associado/delete/{id}', [AssociadoController::class, 'destroy'])->name('associado.destroy');
     Route::post('/associado/resetpassword/{id}', [AssociadoController::class, 'resetPassword'])->name('associado.reset.password');
+    Route::post('/associado/{id}/criar-acesso', [AssociadoController::class, 'criarAcesso'])->name('associado.criarAcesso');
     //////////////////////////////// ********* SITUACAO ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::post('/situacao/store', [SituacaoController::class, 'store'])->name('situacao.store');
     Route::post('/situacao/update/{associadoId}', [SituacaoController::class, 'update'])->name('situacao.update');

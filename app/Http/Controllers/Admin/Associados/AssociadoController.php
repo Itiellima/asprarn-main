@@ -18,6 +18,7 @@ use App\Models\Regional;
 use App\Models\Situacao;
 use App\Models\User;
 use App\Services\IbgeService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -238,21 +239,51 @@ class AssociadoController extends Controller
 
         $cpf = preg_replace('/\D/', '', $associado->cpf);
 
-        if ($associado->user) {
-            $associado->user->update([
-                'password' => Hash::make($cpf)
-            ]);
-        } else {
-            $usuario = User::create([
-                'name' => $associado->nome,
-                'email' => $associado->contato->email ?? $cpf . '@temp.com',
-                'password' => Hash::make($cpf),
-                'associado_id' => $associado->id,
-            ]);
-
-            $usuario->syncRoles(['associado', 'user']);
+        if (!$associado->user) {
+            // Sem conta ainda (ex.: veio da carga da planilha antiga): cria o acesso
+            return $this->criarAcesso(request(), $associado->id, app(\App\Services\AuditoriaService::class));
         }
 
+        $associado->user->forceFill(['password' => Hash::make($cpf), 'trocar_senha' => true])->save();
+
         return redirect()->back()->with('success', 'Senha resetada para o CPF do associado.');
+    }
+
+    /**
+     * Cria o login de um associado que ainda não tem conta (os que vieram da carga da planilha antiga não têm).
+     * E-mail da ficha (ou o informado), CPF como senha inicial e troca obrigatória no primeiro acesso.
+     * Depois disso ele aparece em Controle de Acesso, onde se dão os perfis (advogado, estagiário...).
+     */
+    public function criarAcesso(Request $request, $id, \App\Services\AuditoriaService $auditoria)
+    {
+        $associado = Associado::with('contato', 'user')->findOrFail($id);
+
+        if ($associado->user) {
+            return back()->with('error', "{$associado->nome} já tem acesso ao sistema ({$associado->user->email}).");
+        }
+
+        $email = mb_strtolower(trim((string) ($request->input('email') ?: $associado->contato?->email)));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return back()->with('error', 'A ficha não tem um e-mail válido. Corrija o e-mail em Editar e tente de novo.');
+        }
+        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            return back()->with('error', "O e-mail {$email} já é o login de outra conta. Use outro e-mail na ficha.");
+        }
+
+        $usuario = User::create([
+            'name' => $associado->nome,
+            'email' => $email,
+            'password' => Hash::make(preg_replace('/\D/', '', (string) $associado->cpf)),
+            'associado_id' => $associado->id,
+        ]);
+        $usuario->forceFill(['trocar_senha' => true])->save();
+        $usuario->syncRoles(['associado', 'user']);
+
+        $auditoria->registrar('acesso_criado', [
+            'recurso_tipo' => 'Associado', 'recurso_id' => $associado->id,
+            'recurso_descricao' => "Acesso de {$associado->nome} ({$email})",
+        ]);
+
+        return back()->with('success', "Acesso criado para {$associado->nome}: login {$email}, senha inicial o CPF (só números), com troca no primeiro acesso.");
     }
 }

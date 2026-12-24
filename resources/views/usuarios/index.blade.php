@@ -55,6 +55,8 @@
                                 <input name="nome" class="form-control form-control-sm" required minlength="5" maxlength="255" value="{{ old('nome') }}"></div>
                             <div class="col-md-4"><label class="form-label small">E-mail (é o login)</label>
                                 <input name="email" type="email" class="form-control form-control-sm" required value="{{ old('email') }}"></div>
+                            <div class="col-md-3"><label class="form-label small">CPF <small class="text-muted">(se for associado, liga à ficha)</small></label>
+                                <input name="cpf" class="form-control form-control-sm" maxlength="14" value="{{ old('cpf') }}"></div>
                             <div class="col-md-3"><label class="form-label small">Perfil</label>
                                 <select name="perfil" class="form-select form-select-sm" required id="perfilEquipe"
                                     onchange="document.getElementById('camposAdvogado').hidden = this.value !== 'advogado'">

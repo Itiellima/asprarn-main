@@ -251,21 +251,34 @@ class UsuariosController extends Controller
             'oab' => ['nullable', 'required_if:perfil,advogado', 'string', 'max:20'],
             'oab_uf' => ['nullable', 'string', 'size:2'],
             'telefone' => ['nullable', 'string', 'max:20'],
+            'cpf' => ['nullable', 'string', 'max:14'],
             'agenda' => ['nullable', 'boolean'],
         ], [
             'email.unique' => 'Já existe um usuário com este e-mail. Procure-o na lista e marque o perfil.',
             'oab.required_if' => 'Informe o número da OAB do advogado.',
         ]);
 
-        $usuario = DB::transaction(function () use ($dados) {
+        // Se a pessoa já é associada (pelo CPF ou pelo e-mail da ficha), a conta nasce ligada à ficha dela
+        $email = mb_strtolower(trim($dados['email']));
+        $cpf = preg_replace('/\D/', '', (string) ($dados['cpf'] ?? ''));
+        $associado = \App\Models\Associado::withoutGlobalScopes()
+            ->where(fn ($q) => $q->when(strlen($cpf) === 11, fn ($q) => $q->whereIn('cpf', [$cpf, vsprintf('%s%s%s.%s%s%s.%s%s%s-%s%s', str_split($cpf))]))
+                ->orWhereHas('contato', fn ($c) => $c->whereRaw('LOWER(email) = ?', [$email])))
+            ->with('user')->first();
+        if ($associado?->user) {
+            return back()->withInput()->with('error', "{$associado->nome} é associado e já tem acesso ({$associado->user->email}). Procure-o na lista abaixo e marque o perfil.");
+        }
+
+        $usuario = DB::transaction(function () use ($dados, $email, $associado) {
             $u = User::create([
-                'name' => trim($dados['nome']),
-                'email' => mb_strtolower(trim($dados['email'])),
+                'name' => $associado?->nome ?? trim($dados['nome']),
+                'email' => $email,
                 'password' => Hash::make(Str::random(40)), // ninguém conhece: a pessoa cria a dela pelo link
+                'associado_id' => $associado?->id,
                 'oab' => $dados['oab'] ?? null,
                 'oab_uf' => isset($dados['oab']) ? strtoupper($dados['oab_uf'] ?? 'RN') : null,
             ]);
-            $u->assignRole($dados['perfil']);
+            $u->syncRoles($associado ? [$dados['perfil'], 'associado', 'user'] : [$dados['perfil']]);
 
             if ($dados['perfil'] === 'advogado' && !empty($dados['agenda'])) {
                 \App\Models\Advogado::create([
@@ -283,7 +296,8 @@ class UsuariosController extends Controller
             'depois' => ['perfil' => $dados['perfil'], 'oab' => $usuario->oab ? "{$usuario->oab_uf} {$usuario->oab}" : null],
         ]);
 
-        return back()->with('success', "Usuário de {$usuario->name} criado como " . self::PERFIS_EQUIPE[$dados['perfil']] . '.')
+        return back()->with('success', "Usuário de {$usuario->name} criado como " . self::PERFIS_EQUIPE[$dados['perfil']]
+                . ($associado ? ', ligado à ficha de associado dele(a).' : '.'))
             ->with('linkAcesso', ['nome' => $usuario->name, 'email' => $usuario->email, 'url' => $this->enviarLinkDeAcesso($usuario)]);
     }
 

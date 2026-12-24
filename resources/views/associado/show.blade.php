@@ -58,6 +58,17 @@
                         <i class="bi bi-cash-stack"></i> Pagamentos
                     </a>
                 @endhasanyrole
+
+                {{-- Associado sem login (ex.: veio da carga da planilha antiga): cria o acesso; depois os perfis são dados em Controle de Acesso --}}
+                @if (!$associado->user)
+                    <form action="{{ route('associado.criarAcesso', $associado->id) }}" method="POST"
+                        onsubmit="return confirm('Criar o acesso de {{ addslashes($associado->nome) }}? Login: {{ $associado->contato?->email ?: 'sem e-mail na ficha' }}; senha inicial: o CPF (só números), com troca no primeiro acesso.')">
+                        @csrf
+                        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-person-check"></i> Criar acesso ao sistema</button>
+                    </form>
+                @else
+                    <span class="btn btn-sm btn-light border disabled"><i class="bi bi-person-check-fill text-success"></i> Tem acesso: {{ $associado->user->email }}</span>
+                @endif
             </div>
         </div>
     </div>

@@ -36,6 +36,7 @@ class Auditoria extends Model
         'delegacao_alterada' => ['Alterou autorizações delegadas', 'warning'],
         'dois_fatores_zerado' => ['Zerou a verificação em duas etapas', 'danger'],
         'equipe_criada' => ['Criou usuário da equipe', 'primary'],
+        'acesso_criado' => ['Criou o acesso de um associado', 'primary'],
         'acesso_reenviado' => ['Reenviou o link de acesso', 'info'],
         'desfiliacao_conferida' => ['Conferiu desfiliação da carga inicial', 'info'],
         'setor_removido' => ['Retirou de setor do Protocolo', 'secondary'],

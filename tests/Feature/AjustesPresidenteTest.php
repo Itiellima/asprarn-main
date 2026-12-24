@@ -234,4 +234,37 @@ class AjustesPresidenteTest extends TestCase
         $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), ['nome' => 'Outro Nome Aqui', 'email' => 'beltrano@ufrn.test', 'perfil' => 'estagiario'])->assertSessionHasErrors('email');
         $this->confirmado($this->presidente)->post(route('usuarios.reenviarAcesso', $est))->assertSessionHas('linkAcesso');
     }
+
+    public function test_associado_da_planilha_ganha_acesso_e_equipe_liga_a_ficha(): void
+    {
+        \Illuminate\Support\Facades\Http::fake();
+        // Associada que veio da carga da planilha: ficha sem login
+        $lucinete = Associado::forceCreate(['nome' => 'MARIA LUCINETE TESTE', 'cpf' => '11144477735']);
+        $lucinete->contato()->create(['email' => 'Lucinete@Exemplo.com']);
+
+        $this->actingAs($this->moderador)->get(route('associado.show', $lucinete->id))->assertOk()->assertSee('Criar acesso ao sistema');
+        $this->actingAs($this->moderador)->post(route('associado.criarAcesso', $lucinete->id))->assertSessionHas('success');
+        $u = User::where('associado_id', $lucinete->id)->firstOrFail();
+        $this->assertSame('lucinete@exemplo.com', $u->email);
+        $this->assertTrue($u->hasRole('associado'));
+        $this->assertTrue((bool) $u->trocar_senha);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('11144477735', $u->password));
+        $this->assertTrue(Auditoria::where('evento', 'acesso_criado')->where('recurso_id', $lucinete->id)->exists());
+        // De novo: já tem
+        $this->actingAs($this->moderador)->post(route('associado.criarAcesso', $lucinete->id))->assertSessionHas('error');
+
+        // "Novo usuário da equipe" com CPF de associado sem login: liga à ficha
+        $outro = Associado::forceCreate(['nome' => 'DR SAMUEL ASSOCIADO', 'cpf' => '52998224725']);
+        $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), [
+            'nome' => 'Dr. Samuel', 'email' => 'samuel@adv.test', 'cpf' => '529.982.247-25', 'perfil' => 'advogado', 'oab' => '23817',
+        ])->assertSessionHas('linkAcesso');
+        $samuel = User::where('email', 'samuel@adv.test')->firstOrFail();
+        $this->assertSame((int) $outro->id, (int) $samuel->associado_id);
+        $this->assertTrue($samuel->hasRole('advogado') && $samuel->hasRole('associado'));
+
+        // Associado que já tem conta: manda marcar o perfil na lista
+        $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), [
+            'nome' => 'Maria Lucinete', 'email' => 'outro@adv.test', 'cpf' => '111.444.777-35', 'perfil' => 'advogado', 'oab' => '11290',
+        ])->assertSessionHas('error');
+    }
 }
