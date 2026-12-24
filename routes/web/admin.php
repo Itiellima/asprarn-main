@@ -72,6 +72,8 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::get('/pdf.termo-de-adesao-acp/{id}', [RequerimentoController::class, 'termoDeAdesaoAcp'])->name('associado.pdf.termo-de-adesao-acp');
     Route::get('/pdf.beneficiarios-procuracao/{id}', [RequerimentoController::class, 'beneficiariosProcuracao'])->name('associado.pdf.beneficiarios-procuracao');
     Route::get('/pdf.declaracao-associado-promocao/{id}', [RequerimentoController::class, 'declaracaoAssociadoPromocao'])->name('associado.pdf.declaracao-associado-promocao');
+    Route::get('/pdf.declaracao-hipossuficiencia-acp/{id}', [RequerimentoController::class, 'declaracaoHipossuficienciaAcp'])->name('associado.pdf.declaracao-hipossuficiencia-acp');
+    Route::get('/pdf.declaracao-inexistencia-duplicidade-acp/{id}', [RequerimentoController::class, 'declaracaoInexistenciaDuplicidadeAcp'])->name('associado.pdf.declaracao-inexistencia-duplicidade-acp');
 
     //////////////////////////////// ********* SITE: POSTS, BENEFÍCIOS E BANNERS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('posts', [PostController::class, 'index'])->name('posts.index');

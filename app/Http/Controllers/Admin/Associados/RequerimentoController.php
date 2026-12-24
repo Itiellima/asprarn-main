@@ -64,4 +64,25 @@ class RequerimentoController extends Controller
 
         return view('associado.pdf.declaracao-associado-promocao', compact('associado'));
     }
+
+    /** ACP das promoções: número já preenchido nas declarações (pode ser trocado na tela antes de imprimir) */
+    private const ACP_PROMOCOES = '0838522-63.2023.8.20.5001';
+
+    /** 08 da pasta da execução individual: justiça gratuita (CPC, arts. 98 e 99) */
+    public function declaracaoHipossuficienciaAcp($id)
+    {
+        $associado = Associado::with('endereco')->findOrFail($id);
+        $acp = self::ACP_PROMOCOES;
+
+        return view('associado.pdf.declaracao-hipossuficiencia-acp', compact('associado', 'acp'));
+    }
+
+    /** 09 da pasta da execução individual: não há outra execução do mesmo título */
+    public function declaracaoInexistenciaDuplicidadeAcp($id)
+    {
+        $associado = Associado::with('endereco')->findOrFail($id);
+        $acp = self::ACP_PROMOCOES;
+
+        return view('associado.pdf.declaracao-inexistencia-duplicidade-acp', compact('associado', 'acp'));
+    }
 }

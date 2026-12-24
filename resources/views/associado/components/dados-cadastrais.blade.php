@@ -90,6 +90,12 @@
                         <li><a class="dropdown-item"
                                 href="{{ route('associado.pdf.declaracao-associado-promocao', $associado->id) }}"
                                 target="_blank">Declaração de Promoção</a></li>
+                        <li><a class="dropdown-item"
+                                href="{{ route('associado.pdf.declaracao-hipossuficiencia-acp', $associado->id) }}"
+                                target="_blank">Declaração de Hipossuficiência (ACP)</a></li>
+                        <li><a class="dropdown-item"
+                                href="{{ route('associado.pdf.declaracao-inexistencia-duplicidade-acp', $associado->id) }}"
+                                target="_blank">Declaração de Inexistência de Duplicidade (ACP)</a></li>
                     </ul>
                 </div>
             </div>
