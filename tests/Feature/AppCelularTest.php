@@ -107,4 +107,15 @@ class AppCelularTest extends TestCase
         $this->assertTrue($pessoal->unidadesProtocolo()->where('sigla', 'SEC')->exists());
         $this->assertFalse($pessoal->unidadesProtocolo()->where('sigla', 'PRES')->exists());
     }
+
+    public function test_comissao_e_comissao_eleitoral_entram_na_tela_deles(): void
+    {
+        $c = User::factory()->create();
+        $c->assignRole('comissao');
+        $this->actingAs($c)->get('/dashboard')->assertRedirect(route('protocolo.index'));
+        $e = User::factory()->create();
+        $e->assignRole('comissao_eleitoral');
+        $e->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($e)->get('/dashboard')->assertRedirect(route('votacao.gestao.index'));
+    }
 }
