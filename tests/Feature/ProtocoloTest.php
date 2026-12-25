@@ -97,6 +97,21 @@ class ProtocoloTest extends TestCase
         $this->actingAs($semSetor)->get('/protocolo')->assertForbidden();
     }
 
+    public function test_comando_apaga_processos_de_teste_e_numeracao_recomeca(): void
+    {
+        $p1 = $this->abrir();
+        $p2 = $this->abrir();
+        $ano = now()->year;
+        $this->artisan('aspra:apagar-processos-de-teste', ['numeros' => ["000009/{$ano}"], '--forcar' => true])->assertSuccessful();
+        $this->assertSame(2, ProtocoloProcesso::count()); // número que não existe: nada apagado
+        $this->artisan('aspra:apagar-processos-de-teste', ['numeros' => [$p1->numero, $p2->numero]])
+            ->expectsConfirmation('Apagar DEFINITIVAMENTE estes 2 processo(s), com documentos e arquivos? Não há como desfazer.', 'yes')
+            ->assertSuccessful();
+        $this->assertSame(0, ProtocoloProcesso::count());
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('protocolo_andamentos')->count());
+        $this->assertSame("000001/{$ano}", $this->abrir()->numero);
+    }
+
     public function test_documento_interno_rascunho_assinatura_e_cancelamento(): void
     {
         $p = $this->abrir();
