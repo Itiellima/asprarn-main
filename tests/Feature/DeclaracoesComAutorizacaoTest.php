@@ -125,4 +125,41 @@ class DeclaracoesComAutorizacaoTest extends TestCase
         $this->assertTrue($novo->hasRole('advogado') && $novo->hasRole('associado'));
         @unlink(base_path('storage/app/teste-export.json'));
     }
+
+    public function test_cria_documento_novo_com_texto_e_exclui(): void
+    {
+        [$a, $u] = $this->associadoComLogin();
+        $p = User::factory()->create(['two_factor_confirmed_at' => now()]);
+        $p->assignRole('presidente');
+
+        $this->actingAs($p)->get(route('cadastros.documentos.novo'))->assertOk()->assertSee('[NOME]');
+        $this->actingAs($p)->post(route('cadastros.documentos.criar'), ['nome' => 'Declaração de quitação', 'modelo' => ''])->assertSessionHasErrors('modelo');
+        $this->actingAs($p)->post(route('cadastros.documentos.criar'), [
+            'nome' => 'Declaração de quitação',
+            'modelo' => '<h3>DECLARAÇÃO DE QUITAÇÃO</h3><p>Declaramos que [NOME], CPF [CPF], está em dia.<script>alert(1)</script></p><p>[DATA_EXTENSO]</p>',
+        ])->assertRedirect();
+        $tipo = DocumentoAssociadoTipo::where('nome', 'Declaração de quitação')->firstOrFail();
+        $this->assertFalse($tipo->do_sistema);
+        $this->assertStringNotContainsString('<script', $tipo->modelo);
+
+        $this->actingAs($u)->post(route('meus-documentos.pedir', $tipo));
+        $pedido = DocumentoAssociadoPedido::where('tipo_id', $tipo->id)->firstOrFail();
+        $this->actingAs($p)->withSession(['auth.password_confirmed_at' => time()])->post(route('pedidos-documentos.decidir', $pedido), ['decisao' => 'autorizar']);
+        $this->actingAs($u)->get(route('meus-documentos.baixar', $pedido))->assertOk()
+            ->assertSee('DECLARAÇÃO DE QUITAÇÃO')->assertSee($a->nome)->assertDontSee('[NOME]');
+
+        // Já pedido: não apaga
+        $this->actingAs($p)->delete(route('cadastros.documentos.excluir', $tipo))->assertSessionHasErrors('documento');
+        $this->assertNotNull($tipo->fresh());
+
+        // Nunca pedido: apaga
+        $unp = DocumentoAssociadoTipo::where('chave', 'unp')->first();
+        $this->actingAs($p)->delete(route('cadastros.documentos.excluir', $unp))->assertRedirect();
+        $this->assertNull($unp->fresh());
+
+        // Documento do sistema: texto em branco mantém a tela original
+        $sesc = DocumentoAssociadoTipo::where('chave', 'sesc')->first();
+        $this->actingAs($p)->post(route('cadastros.documentos.salvarModelo', $sesc), ['nome' => 'Declaração para o SESC', 'modelo' => ''])->assertRedirect();
+        $this->assertNull($sesc->fresh()->modelo);
+    }
 }

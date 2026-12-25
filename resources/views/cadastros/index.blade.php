@@ -75,7 +75,7 @@
                 <div class="small">Marque quais aparecem para o associado e quais só saem com autorização. A Presidência sempre autoriza; escolha também o diretor responsável (pelo cargo, segue o mandato) ou uma pessoa. Os pedidos chegam em "Pedidos de documentos".</div></div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0 small">
-                    <thead class="table-light"><tr><th style="min-width:300px">Documento</th><th>Disponível</th><th>Só com autorização</th><th>Diretor responsável (cargo)</th><th>ou pessoa</th><th style="width:90px">Prazo p/ baixar (dias)</th><th style="width:75px">Ordem</th></tr></thead>
+                    <thead class="table-light"><tr><th style="min-width:300px">Documento</th><th>Disponível</th><th>Só com autorização</th><th>Diretor responsável (cargo)</th><th>ou pessoa</th><th style="width:90px">Prazo p/ baixar (dias)</th><th style="width:75px">Ordem</th><th></th></tr></thead>
                     <tbody>
                         @foreach ($documentos as $d)
                             <tr>
@@ -89,13 +89,26 @@
                                     @foreach ($pessoasEquipe as $u)<option value="{{ $u->id }}" @selected($d->responsavel_user_id == $u->id)>{{ $u->name }}</option>@endforeach</select></td>
                                 <td><input type="number" name="docs[{{ $d->id }}][validade_dias]" class="form-control form-control-sm" value="{{ $d->validade_dias }}" min="1" max="365"></td>
                                 <td><input type="number" name="docs[{{ $d->id }}][ordem]" class="form-control form-control-sm" value="{{ $d->ordem }}" min="0"></td>
+                                <td class="text-nowrap">
+                                    <a href="{{ route('cadastros.documentos.modelo', $d) }}" class="btn btn-sm btn-outline-primary" title="Escrever ou alterar o texto"><i class="bi bi-pencil-square"></i> Texto</a>
+                                    <button type="submit" form="excluir-doc-{{ $d->id }}" class="btn btn-sm btn-outline-danger" title="Excluir"><i class="bi bi-trash"></i></button>
+                                    @if ($d->do_sistema && !$d->modelo)<div class="text-muted" style="font-size:.75rem">tela original</div>@endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
-            <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salvar documentos</button></div>
+            <div class="card-footer d-flex justify-content-between">
+                <a href="{{ route('cadastros.documentos.novo') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-circle"></i> Novo documento</a>
+                <button class="btn btn-sm btn-primary">Salvar documentos</button>
+            </div>
         </form>
+        {{-- Formulários de exclusão fora da tabela (não dá para ter formulário dentro de formulário) --}}
+        @foreach ($documentos as $d)
+            <form method="POST" action="{{ route('cadastros.documentos.excluir', $d) }}" id="excluir-doc-{{ $d->id }}" class="d-none"
+                onsubmit="return confirm('Excluir o documento &quot;{{ addslashes($d->nome) }}&quot;? Se já foi pedido por associados, ele não é apagado.')">@csrf @method('DELETE')</form>
+        @endforeach
         <p class="small text-muted mt-3">Opção desativada deixa de aparecer nas telas, mas o que já foi gravado com ela continua aparecendo com o nome dela.</p>
     </div>
 @endsection

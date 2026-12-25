@@ -135,17 +135,42 @@ class DocumentoAssociadoService
         ]);
     }
 
-    /** Dados da tela de impressão */
+    /** Texto do modelo com os dados do associado (escapados) no lugar dos campos */
+    public function preencher(DocumentoAssociadoTipo $tipo, Associado $associado, ?string $finalidade = null): string
+    {
+        $associado->loadMissing(['endereco', 'regional']);
+        $dados = [
+            '[NOME]' => $associado->nome, '[CPF]' => $associado->cpf,
+            '[RG]' => trim(($associado->rg ?? '') . ' ' . ($associado->org_expedidor ?? '')),
+            '[MATRICULA]' => $associado->matricula, '[GRADUACAO]' => $associado->graduacao, '[NOME_GUERRA]' => $associado->nome_guerra,
+            '[SITUACAO_MILITAR]' => \App\Support\Opcoes::rotulo('situacao_militar', $associado->situacao_militar),
+            '[DATA_FILIACAO]' => $associado->dt_inclusao?->format('d/m/Y'), '[REGIONAL]' => $associado->regional?->nome ?? 'Sede',
+            '[ENDERECO]' => method_exists($associado, 'enderecoCompleto') ? $associado->enderecoCompleto() : null,
+            '[FINALIDADE]' => $finalidade, '[DATA]' => now()->format('d/m/Y'),
+            '[DATA_EXTENSO]' => 'Natal/RN, ' . now()->locale('pt_BR')->translatedFormat('d \\d\\e F \\d\\e Y'),
+        ];
+        $html = \App\Support\HtmlSeguro::limpar((string) $tipo->modelo);
+        foreach ($dados as $campo => $valor) {
+            $html = str_replace($campo, e((string) ($valor ?? '')), $html);
+        }
+
+        return $html;
+    }
+
+    /** Tela de impressão: o texto escrito na configuração (se houver) ou a tela própria do documento */
     public function render(DocumentoAssociadoPedido $pedido)
     {
-        $view = self::VIEWS[$pedido->tipo->chave] ?? null;
-        if (!$view || !view()->exists($view)) {
-            throw new DomainException('A tela deste documento não foi encontrada.');
-        }
+        $tipo = $pedido->tipo;
         $associado = Associado::withoutGlobalScopes()->with('endereco')->findOrFail($pedido->associado_id);
+        $view = self::VIEWS[$tipo->chave] ?? null;
+        if (blank($tipo->modelo) && (!$view || !view()->exists($view))) {
+            throw new DomainException('Este documento ainda não tem texto. Peça à secretaria da ASPRA.');
+        }
         $pedido->increment('downloads');
         $pedido->forceFill(['baixado_em' => now()])->save();
 
-        return view($view, ['associado' => $associado, 'acp' => self::ACP_PROMOCOES]);
+        return filled($tipo->modelo)
+            ? view('documentos-associado.modelo', ['tipo' => $tipo, 'html' => $this->preencher($tipo, $associado, $pedido->finalidade)])
+            : view($view, ['associado' => $associado, 'acp' => self::ACP_PROMOCOES]);
     }
 }

@@ -123,4 +123,76 @@ class CadastrosController extends Controller
 
         return redirect()->route('cadastros.index')->withFragment($lista)->with('success', $mudancas ? 'Lista "' . $catalogo[$lista][0] . '" salva.' : 'Nada mudou.');
     }
+
+    public function novoDocumento()
+    {
+        return view('cadastros.documento-modelo', ['tipo' => new \App\Models\DocumentoAssociadoTipo()]);
+    }
+
+    public function criarDocumento(Request $request, AuditoriaService $auditoria)
+    {
+        $dados = $this->validarModelo($request, true);
+        $base = Str::limit(Str::slug($dados['nome']), 50, '') ?: 'documento';
+        $chave = $base;
+        for ($i = 2; \App\Models\DocumentoAssociadoTipo::where('chave', $chave)->exists(); $i++) {
+            $chave = "{$base}-{$i}";
+        }
+        $tipo = \App\Models\DocumentoAssociadoTipo::create([
+            'chave' => $chave, 'nome' => $dados['nome'], 'descricao' => $dados['descricao'] ?? null, 'modelo' => $dados['modelo'],
+            'do_sistema' => false, 'disponivel' => true, 'exige_autorizacao' => true, 'validade_dias' => 30,
+            'ordem' => (int) \App\Models\DocumentoAssociadoTipo::max('ordem') + 10,
+        ]);
+        $auditoria->registrar('configuracao_alterada', ['recurso_tipo' => 'DocumentoAssociadoTipo', 'recurso_id' => $tipo->id,
+            'recurso_descricao' => "Documento do associado criado: {$tipo->nome}"]);
+
+        return redirect()->route('cadastros.index')->withFragment('documentos')->with('success', "Documento \"{$tipo->nome}\" criado.");
+    }
+
+    public function editarModelo(\App\Models\DocumentoAssociadoTipo $tipo)
+    {
+        return view('cadastros.documento-modelo', compact('tipo'));
+    }
+
+    public function salvarModelo(Request $request, AuditoriaService $auditoria, \App\Models\DocumentoAssociadoTipo $tipo)
+    {
+        $dados = $this->validarModelo($request, !$tipo->do_sistema);
+        $tipo->update(['nome' => $dados['nome'], 'descricao' => $dados['descricao'] ?? null, 'modelo' => $dados['modelo'] ?: null]);
+        $auditoria->registrar('configuracao_alterada', ['recurso_tipo' => 'DocumentoAssociadoTipo', 'recurso_id' => $tipo->id,
+            'recurso_descricao' => "Texto do documento do associado alterado: {$tipo->nome}"]);
+
+        return redirect()->route('cadastros.index')->withFragment('documentos')->with('success', "Texto de \"{$tipo->nome}\" salvo.");
+    }
+
+    /** Exclui o documento. Se já foi pedido, não apaga (guarda o histórico): oriente a desmarcar "Disponível". */
+    public function excluirDocumento(AuditoriaService $auditoria, \App\Models\DocumentoAssociadoTipo $tipo)
+    {
+        if ($tipo->pedidos()->exists()) {
+            return redirect()->route('cadastros.index')->withFragment('documentos')
+                ->withErrors(['documento' => "\"{$tipo->nome}\" já foi pedido por associados e fica no histórico. Para tirar da Minha Página, desmarque \"Disponível\"."]);
+        }
+        $nome = $tipo->nome;
+        $auditoria->registrar('configuracao_alterada', ['recurso_tipo' => 'DocumentoAssociadoTipo', 'recurso_id' => $tipo->id,
+            'recurso_descricao' => "Documento do associado excluído: {$nome}"]);
+        $tipo->delete();
+
+        return redirect()->route('cadastros.index')->withFragment('documentos')->with('success', "Documento \"{$nome}\" excluído.");
+    }
+
+    private function validarModelo(Request $request, bool $textoObrigatorio): array
+    {
+        $dados = $request->validate([
+            'nome' => ['required', 'string', 'max:150'],
+            'descricao' => ['nullable', 'string', 'max:300'],
+            'modelo' => ['nullable', 'string', 'max:200000'],
+        ]);
+        $dados['modelo'] = \App\Support\HtmlSeguro::limpar((string) ($dados['modelo'] ?? ''));
+        if ($textoObrigatorio && trim(strip_tags($dados['modelo'])) === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['modelo' => 'Escreva o texto do documento.']);
+        }
+        if (trim(strip_tags($dados['modelo'])) === '') {
+            $dados['modelo'] = '';
+        }
+
+        return $dados;
+    }
 }

@@ -11,7 +11,20 @@ class DocumentoAssociadoTipo extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['disponivel' => 'boolean', 'exige_autorizacao' => 'boolean'];
+    protected $casts = ['disponivel' => 'boolean', 'exige_autorizacao' => 'boolean', 'do_sistema' => 'boolean'];
+
+    /** Campos que o sistema troca no texto do modelo pelos dados do associado */
+    public const CAMPOS = [
+        '[NOME]' => 'nome do associado', '[CPF]' => 'CPF', '[RG]' => 'RG e órgão expedidor', '[MATRICULA]' => 'matrícula',
+        '[GRADUACAO]' => 'graduação', '[NOME_GUERRA]' => 'nome de guerra', '[SITUACAO_MILITAR]' => 'situação militar',
+        '[DATA_FILIACAO]' => 'data de filiação', '[REGIONAL]' => 'regional', '[ENDERECO]' => 'endereço',
+        '[FINALIDADE]' => 'finalidade informada no pedido', '[DATA]' => 'data de hoje (dd/mm/aaaa)', '[DATA_EXTENSO]' => 'Natal/RN, dia de mês de ano',
+    ];
+
+    public function pedidos()
+    {
+        return $this->hasMany(DocumentoAssociadoPedido::class, 'tipo_id');
+    }
 
     public function funcao()
     {

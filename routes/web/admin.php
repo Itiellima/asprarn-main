@@ -212,6 +212,11 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
 // Cadastros do sistema: listas editáveis (situação militar, motivos de desfiliação, categorias, cargos...)
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
     Route::get('/cadastros-do-sistema', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'index'])->name('cadastros.index');
+    Route::get('/cadastros-do-sistema/documentos-do-associado/novo', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'novoDocumento'])->name('cadastros.documentos.novo');
+    Route::post('/cadastros-do-sistema/documentos-do-associado/novo', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'criarDocumento'])->name('cadastros.documentos.criar');
+    Route::get('/cadastros-do-sistema/documentos-do-associado/{tipo}/texto', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'editarModelo'])->name('cadastros.documentos.modelo');
+    Route::post('/cadastros-do-sistema/documentos-do-associado/{tipo}/texto', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvarModelo'])->name('cadastros.documentos.salvarModelo');
+    Route::delete('/cadastros-do-sistema/documentos-do-associado/{tipo}', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'excluirDocumento'])->name('cadastros.documentos.excluir');
     Route::post('/cadastros-do-sistema/documentos-do-associado', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvarDocumentos'])->name('cadastros.documentos');
     Route::post('/cadastros-do-sistema/{lista}', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvar'])->name('cadastros.salvar');
 });
