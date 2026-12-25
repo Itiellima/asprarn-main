@@ -188,7 +188,7 @@ class AtendimentoService
 
                     return false;
                 }
-                $c->update(['nome_contato' => mb_substr(mb_convert_case($nome, MB_CASE_TITLE), 0, 120), 'etapa' => 'cpf']);
+                $c->update(['nome_contato' => mb_substr(self::nomeProprio($nome), 0, 120), 'etapa' => 'cpf']);
                 $this->falarComoRobo($c, $perguntas['cpf']);
 
                 return false;
@@ -201,7 +201,9 @@ class AtendimentoService
 
                     return false;
                 }
-                if (!\App\Helpers\CpfHelper::validar($cpf)) {
+                // CPF que está no cadastro vale mesmo se a ficha antiga tiver dígito errado
+                $associado = strlen($cpf) === 11 ? Associado::withoutGlobalScopes()->where('cpf', $cpf)->first() : null;
+                if (!$associado && !\App\Helpers\CpfHelper::validar($cpf)) {
                     $c->increment('tentativas_cpf');
                     if ($c->tentativas_cpf >= 3) {
                         $c->update(['etapa' => 'chamar']);
@@ -212,7 +214,6 @@ class AtendimentoService
 
                     return false;
                 }
-                $associado = Associado::withoutGlobalScopes()->where('cpf', $cpf)->first();
                 $c->update(['cpf_contato' => $cpf, 'associado_id' => $associado?->id ?? $c->associado_id,
                     'etapa' => $associado?->chamar_de ? null : 'chamar', 'chamar_de' => $associado?->chamar_de]);
                 if ($associado?->chamar_de) {
@@ -238,6 +239,14 @@ class AtendimentoService
 
                 return true;
         }
+    }
+
+    /** "josé ribamar da costa" → "José Ribamar da Costa" */
+    public static function nomeProprio(string $nome): string
+    {
+        $nome = mb_convert_case(mb_strtolower(trim($nome)), MB_CASE_TITLE);
+
+        return preg_replace_callback('/ (Da|De|Do|Das|Dos|E)(?= )/u', fn ($m) => ' ' . mb_strtolower($m[1]), $nome);
     }
 
     private const PERGUNTAS = [
