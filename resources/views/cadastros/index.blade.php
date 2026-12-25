@@ -75,7 +75,7 @@
                 <div class="small">Marque quais aparecem para o associado e quais só saem com autorização. A Presidência sempre autoriza; escolha também o diretor responsável (pelo cargo, segue o mandato) ou uma pessoa. Os pedidos chegam em "Pedidos de documentos".</div></div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0 small">
-                    <thead class="table-light"><tr><th>Documento</th><th>Disponível</th><th>Só com autorização</th><th>Diretor responsável (cargo)</th><th>ou pessoa</th><th style="width:90px">Prazo p/ baixar (dias)</th><th style="width:75px">Ordem</th></tr></thead>
+                    <thead class="table-light"><tr><th style="min-width:300px">Documento</th><th>Disponível</th><th>Só com autorização</th><th>Diretor responsável (cargo)</th><th>ou pessoa</th><th style="width:90px">Prazo p/ baixar (dias)</th><th style="width:75px">Ordem</th></tr></thead>
                     <tbody>
                         @foreach ($documentos as $d)
                             <tr>

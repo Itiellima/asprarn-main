@@ -14,7 +14,7 @@
 
         <ul class="nav nav-tabs mb-3">
             @foreach (['pendente' => 'Aguardando', 'autorizado' => 'Autorizados', 'recusado' => 'Recusados'] as $s => $rotulo)
-                <li class="nav-item"><a class="nav-link @if ($status === $s) active @endif" href="{{ route('pedidos-documentos.index', ['status' => $s]) }}">{{ $rotulo }} <span class="badge bg-secondary">{{ $contagem[$s] ?? 0 }}</span></a></li>
+                <li class="nav-item"><a class="nav-link @if ($status === $s) active @else text-primary @endif" href="{{ route('pedidos-documentos.index', ['status' => $s]) }}">{{ $rotulo }} <span class="badge bg-secondary">{{ $contagem[$s] ?? 0 }}</span></a></li>
             @endforeach
         </ul>
 
