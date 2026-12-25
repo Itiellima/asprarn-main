@@ -14,7 +14,9 @@ class GruposDespesaController extends Controller
     {
         return view('financeiro.grupos.index', [
             'grupos' => FinanceiroGrupoDespesa::with(['categorias' => fn ($q) => $q->orderBy('nome')])->orderBy('ordem')->orderBy('nome')->get(),
-            'semGrupo' => FinanceiroCategoria::where('tipo', 'despesa')->whereNull('grupo_id')->orderBy('nome')->get(),
+            // Ordem do plano de contas (2.4, 3.1, 3.2 ... 3.10, 4.1); sem código vai para o fim
+            'despesas' => FinanceiroCategoria::where('tipo', 'despesa')->orderBy('nome')->get()
+                ->sortBy(fn ($c) => $c->codigo ? '0' . implode('.', array_map(fn ($n) => str_pad($n, 4, '0', STR_PAD_LEFT), explode('.', $c->codigo))) : '1' . $c->nome)->values(),
         ]);
     }
 
@@ -38,6 +40,28 @@ class GruposDespesaController extends Controller
         }
 
         return back()->with('success', "Grupo \"{$grupo->nome}\" atualizado.");
+    }
+
+    /** Salva de uma vez o código, o nome e o grupo de cada despesa */
+    public function classificar(Request $request)
+    {
+        $d = $request->validate([
+            'categorias' => 'required|array',
+            'categorias.*.codigo' => 'nullable|string|max:10',
+            'categorias.*.nome' => 'required|string|max:255',
+            'categorias.*.grupo_id' => 'nullable|exists:financeiro_grupos_despesa,id',
+        ], ['categorias.*.nome.required' => 'Toda despesa precisa de nome.']);
+        $n = 0;
+        foreach (FinanceiroCategoria::where('tipo', 'despesa')->whereIn('id', array_keys($d['categorias']))->get() as $cat) {
+            $novo = $d['categorias'][$cat->id];
+            $cat->fill(['codigo' => $novo['codigo'] ?? null, 'nome' => trim($novo['nome']), 'grupo_id' => $novo['grupo_id'] ?? null]);
+            if ($cat->isDirty()) {
+                $cat->save();
+                $n++;
+            }
+        }
+
+        return back()->with('success', $n ? "{$n} despesa(s) atualizada(s)." : 'Nenhuma alteração.');
     }
 
     private function validar(Request $request, ?FinanceiroGrupoDespesa $grupo = null): array

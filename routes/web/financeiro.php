@@ -95,6 +95,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro']
     // ---------- FORMAS DE PAGAMENTO E CARTÕES DE CRÉDITO (com fatura) ----------
     Route::get('/financeiro/grupos-de-despesa', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'index'])->name('financeiro.grupos.index');
     Route::post('/financeiro/grupos-de-despesa', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'store'])->name('financeiro.grupos.store');
+    Route::post('/financeiro/grupos-de-despesa/despesas', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'classificar'])->name('financeiro.grupos.classificar');
     Route::put('/financeiro/grupos-de-despesa/{grupo}', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'update'])->name('financeiro.grupos.update');
     Route::get('/financeiro/formas-de-pagamento', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'index'])->name('financeiro.formas.index');
     Route::post('/financeiro/formas-de-pagamento', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'store'])->name('financeiro.formas.store');

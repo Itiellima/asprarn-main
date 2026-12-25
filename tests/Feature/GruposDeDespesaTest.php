@@ -45,6 +45,12 @@ class GruposDeDespesaTest extends TestCase
         $this->assertSame('Despesas bancárias', $grupo->fresh()->nome);
         $this->assertSame(['Juros', 'Tarifas Bancárias'], $grupo->categorias()->orderBy('nome')->pluck('nome')->all());
 
+        // Tabela das despesas: renomear e mudar de grupo de uma vez
+        $beneficio = FinanceiroGrupoDespesa::where('beneficio_associado', true)->first();
+        $this->actingAs($t)->post(route('financeiro.grupos.classificar'), ['categorias' => [$juros->id => ['codigo' => '5.3', 'nome' => 'Juros bancários', 'grupo_id' => $beneficio->id]]])
+            ->assertSessionHas('success');
+        $this->assertSame(['Juros bancários', $beneficio->id], [$juros->fresh()->nome, $juros->fresh()->grupo_id]);
+
         $this->actingAs($t)->post(route('financeiro.grupos.store'), ['nome' => 'Assistência social', 'beneficio_associado' => 1])->assertSessionHas('success');
         $this->assertTrue(FinanceiroGrupoDespesa::where('nome', 'Assistência social')->where('beneficio_associado', true)->exists());
         $this->actingAs($t)->get(route('financeiro.grupos.index'))->assertOk()->assertSee('Benefício ao associado');
