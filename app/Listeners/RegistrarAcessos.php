@@ -23,6 +23,14 @@ class RegistrarAcessos
 
     public function handleLogin(Login $event): void
     {
+        // Acesso que acompanha o cargo: ao entrar, confere os setores de quem ocupa cargo na Diretoria
+        if ($event->user instanceof \App\Models\User && $event->user->associado_id) {
+            try {
+                app(\App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar($event->user);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         $request = request();
         $agora = now();
 

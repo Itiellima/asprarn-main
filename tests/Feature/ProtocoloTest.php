@@ -197,13 +197,14 @@ class ProtocoloTest extends TestCase
         $restrito = $this->abrir('restrito');
         $sigiloso = $this->abrir('sigiloso');
 
-        $this->actingAs($this->advogado)->get("/protocolo/processos/{$publico->id}")->assertOk();
+        // Níveis de acesso (25/12/2026): cada setor vê só os seus, mesmo o processo público
+        $this->actingAs($this->advogado)->get("/protocolo/processos/{$publico->id}")->assertForbidden();
         $this->actingAs($this->advogado)->get("/protocolo/processos/{$restrito->id}")->assertForbidden();
         $this->actingAs($this->advogado)->get("/protocolo/processos/{$sigiloso->id}")->assertForbidden();
 
         // Pesquisa só traz o que a pessoa pode ver
         $this->actingAs($this->advogado)->get('/protocolo?q=Compra')->assertOk()
-            ->assertSee($publico->numero)->assertDontSee($restrito->numero)->assertDontSee($sigiloso->numero);
+            ->assertDontSee($publico->numero)->assertDontSee($restrito->numero)->assertDontSee($sigiloso->numero);
 
         // A Presidência vê tudo, inclusive o sigiloso (decisão do presidente)
         $pres = User::factory()->create();
@@ -213,10 +214,10 @@ class ProtocoloTest extends TestCase
         $this->actingAs($pres)->get("/protocolo/processos/{$sigiloso->id}")->assertOk();
         $this->actingAs($pres)->get('/protocolo?q=Compra')->assertSee($sigiloso->numero);
 
-        // O admin vê o restrito, mas o sigiloso só com credencial
+        // O admin técnico não vê documentos de setor (níveis de acesso, 25/12/2026); sigiloso só com credencial
         $admin = User::factory()->create();
         $admin->assignRole('admin');
-        $this->actingAs($admin)->get("/protocolo/processos/{$restrito->id}")->assertOk();
+        $this->actingAs($admin)->get("/protocolo/processos/{$restrito->id}")->assertForbidden();
         $this->actingAs($admin)->get("/protocolo/processos/{$sigiloso->id}")->assertForbidden();
         $this->actingAs($this->atendente)->post("/protocolo/processos/{$sigiloso->id}/credenciar", ['user_id' => $admin->id])->assertSessionHas('success');
         $this->actingAs($admin)->get("/protocolo/processos/{$sigiloso->id}")->assertOk();

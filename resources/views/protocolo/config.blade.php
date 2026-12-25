@@ -50,7 +50,8 @@
                                     @foreach ($unidades as $u)
                                         <td class="text-center {{ $u->ativa ? '' : 'opacity-50' }}">
                                             <input type="checkbox" class="form-check-input" name="membros[{{ $pessoa->id }}][]" value="{{ $u->id }}" data-setor="{{ $u->id }}"
-                                                aria-label="{{ $pessoa->name }} no setor {{ $u->sigla }}" @checked($pessoa->unidadesProtocolo->contains('id', $u->id))>
+                                                aria-label="{{ $pessoa->name }} no setor {{ $u->sigla }}" @checked($pessoa->unidadesProtocolo->contains('id', $u->id))
+                                                @if ($pessoa->unidadesProtocolo->firstWhere('id', $u->id)?->pivot?->por_cargo) disabled title="Pelo cargo na Diretoria: sai sozinho quando o mandato acabar" @endif>
                                         </td>
                                     @endforeach
                                 </tr>
@@ -84,6 +85,7 @@
         @endif
 
         <h5 class="mt-5">Setores</h5>
+        <div class="alert alert-info small"><i class="bi bi-shield-lock"></i> <strong>Níveis de acesso:</strong> cada pessoa vê só os documentos dos setores dela; só o Presidente Executivo e o Presidente do Conselho Deliberativo veem todos. Ligue cada setor aos cargos da Diretoria: quem ocupa o cargo (mandato em vigor) entra no setor sozinho e sai quando o mandato acaba. Funcionários e assessores sem cargo se marcam no quadro "Pessoas × Setores".</div>
         <div class="row g-3">
             @foreach ($unidades as $u)
                 <div class="col-md-6 col-xl-4">
@@ -101,6 +103,12 @@
                                 @empty
                                     <span class="text-danger"><i class="bi bi-exclamation-circle"></i> Ninguém: marque no quadro acima</span>
                                 @endforelse
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-5"><select name="tipo" class="form-select form-select-sm">@foreach (\App\Models\ProtocoloUnidade::TIPOS as $k => $v)<option value="{{ $k }}" @selected(($u->tipo ?? 'setor') === $k)>{{ $v }}</option>@endforeach</select></div>
+                                <div class="col-7"><select name="cargos[]" multiple size="2" class="form-select form-select-sm" title="Cargos da Diretoria que dão acesso a este setor (Ctrl para marcar mais de um)">
+                                    @foreach ($cargosDiretoria as $f)<option value="{{ $f->id }}" @selected(in_array($f->id, $u->cargos ?? []))>{{ $f->nome }}</option>@endforeach
+                                </select></div>
                             </div>
                             <select name="regional_id" class="form-select form-select-sm mb-2">
                                 <option value="">Não é regional</option>

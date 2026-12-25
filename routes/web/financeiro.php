@@ -14,7 +14,8 @@ use App\Http\Controllers\Financeiro\RelatoriosFinanceirosController;
 use Illuminate\Support\Facades\Route;
 
 // Financeiro da associação: admin ou perfil financeiro
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financeiro'])->group(function () {
+// Financeiro da associação: Diretoria Financeira e as duas Presidências (níveis de acesso, 25/12/2026)
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro'])->group(function () {
 
     //////////////////////////////// ********* MENSALIDADES DOS ASSOCIADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/importar-pagamentos', [ImportarPagamentosController::class, 'index'])->name('importar-pagamentos.index');

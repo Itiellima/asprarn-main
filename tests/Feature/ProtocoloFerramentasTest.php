@@ -233,7 +233,7 @@ class ProtocoloFerramentasTest extends TestCase
     public function test_diretor_de_comunicacao_publica_tudo_e_diretor_social_so_convenios(): void
     {
         Associado::forceCreate(['nome' => 'SOLDADO ATIVO', 'cpf' => '11144477735']);
-        $dcs = ProtocoloUnidade::where('sigla', 'DCS')->firstOrFail();
+        $dcs = ProtocoloUnidade::where('sigla', 'DRP')->firstOrFail();
         // Cargos da Diretoria e quem está no mandato
         $diretoria = \App\Models\Diretoria::forceCreate(['nome' => 'Diretoria Executiva', 'sigla' => 'DIREX', 'status' => 'ativo']);
         $fCom = \App\Models\DiretoriaFuncao::forceCreate(['nome' => 'Diretor de Comunicação Social', 'descricao' => '-', 'status' => 'ativo']);

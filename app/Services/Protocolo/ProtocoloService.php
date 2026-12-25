@@ -43,10 +43,14 @@ class ProtocoloService
     /** Mesmo limite do upload_max_filesize do PHP do container (docker/php.ini); o envio inteiro vai até 20 MB (post_max_size) */
     public const TAMANHO_MAX_MB = 10;
 
-    public const GESTORES = ['presidente', 'presidente_deliberativo', 'admin'];
+    /**
+     * Níveis de acesso (25/12/2026): só o Presidente Executivo e o Presidente do Conselho Deliberativo veem todos os
+     * setores. O perfil "admin" é técnico (configura o sistema) e não vê documentos dos setores.
+     */
+    public const GESTORES = ['presidente', 'presidente_deliberativo'];
 
     /** Perfis que abrem o Protocolo (routes/web/protocolo.php); só eles entram no quadro de setores */
-    public const PERFIS_EQUIPE = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal'];
+    public const PERFIS_EQUIPE = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal', 'membro_setor'];
 
     /** A Presidência vê todos os processos, inclusive os sigilosos (decisão do presidente) */
     public const PRESIDENCIA = ['presidente', 'presidente_deliberativo'];
@@ -101,8 +105,8 @@ class ProtocoloService
         }
 
         return match ($p->nivel_acesso) {
-            'publico' => $this->ehEquipe($user),
-            'restrito' => $user->hasAnyRole(self::GESTORES) || $p->tramitou()->whereIn('protocolo_unidades.id', $minhas)->exists(),
+            // Cada setor vê só os seus: público ou restrito, só quem passou pelo setor da pessoa (e a Presidência)
+            'publico', 'restrito' => $user->hasAnyRole(self::GESTORES) || $p->tramitou()->whereIn('protocolo_unidades.id', $minhas)->exists(),
             'sigiloso' => $user->hasAnyRole(self::PRESIDENCIA)
                 || $p->credenciados()->where('users.id', $user->id)->exists()
                 || $p->abertoEm()->whereIn('protocolo_unidades.id', $minhas)->exists(),
@@ -122,8 +126,7 @@ class ProtocoloService
 
         return ProtocoloProcesso::query()->where(function (Builder $q) use ($minhas, $gestor, $user) {
             $q->whereHas('designacoes', fn ($d) => $d->where('user_id', $user->id)->whereNull('revogada_em'))
-                ->orWhere(fn ($q) => $q->where('nivel_acesso', 'publico')->when(!$this->ehEquipe($user), fn ($q) => $q->whereRaw('1 = 0')))
-                ->orWhere(fn ($q) => $q->where('nivel_acesso', 'restrito')->when(!$gestor, fn ($q) => $q->whereHas('tramitou', fn ($t) => $t->whereIn('protocolo_unidades.id', $minhas))))
+                ->orWhere(fn ($q) => $q->whereIn('nivel_acesso', ['publico', 'restrito'])->when(!$gestor, fn ($q) => $q->whereHas('tramitou', fn ($t) => $t->whereIn('protocolo_unidades.id', $minhas))))
                 ->orWhere(fn ($q) => $q->where('nivel_acesso', 'sigiloso')->where(fn ($q) => $q
                     ->whereHas('credenciados', fn ($c) => $c->where('users.id', $user->id))
                     ->orWhereHas('abertoEm', fn ($a) => $a->whereIn('protocolo_unidades.id', $minhas))));

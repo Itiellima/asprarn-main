@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 // Jurídico ASPRA – Etapa J1: casos, triagem pelo link, documentos, modelos de peças e pasta para protocolo.
 // O perfil abre a porta; o CasoService decide o que cada um vê (casos sigilosos) e faz (responsáveis).
-Route::middleware(['auth', 'role:presidente|admin|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
     Route::get('/', PainelController::class)->name('painel');
 
     Route::get('/casos', [CasoController::class, 'index'])->name('casos.index');
@@ -56,7 +56,7 @@ Route::middleware(['auth', 'role:presidente|admin|advogado|estagiario|secretaria
     Route::get('/modelos/{modelo}/{versao}', [ModeloController::class, 'baixar'])->whereIn('versao', ['word', 'visual_law'])->name('modelos.baixar');
 
     // Configuração: tipos de caso (perguntas da triagem e documentos exigidos) e OAB da equipe
-    Route::middleware('role:presidente|admin')->prefix('configurar')->group(function () {
+    Route::middleware('role:presidente|presidente_deliberativo|admin')->prefix('configurar')->group(function () {
         Route::get('/tipos', [TipoCasoController::class, 'index'])->name('tipos.index');
         Route::post('/tipos', [TipoCasoController::class, 'store'])->name('tipos.store');
         Route::put('/tipos/{tipo}', [TipoCasoController::class, 'update'])->name('tipos.update');
@@ -93,7 +93,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
 });
 
 // Abrir um caso a partir do atendimento da agenda ou da conversa do WhatsApp (só a equipe jurídica abre casos)
-Route::middleware(['auth', 'role:presidente|admin|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
     Route::post('/agenda/{atendimento}/caso', [IntegracaoController::class, 'casoDoAtendimento'])->name('caso.atendimento');
     Route::post('/whatsapp/{conversa}/caso', [IntegracaoController::class, 'casoDaConversa'])->name('caso.conversa');
 });

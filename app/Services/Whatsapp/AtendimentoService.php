@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AtendimentoService
 {
-    public const GESTORES = ['presidente', 'presidente_deliberativo', 'admin'];
+    /** Veem todas as conversas: só as duas Presidências (níveis de acesso, 25/12/2026); os demais, as do setor deles */
+    public const GESTORES = ['presidente', 'presidente_deliberativo'];
 
     public const NOME_ROBO = 'Atendimento automático ASPRA';
 

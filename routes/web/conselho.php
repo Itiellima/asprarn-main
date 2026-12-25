@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 // Prestação de contas: tesouraria (financeiro), admin, presidente e Conselho Fiscal.
 // O controller confere quem pode fazer cada ação (preparar, enviar, votar, dar ciência).
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financeiro|conselho_fiscal'])->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro|conselho_fiscal'])->group(function () {
     Route::get('/prestacoes', [PrestacaoContasController::class, 'index'])->name('prestacoes.index');
     Route::post('/prestacoes', [PrestacaoContasController::class, 'preparar'])->name('prestacoes.preparar');
     Route::get('/prestacoes/{prestacao}', [PrestacaoContasController::class, 'show'])->whereNumber('prestacao')->name('prestacoes.show');

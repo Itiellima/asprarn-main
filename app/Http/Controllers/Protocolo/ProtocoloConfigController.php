@@ -160,7 +160,10 @@ class ProtocoloConfigController extends Controller
             foreach ($pessoas as $pessoa) {
                 $marcados = collect($dados['membros'][$pessoa->id] ?? [])->map(fn ($id) => (int) $id)
                     ->filter(fn ($id) => $setores->has($id))->unique()->values();
-                $atuais = $pessoa->unidadesProtocolo->pluck('id');
+                // Vínculos "pelo cargo" não se mexem aqui: seguem o mandato (SetoresPorCargoService)
+                $porCargo = $pessoa->unidadesProtocolo->filter(fn ($u) => $u->pivot?->por_cargo)->pluck('id');
+                $atuais = $pessoa->unidadesProtocolo->pluck('id')->diff($porCargo);
+                $marcados = $marcados->diff($porCargo);
 
                 $entrar = $marcados->diff($atuais);
                 $sair = $atuais->diff($marcados);
@@ -203,9 +206,13 @@ class ProtocoloConfigController extends Controller
             'regional_id' => ['nullable', 'integer', 'exists:regionais,id'],
             'recebe_do_associado' => ['nullable', 'boolean'],
             'ativa' => ['nullable', 'boolean'],
+            'tipo' => ['nullable', Rule::in(array_keys(ProtocoloUnidade::TIPOS))],
+            'cargos' => ['nullable', 'array'], 'cargos.*' => ['integer', 'exists:diretoria_funcoes,id'],
         ]);
 
         $dados['sigla'] = mb_strtoupper($dados['sigla']);
+        $dados['tipo'] = $dados['tipo'] ?? ($unidade->tipo ?? 'setor');
+        $dados['cargos'] = array_values(array_map('intval', $dados['cargos'] ?? []));
         $dados['recebe_do_associado'] = (bool) ($dados['recebe_do_associado'] ?? false);
         $dados['ativa'] = (bool) ($dados['ativa'] ?? !$unidade);
 
@@ -215,6 +222,8 @@ class ProtocoloConfigController extends Controller
 
         // Os membros se escolhem no quadro "Pessoas × Setores"; salvar o setor não mexe neles
         $unidade ? $unidade->update($dados) : $unidade = ProtocoloUnidade::create($dados);
+        // Quem ocupa os cargos ligados entra no setor agora (e quem não ocupa mais sai)
+        app(\App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar();
 
         return back()->with('success', "Setor {$unidade->sigla} salvo." . ($unidade->wasRecentlyCreated ? ' Marque quem trabalha nele no quadro "Pessoas × Setores".' : ''));
     }

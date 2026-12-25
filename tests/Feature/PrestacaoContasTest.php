@@ -214,8 +214,8 @@ class PrestacaoContasTest extends TestCase
         // Moderador/admin não liberam; conselheiro também não
         $admin = User::factory()->create();
         $admin->assignRole('admin');
-        $this->actingAs($admin)->post("/prestacoes/{$p->id}/ajuste", ['motivo' => 'Corrigir a categoria da energia'])
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'tesoureiro'));
+        // o admin técnico nem entra na prestação de contas (níveis de acesso, 25/12/2026)
+        $this->actingAs($admin)->post("/prestacoes/{$p->id}/ajuste", ['motivo' => 'Corrigir a categoria da energia'])->assertRedirect(route('index'));
         $this->actingAs($this->tesoureiro)->post("/prestacoes/{$p->id}/ajuste", ['motivo' => 'curto'])->assertSessionHasErrors('motivo');
 
         // Tesoureiro libera com motivo: o mês destrava e a votação fica suspensa

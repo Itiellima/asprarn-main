@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 // Fase 5 – Protocolo ASPRA (processos e documentos, no estilo do SEI).
 // Equipe: o perfil abre a porta; o setor (unidade) define o que cada um vê e faz (ProtocoloService).
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|comissao'])->prefix('protocolo')->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|comissao|membro_setor'])->prefix('protocolo')->group(function () {
     Route::get('/', [ProtocoloController::class, 'index'])->name('protocolo.index');
     Route::post('/setor', [ProtocoloController::class, 'trocarUnidade'])->name('protocolo.trocarUnidade');
     Route::get('/novo', [ProtocoloController::class, 'create'])->name('protocolo.create');

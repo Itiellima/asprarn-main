@@ -236,6 +236,7 @@ class UsuariosController extends Controller
         'moderador' => 'Secretaria / atendimento (moderador)',
         'financeiro' => 'Financeiro',
         'contador' => 'Contador (só leitura no financeiro, nas áreas liberadas)',
+        'membro_setor' => 'Diretor / secretário / assessor / funcionário de setor (só os documentos do setor dele)',
     ];
 
     /**

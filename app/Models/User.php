@@ -199,7 +199,7 @@ class User extends Authenticatable
     /** Setores do Protocolo ASPRA a que o usuário pertence */
     public function unidadesProtocolo(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id');
+        return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id')->withPivot('por_cargo');
     }
 
     // ================================================================= Jurídico
@@ -211,7 +211,7 @@ class User extends Authenticatable
      * - secretaria_juridica: atendimento, triagem e documentos;
      * - presidente / admin: gestão (veem também os casos sigilosos).
      */
-    public const EQUIPE_JURIDICA = ['presidente', 'admin', 'advogado', 'estagiario', 'secretaria_juridica'];
+    public const EQUIPE_JURIDICA = ['presidente', 'presidente_deliberativo', 'advogado', 'estagiario', 'secretaria_juridica'];
 
     public function ehEquipeJuridica(): bool
     {
@@ -229,9 +229,10 @@ class User extends Authenticatable
     }
 
     /** Gestão do jurídico: vê casos sigilosos e configura tipos de caso */
+    /** Vê todos os casos (inclusive sigilosos): só as duas Presidências (níveis de acesso, 25/12/2026) */
     public function gestorJuridico(): bool
     {
-        return $this->hasAnyRole(['presidente', 'admin']);
+        return $this->hasAnyRole(['presidente', 'presidente_deliberativo']);
     }
 
     /**
