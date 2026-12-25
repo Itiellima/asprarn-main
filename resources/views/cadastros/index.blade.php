@@ -24,6 +24,7 @@
                 <a class="list-group-item list-group-item-action" href="{{ route('diretoria.funcoes.index') }}"><strong>Diretorias</strong> – cargos (funções) e membros com mandato</a>
                 <a class="list-group-item list-group-item-action" href="{{ route('configuracoes.index') }}"><strong>Configurações</strong> – situações (etiquetas) dos associados, regionais e demais itens</a>
                 <a class="list-group-item list-group-item-action" href="{{ route('usuarios.index') }}"><strong>Controle de Acesso</strong> – usuários, perfis, regionais e novos usuários da equipe</a>
+                <a class="list-group-item list-group-item-action" href="{{ route('jogos.perguntas') }}"><strong>Jogos da Minha Página</strong> – perguntas do quiz dos adultos e das crianças</a>
                 <a class="list-group-item list-group-item-action" href="#documentos"><strong>Documentos do associado</strong> – quais declarações o associado baixa, quais precisam de autorização e quem autoriza (logo abaixo)</a>
                 <a class="list-group-item list-group-item-action" href="{{ route('aprovacoes.index') }}"><strong>Autorizações</strong> – delegação de poderes por tipo de ação</a>
             </div>

@@ -48,6 +48,11 @@
             <form method="POST" action="{{ route('atendimentos.store') }}" class="card shadow-sm">
                 @csrf
                 <input type="hidden" name="associado_id" value="{{ $associado->id }}">
+                @if (request('pedido') && ($pedidoAt = \App\Models\AtendimentoPedido::where('id', request('pedido'))->where('associado_id', $associado->id)->where('status', 'pendente')->first()))
+                    <input type="hidden" name="pedido_id" value="{{ $pedidoAt->id }}">
+                    <div class="alert alert-info small m-3 mb-0"><strong>Pedido do associado:</strong> {{ \App\Models\AtendimentoPedido::AREAS[$pedidoAt->area] ?? $pedidoAt->area }} · {{ $pedidoAt->modalidade }}{{ $pedidoAt->para ? ' · para ' . $pedidoAt->para : '' }}<br>
+                        {{ $pedidoAt->assunto }}@if ($pedidoAt->preferencia)<br><em>Prefere: {{ $pedidoAt->preferencia }}</em>@endif</div>
+                @endif
 
                 <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                     <span>Associado: <strong>{{ $associado->nome }}</strong></span>

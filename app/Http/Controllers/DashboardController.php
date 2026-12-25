@@ -28,7 +28,7 @@ class DashboardController extends Controller
         // entra direto no trabalho e chega aos próprios dados pelo menu.
         // A equipe do jurídico (advogado, estagiário, secretaria jurídica) entra no painel do Jurídico.
         $priority = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal',
-            'advogado', 'estagiario', 'secretaria_juridica', 'contador', 'associado'];
+            'advogado', 'estagiario', 'secretaria_juridica', 'contador', 'conveniado', 'membro_setor', 'associado'];
 
         // Pega a role com maior prioridade
         $role = collect($priority)->first(fn($r) => in_array($r, $userRoles));
@@ -43,6 +43,8 @@ class DashboardController extends Controller
             'conselho_fiscal' => redirect()->route('prestacoes.index'),
             'advogado', 'estagiario', 'secretaria_juridica' => redirect()->route('juridico.painel'),
             'contador' => redirect()->route('contador.index'),
+            'conveniado' => redirect()->route('conveniado.index'),
+            'membro_setor' => redirect()->route('protocolo.index'),
             'associado' => $this->associadoDashboard($user),
             default => abort(403, 'Acesso negado.'),
         };

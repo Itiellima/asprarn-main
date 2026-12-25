@@ -72,6 +72,18 @@
             </div>
         @endif
 
+        {{-- Convênios (Diretoria Social e Presidência) e pedidos de atendimento feitos pela Minha Página --}}
+        @if (\Illuminate\Support\Facades\Schema::hasTable('convenio_guias'))
+            @if (app(\App\Services\Convenios\ConvenioService::class)->podeAutorizar(auth()->user()))
+                @php $guiasPend = \App\Models\ConvenioGuia::where('status', 'pendente')->count(); @endphp
+                <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('convenios.index') }}" class="btn btn-primary w-100"><i class="bi bi-heart-pulse me-1"></i> Convênios @if ($guiasPend)<span class="badge bg-warning text-dark">{{ $guiasPend }}</span>@endif</a></div>
+            @endif
+            @hasanyrole('presidente|presidente_deliberativo|moderador|advogado|secretaria_juridica')
+                @php $pedAt = \App\Models\AtendimentoPedido::where('status', 'pendente')->count(); @endphp
+                @if ($pedAt)<div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('atendimentos.pedidos') }}" class="btn btn-primary w-100"><i class="bi bi-calendar-plus me-1"></i> Pedidos de atendimento <span class="badge bg-warning text-dark">{{ $pedAt }}</span></a></div>@endif
+            @endhasanyrole
+        @endif
+
         {{-- Pedidos de documentos dos associados: só para quem autoriza algum (Presidência ou diretor responsável) --}}
         @php
             $docServico = app(\App\Services\Documentos\DocumentoAssociadoService::class);

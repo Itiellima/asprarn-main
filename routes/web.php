@@ -31,5 +31,6 @@ require __DIR__ . '/web/protocolo.php';
 require __DIR__ . '/web/juridico.php';
 require __DIR__ . '/web/documentos.php';
 require __DIR__ . '/web/ia.php';
+require __DIR__ . '/web/minha-area.php';
 require __DIR__ . '/web/votacao.php';
 require __DIR__ . '/web/atendimento.php';

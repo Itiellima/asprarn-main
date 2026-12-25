@@ -27,6 +27,17 @@ class Empresa extends Model
         'observacoes'
     ];
 
+    /** Serviços do convênio (consultas, exames, academia...) */
+    public function servicosConvenio()
+    {
+        return $this->hasMany(ConvenioServico::class, 'empresa_id');
+    }
+
+    public function usuarios()
+    {
+        return $this->hasMany(User::class, 'empresa_id');
+    }
+
     public function files()
     {
         return $this->morphMany(File::class, 'fileable');

@@ -28,5 +28,8 @@ class RoleSeeder extends Seeder
         // Designado em processo (sindicância/PAD) que não é da equipe: entra no Protocolo só para os processos dele
         Role::firstOrCreate(['name' => 'comissao']);
         Role::firstOrCreate(['name' => 'contador']);
+        Role::firstOrCreate(['name' => 'membro_setor']);
+        // Empresa conveniada: só confirma as guias de autorização dela
+        Role::firstOrCreate(['name' => 'conveniado']);
     }
 }
