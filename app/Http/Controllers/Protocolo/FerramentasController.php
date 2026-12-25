@@ -124,7 +124,7 @@ class FerramentasController extends Controller
                 'viram' => $publicacao->destinatarios()->whereNotNull('visualizado_em')->count(),
                 'cientes' => $publicacao->destinatarios()->whereNotNull('ciente_em')->count(),
             ],
-            'podePublicar' => $this->ferramentas->podePublicar($request->user()),
+            'podePublicar' => $this->ferramentas->podePublicar($request->user(), $publicacao->documento),
         ]);
     }
 
@@ -196,6 +196,38 @@ class FerramentasController extends Controller
 
         return $this->fazer(fn () => $this->ferramentas->anotar($request->user(), $processo, $unidade, $dados['texto'] ?? null, (bool) ($dados['prioridade'] ?? false)),
             blank($dados['texto'] ?? null) ? 'Anotação apagada.' : 'Anotação do setor salva.');
+    }
+
+    // ------------------------------------------------ Funções no processo e campos a mais
+
+    public function designar(Request $request, ProtocoloProcesso $processo)
+    {
+        $dados = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'funcao_id' => ['required', 'integer', 'exists:protocolo_funcoes,id'],
+            'ato' => ['nullable', 'string', 'max:200'],
+        ], ['user_id.required' => 'Escolha a pessoa.', 'funcao_id.required' => 'Escolha a função.']);
+
+        return $this->fazer(fn () => $this->ferramentas->designar($request->user(), $processo, User::findOrFail($dados['user_id']),
+            \App\Models\ProtocoloFuncao::findOrFail($dados['funcao_id']), $dados['ato'] ?? null), 'Designação registrada. A pessoa já vê o processo no Protocolo.');
+    }
+
+    public function revogarDesignacao(Request $request, \App\Models\ProtocoloDesignacao $designacao)
+    {
+        return $this->fazer(fn () => $this->ferramentas->revogarDesignacao($request->user(), $designacao, $request->input('motivo')), 'Designação revogada.');
+    }
+
+    public function salvarCampos(Request $request, ProtocoloProcesso $processo)
+    {
+        $unidade = $this->unidade($request, $processo);
+        try {
+            $this->protocolo->exigirAbertoNaUnidade($request->user(), $processo, $unidade);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        $this->ferramentas->gravarCampos($processo, (array) $request->input('campos', []), false, $request->user());
+
+        return back()->with('success', 'Dados do processo salvos.');
     }
 
     // ------------------------------------------------

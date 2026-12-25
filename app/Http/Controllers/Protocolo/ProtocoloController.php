@@ -39,6 +39,10 @@ class ProtocoloController extends Controller
             if ($passou->isNotEmpty()) {
                 return $passou->first();
             }
+            // Designado no processo (comissão): age no setor onde o processo está aberto
+            if ($servico->designacao($request->user(), $processo) && $abertas->isNotEmpty()) {
+                return ProtocoloUnidade::find($abertas->first());
+            }
         }
 
         $escolhida = $minhas->firstWhere('id', $request->session()->get('protocolo_unidade_id'));
@@ -55,7 +59,7 @@ class ProtocoloController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        abort_unless($this->servico->ehEquipe($user), 403, 'Você não faz parte de nenhum setor do protocolo.');
+        abort_unless($this->servico->ehEquipe($user) || \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->exists(), 403, 'Você não faz parte de nenhum setor do protocolo.');
 
         $unidade = self::unidadeAtual($request, $this->servico);
         $aba = $request->input('aba', 'caixa');
@@ -69,7 +73,16 @@ class ProtocoloController extends Controller
         }
         $request->session()->put('protocolo_visao', $visao);
 
-        if ($aba === 'acompanhamento') {
+        // Quem foi designado em processos (comissão, sindicância...) e não tem setor cai direto na lista dele
+        if ($aba === 'caixa' && $minhas->isEmpty() && !$presidencia && \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->exists()) {
+            $aba = 'designados';
+        }
+        if ($aba === 'designados') {
+            $ids = \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->pluck('processo_id');
+            $processos = ProtocoloProcesso::with('tipo', 'interessado:id,nome', 'abertoEm')->whereIn('id', $ids)->latest('updated_at')->paginate(25)->withQueryString();
+            $listaTitulo = 'Processos em que fui designado(a)';
+            $aba = 'pesquisa';
+        } elseif ($aba === 'acompanhamento') {
             // Acompanhamento especial: processos que a pessoa marcou com a estrela, estejam onde estiverem
             $ids = \Illuminate\Support\Facades\DB::table('protocolo_acompanhamentos')->where('user_id', $user->id)->pluck('processo_id');
             $processos = $this->servico->visiveis($user)->with('tipo', 'interessado:id,nome', 'abertoEm')
@@ -130,6 +143,7 @@ class ProtocoloController extends Controller
             'aba' => $aba,
             'contagem' => $contagem,
             'listaTitulo' => $listaTitulo ?? null,
+            'temDesignacao' => \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->exists(),
             'paraAssinar' => app(\App\Services\Protocolo\FerramentasService::class)->paraAssinar($user)->count(),
             'anotacoes' => $unidade ? \App\Models\ProtocoloAnotacao::where('unidade_id', $unidade->id)->pluck('prioridade', 'processo_id') : collect(),
         ]);
@@ -161,7 +175,7 @@ class ProtocoloController extends Controller
 
         return view('protocolo.create', [
             'unidade' => $unidade,
-            'tipos' => ProtocoloTipo::where('ativo', true)->orderBy('nome')->get(),
+            'tipos' => ProtocoloTipo::where('ativo', true)->with(['campos' => fn ($q) => $q->where('ativo', true)])->orderBy('nome')->get(),
         ]);
     }
 
@@ -190,11 +204,16 @@ class ProtocoloController extends Controller
             $dados['interessado_associado_id'] = $associado->id;
         }
 
+        $ferramentas = app(\App\Services\Protocolo\FerramentasService::class);
+        $campos = (array) $request->input('campos', []);
+        $ferramentas->validarCampos((int) $dados['tipo_id'], $campos);
+
         try {
             $p = $this->servico->abrir($request->user(), $unidade, $dados);
         } catch (DomainException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
+        $ferramentas->gravarCampos($p, $campos);
 
         return redirect()->route('protocolo.show', $p)->with('success', "Processo {$p->numero} aberto.");
     }
@@ -206,7 +225,8 @@ class ProtocoloController extends Controller
 
         $processo->load('tipo', 'interessado:id,nome,cpf', 'unidadeGeradora', 'autor:id,name', 'abertoEm', 'tramitou',
             'documentos.assinaturas', 'documentos.unidade', 'documentos.autor:id,name', 'andamentos', 'credenciados:id,name',
-            'anexadoA', 'anexados.tipo', 'anexados.documentos', 'publicacoes', 'ciencias.usuario:id,name', 'ciencias.unidade:id,sigla');
+            'anexadoA', 'anexados.tipo', 'anexados.documentos', 'publicacoes', 'ciencias.usuario:id,name', 'ciencias.unidade:id,sigla',
+            'tipo.campos', 'camposValores', 'designacoes.usuario:id,name', 'designacoes.funcao', 'designacoes.autor:id,name');
 
         $unidade = self::unidadeAtual($request, $this->servico, $processo);
         $abertoAqui = $unidade && $processo->abertoEm->contains('id', $unidade->id);
@@ -223,6 +243,11 @@ class ProtocoloController extends Controller
             'relacionados' => $processo->relacionados(),
             'jaDeuCiencia' => $processo->ciencias->whereNull('documento_id')->contains('user_id', $user->id),
             'acompanha' => app(\App\Services\Protocolo\FerramentasService::class)->acompanha($user, $processo),
+            // Designar funções (sindicância, PAD, comissões): a Presidência ou quem é de um setor onde o processo está aberto
+            'podeDesignar' => $user->hasAnyRole(ProtocoloService::PRESIDENCIA) || ($abertoAqui && $user->unidadesProtocolo()->whereKey($unidade->id)->exists()),
+            'funcoes' => \App\Models\ProtocoloFuncao::where('ativo', true)->orderBy('ordem')->get(),
+            // Pode ser qualquer usuário (inclusive associado sem perfil da equipe: ganha o perfil "comissao")
+            'pessoasDesignaveis' => User::orderBy('name')->get(['id', 'name']),
             'anotacao' => $unidade ? \App\Models\ProtocoloAnotacao::with('autor:id,name')->where('processo_id', $processo->id)->where('unidade_id', $unidade->id)->first() : null,
         ]);
     }

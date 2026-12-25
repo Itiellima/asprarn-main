@@ -229,4 +229,107 @@ class ProtocoloFerramentasTest extends TestCase
         $this->actingAs($this->atendente)->post(route('protocolo.anotar', $a), ['texto' => 'Ligar para o interessado na segunda', 'prioridade' => 1])->assertSessionHas('success');
         $this->actingAs($this->atendente)->get(route('protocolo.show', $a))->assertSee('Ligar para o interessado na segunda');
     }
+
+    public function test_diretor_de_comunicacao_publica_tudo_e_diretor_social_so_convenios(): void
+    {
+        Associado::forceCreate(['nome' => 'SOLDADO ATIVO', 'cpf' => '11144477735']);
+        $dcs = ProtocoloUnidade::where('sigla', 'DCS')->firstOrFail();
+        // Cargos da Diretoria e quem está no mandato
+        $diretoria = \App\Models\Diretoria::forceCreate(['nome' => 'Diretoria Executiva', 'sigla' => 'DIREX', 'status' => 'ativo']);
+        $fCom = \App\Models\DiretoriaFuncao::forceCreate(['nome' => 'Diretor de Comunicação Social', 'descricao' => '-', 'status' => 'ativo']);
+        $fSoc = \App\Models\DiretoriaFuncao::forceCreate(['nome' => 'Diretor Social', 'descricao' => '-', 'status' => 'ativo']);
+        $comunicador = $this->membro('Comunicador', 'moderador', $dcs);
+        $social = $this->membro('Social', 'moderador', $dcs);
+        foreach ([[$comunicador, $fCom], [$social, $fSoc]] as [$u, $f]) {
+            $a = Associado::forceCreate(['nome' => $u->name, 'cpf' => (string) random_int(10000000000, 99999999999)]);
+            $u->update(['associado_id' => $a->id]);
+            \App\Models\DiretoriaMembro::forceCreate(['associado_id' => $a->id, 'diretoria_funcoes_id' => $f->id, 'diretoria_id' => $diretoria->id, 'inicio_mandato' => now()->subYear(), 'ativo' => true]);
+        }
+
+        // Presidente cadastra quem publica (pela tela de configuração)
+        $this->actingAs($this->presidente)->post(route('protocolo.config.publicador.store'), ['quem' => "cargo:{$fCom->id}"])->assertRedirect();
+        $this->actingAs($this->presidente)->post(route('protocolo.config.publicador.store'), ['quem' => "cargo:{$fSoc->id}", 'tipos' => ['convenio']])->assertRedirect();
+
+        $p = $this->abrir($comunicador, 'Divulgações de janeiro');
+        $comunicado = $this->documento($comunicador, $p, 'comunicado');
+        $convenio = $this->documento($comunicador, $p, 'convenio');
+        foreach ([$comunicado, $convenio] as $d) {
+            $this->actingAs($comunicador)->post(route('protocolo.documentos.assinar', $d), ['senha' => 'senha-comunicador']);
+        }
+
+        // Diretor Social: convênio sim, comunicado não
+        $this->actingAs($social)->post(route('protocolo.documentos.publicar', $comunicado), ['alcance' => 'todos'])->assertSessionHas('error');
+        $this->actingAs($social)->post(route('protocolo.documentos.publicar', $convenio), ['alcance' => 'todos'])->assertRedirect();
+        // Diretor de Comunicação: qualquer tipo
+        $this->actingAs($comunicador)->post(route('protocolo.documentos.publicar', $comunicado), ['alcance' => 'todos'])->assertRedirect();
+        $this->assertSame(2, ProtocoloPublicacao::count());
+        // Quem não tem permissão continua sem publicar
+        $this->assertFalse(app(\App\Services\Protocolo\FerramentasService::class)->podePublicar($this->atendente, $comunicado));
+    }
+
+    public function test_presidente_da_sindicancia_escrivao_e_membro_de_comissao_com_poderes(): void
+    {
+        $associado = Associado::forceCreate(['nome' => 'SGT ESCRIVAO', 'cpf' => '11144477735']);
+        $escrivao = User::factory()->create(['name' => 'Sgt Escrivão', 'associado_id' => $associado->id, 'password' => 'senha-escrivao']);
+        $escrivao->assignRole('associado');
+        $presSind = User::factory()->create(['name' => 'Ten Presidente da Sindicância', 'password' => 'senha-pres']);
+        $presSind->assignRole('associado');
+
+        $sind = ProtocoloTipo::where('nome', 'Sindicância')->firstOrFail();
+        $this->actingAs($this->presidente)->post('/protocolo', ['tipo_id' => $sind->id, 'assunto' => 'Apuração de fato', 'nivel_acesso' => 'sigiloso'])->assertRedirect();
+        $p = ProtocoloProcesso::latest('id')->firstOrFail();
+
+        // Sem designação, não entra
+        $this->actingAs($escrivao)->get('/protocolo')->assertRedirect();
+
+        $fEscrivao = \App\Models\ProtocoloFuncao::where('nome', 'Escrivão')->firstOrFail();
+        $fPres = \App\Models\ProtocoloFuncao::where('nome', 'Presidente da sindicância')->firstOrFail();
+        $this->actingAs($this->presidente)->post(route('protocolo.designar', $p), ['user_id' => $escrivao->id, 'funcao_id' => $fEscrivao->id, 'ato' => 'Portaria 1/2027'])->assertSessionHas('success');
+        $this->actingAs($this->presidente)->post(route('protocolo.designar', $p), ['user_id' => $presSind->id, 'funcao_id' => $fPres->id, 'ato' => 'Portaria 1/2027'])->assertSessionHas('success');
+        $this->assertTrue($escrivao->fresh()->hasRole('comissao'));
+        $escrivao = $escrivao->fresh();
+        $presSind = $presSind->fresh();
+        $this->actingAs($this->presidente)->get(route('protocolo.show', $p))->assertSee('Sgt Escrivão')->assertSee('Portaria 1/2027');
+
+        // O escrivão vê o processo sigiloso, lavra o termo e assina, mas não tramita
+        $this->actingAs($escrivao)->get('/protocolo')->assertOk()->assertSee($p->numero)->assertSee('Processos em que fui designado');
+        $this->actingAs($escrivao)->get(route('protocolo.show', $p))->assertOk();
+        $this->actingAs($escrivao)->post(route('protocolo.documentos.store', $p), ['especie' => 'termo_depoimento', 'titulo' => 'Termo de depoimento', 'conteudo' => '<p>Compareceu...</p>'])->assertRedirect();
+        $termo = ProtocoloDocumento::latest('id')->firstOrFail();
+        $this->assertSame((int) $escrivao->id, (int) $termo->autor_id);
+        $this->actingAs($escrivao)->post(route('protocolo.documentos.assinar', $termo), ['senha' => 'senha-escrivao', 'cargo' => 'Escrivão'])->assertSessionHas('success');
+        $de = ProtocoloUnidade::where('sigla', 'DE')->firstOrFail();
+        $this->actingAs($escrivao)->post(route('protocolo.enviar', $p), ['destinos' => [$de->id]])->assertSessionHas('error');
+
+        // O presidente da sindicância tramita
+        $this->actingAs($presSind)->post(route('protocolo.enviar', $p), ['destinos' => [$de->id], 'manter_aberto' => 1])->assertSessionHasNoErrors();
+        $this->assertTrue($p->abertoEm()->whereKey($de->id)->exists());
+
+        // Revogada a designação, o escrivão perde o acesso e o perfil
+        $dg = \App\Models\ProtocoloDesignacao::where('user_id', $escrivao->id)->firstOrFail();
+        $this->actingAs($this->presidente)->post(route('protocolo.designacoes.revogar', $dg), ['motivo' => 'Fim dos trabalhos'])->assertSessionHas('success');
+        $this->assertFalse($escrivao->fresh()->hasRole('comissao'));
+    }
+
+    public function test_campos_a_mais_por_tipo_de_processo_e_setores_novos(): void
+    {
+        $this->assertTrue(ProtocoloUnidade::where('sigla', 'AG')->exists());
+        $this->assertTrue(ProtocoloUnidade::where('sigla', 'DE')->exists());
+        $tipo = ProtocoloTipo::where('nome', 'Comunicação interna')->firstOrFail();
+        $this->actingAs($this->presidente)->post(route('protocolo.config.campo.store'), ['tipo_id' => $tipo->id, 'rotulo' => 'Data da reunião', 'formato' => 'data', 'obrigatorio' => 1])->assertRedirect();
+        $this->actingAs($this->presidente)->post(route('protocolo.config.campo.store'), ['tipo_id' => $tipo->id, 'rotulo' => 'Local', 'formato' => 'lista', 'opcoes' => "Sede\nAuditório"])->assertRedirect();
+        $campos = \App\Models\ProtocoloTipoCampo::orderBy('id')->get();
+
+        // Obrigatório em branco: não abre
+        $this->actingAs($this->atendente)->post('/protocolo', ['tipo_id' => $tipo->id, 'assunto' => 'Reunião', 'nivel_acesso' => 'restrito', 'campos' => ['c' . $campos[1]->id => 'Sede']])
+            ->assertSessionHasErrors('c' . $campos[0]->id);
+        $this->actingAs($this->atendente)->post('/protocolo', ['tipo_id' => $tipo->id, 'assunto' => 'Reunião', 'nivel_acesso' => 'restrito',
+            'campos' => ['c' . $campos[0]->id => '2027-01-15', 'c' . $campos[1]->id => 'Auditório']])->assertRedirect();
+        $p = ProtocoloProcesso::latest('id')->firstOrFail();
+        $this->actingAs($this->atendente)->get(route('protocolo.show', $p))->assertSee('Dados do processo')->assertSee('15/01/2027')->assertSee('Auditório');
+
+        // Editar depois registra no andamento
+        $this->actingAs($this->atendente)->put(route('protocolo.campos', $p), ['campos' => ['c' . $campos[0]->id => '2027-01-20', 'c' . $campos[1]->id => 'Sede']])->assertSessionHas('success');
+        $this->assertTrue($p->andamentos()->where('tipo', 'dados_alterados')->exists());
+    }
 }

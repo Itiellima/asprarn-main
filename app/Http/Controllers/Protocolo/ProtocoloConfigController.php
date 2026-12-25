@@ -25,7 +25,85 @@ class ProtocoloConfigController extends Controller
             'equipe' => $this->equipe()->with('roles:id,name', 'unidadesProtocolo:protocolo_unidades.id')->orderBy('name')->get(['users.id', 'users.name']),
             'regionais' => Regional::orderBy('nome')->get(['id', 'nome']),
             'tiposDocumento' => \App\Models\ProtocoloTipoDocumento::orderBy('grupo')->orderBy('ordem')->orderBy('nome')->get(),
+            'campos' => \App\Models\ProtocoloTipoCampo::orderBy('tipo_id')->orderBy('ordem')->get()->groupBy('tipo_id'),
+            'funcoes' => \App\Models\ProtocoloFuncao::orderBy('ordem')->orderBy('nome')->get(),
+            'publicadores' => \App\Models\ProtocoloPublicador::with('funcao', 'usuario:id,name')->orderBy('id')->get(),
+            'cargosDiretoria' => \App\Models\DiretoriaFuncao::orderBy('nome')->get(['id', 'nome']),
+            'pessoasEquipe' => User::role([...ProtocoloService::PERFIS_EQUIPE, 'advogado', 'secretaria_juridica'])->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /** Campo a mais de um tipo de processo (Nº do BO, data do fato, valor...) */
+    public function salvarCampo(Request $request, ?\App\Models\ProtocoloTipoCampo $campo = null)
+    {
+        $dados = $request->validate([
+            'tipo_id' => [$campo ? 'nullable' : 'required', 'integer', 'exists:protocolo_tipos,id'],
+            'rotulo' => ['required', 'string', 'max:120'],
+            'formato' => ['required', Rule::in(array_keys(\App\Models\ProtocoloTipoCampo::FORMATOS))],
+            'opcoes' => ['nullable', 'required_if:formato,lista', 'string', 'max:3000'],
+            'obrigatorio' => ['nullable', 'boolean'],
+            'associado_preenche' => ['nullable', 'boolean'],
+            'ativo' => ['nullable', 'boolean'],
+            'ordem' => ['nullable', 'integer', 'min:0', 'max:9999'],
+        ], ['opcoes.required_if' => 'Escreva as opções da lista, uma por linha.']);
+        foreach (['obrigatorio', 'associado_preenche'] as $b) {
+            $dados[$b] = (bool) ($dados[$b] ?? false);
+        }
+        $dados['ativo'] = (bool) ($dados['ativo'] ?? !$campo);
+        $dados['ordem'] = $dados['ordem'] ?? 100;
+
+        if ($campo) {
+            unset($dados['tipo_id']);
+            $campo->update($dados);
+        } else {
+            \App\Models\ProtocoloTipoCampo::create($dados);
+        }
+
+        return back()->with('success', 'Campo salvo.')->withFragment('campos');
+    }
+
+    /** Função em processo (presidente da sindicância, relator, escrivão, membro de comissão...) */
+    public function salvarFuncao(Request $request, ?\App\Models\ProtocoloFuncao $funcao = null)
+    {
+        $dados = $request->validate([
+            'nome' => ['required', 'string', 'max:80'],
+            'pode_tramitar' => ['nullable', 'boolean'],
+            'ativo' => ['nullable', 'boolean'],
+            'ordem' => ['nullable', 'integer', 'min:0', 'max:9999'],
+        ]);
+        $dados['pode_tramitar'] = (bool) ($dados['pode_tramitar'] ?? false);
+        $dados['ativo'] = (bool) ($dados['ativo'] ?? !$funcao);
+        $dados['ordem'] = $dados['ordem'] ?? 100;
+        $funcao ? $funcao->update($dados) : \App\Models\ProtocoloFuncao::create($dados);
+
+        return back()->with('success', 'Função salva.')->withFragment('funcoes');
+    }
+
+    /** Quem publica para os associados, além da Presidência: um cargo da Diretoria (quem estiver no mandato) ou uma pessoa */
+    public function salvarPublicador(Request $request, AuditoriaService $auditoria, ?\App\Models\ProtocoloPublicador $publicador = null)
+    {
+        $dados = $request->validate([
+            'quem' => [$publicador ? 'nullable' : 'required', 'string'],
+            'tipos' => ['nullable', 'array'],
+            'tipos.*' => ['string', Rule::exists('protocolo_tipos_documento', 'chave')],
+            'ativo' => ['nullable', 'boolean'],
+        ], ['quem.required' => 'Escolha o cargo ou a pessoa.']);
+        $campos = ['tipos' => array_values($dados['tipos'] ?? []) ?: null, 'ativo' => (bool) ($dados['ativo'] ?? !$publicador)];
+
+        if (!$publicador) {
+            [$tipo, $id] = array_pad(explode(':', (string) $dados['quem'], 2), 2, null);
+            abort_unless(in_array($tipo, ['cargo', 'pessoa'], true) && ctype_digit((string) $id), 422);
+            $campos[$tipo === 'cargo' ? 'diretoria_funcao_id' : 'user_id'] = (int) $id;
+            $publicador = \App\Models\ProtocoloPublicador::create($campos);
+        } else {
+            $publicador->update($campos);
+        }
+        $auditoria->registrar('configuracao_alterada', [
+            'recurso_tipo' => 'ProtocoloPublicador', 'recurso_id' => $publicador->id,
+            'recurso_descricao' => 'Quem publica para os associados: ' . ($publicador->funcao?->nome ?? $publicador->usuario?->name) . ' – ' . $publicador->descricaoTipos() . ($publicador->ativo ? '' : ' (desativado)'),
+        ]);
+
+        return back()->with('success', 'Permissão de publicação salva.')->withFragment('publicadores');
     }
 
     /** Tipos de documento (Ofício, Edital, Comprovante...): nome, grupo, modelo do texto; a chave nasce do nome e não muda */

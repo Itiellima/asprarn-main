@@ -45,13 +45,13 @@
         @endif
 
         {{-- Protocolo ASPRA: a caixa mostra quantos processos chegaram aos setores do usuário e ainda não foram recebidos --}}
-        @hasanyrole('presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal')
+        @hasanyrole('presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|comissao')
             @php
                 $setoresProtocolo = auth()->user()->unidadesProtocolo()->pluck('protocolo_unidades.id');
                 $protocoloNovos = $setoresProtocolo->isEmpty() ? 0 : \Illuminate\Support\Facades\DB::table('protocolo_processo_unidade')
                     ->whereIn('unidade_id', $setoresProtocolo)->whereNull('recebido_em')->count();
             @endphp
-            @if ($setoresProtocolo->isNotEmpty() || auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin']))
+            @if ($setoresProtocolo->isNotEmpty() || auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin', 'comissao']))
                 <div class="col-12 col-sm-6 col-lg-3">
                     <a href="{{ route('protocolo.index') }}" class="btn btn-primary w-100">
                         <i class="bi bi-folder2-open me-1"></i> Protocolo

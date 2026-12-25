@@ -18,6 +18,7 @@
                         @foreach ($tipos as $t)<option value="{{ $t->id }}" @selected(old('tipo_id') == $t->id)>{{ $t->nome }}</option>@endforeach
                     </select>
                 </div>
+                @include('protocolo.partials.campos', ['tipos' => $tipos])
                 <div class="mb-3">
                     <label class="form-label">Assunto</label>
                     <input name="assunto" class="form-control" required maxlength="250" value="{{ old('assunto') }}" placeholder="Resumo em uma linha">

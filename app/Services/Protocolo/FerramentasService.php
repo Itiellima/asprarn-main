@@ -96,7 +96,7 @@ class FerramentasService
         if ($doc->pedidosAssinatura()->pendentes()->where('user_id', $alvo->id)->exists()) {
             throw new DomainException("Já há um pedido de assinatura para {$alvo->name} neste documento.");
         }
-        if (!$alvo->hasAnyRole(ProtocoloService::PERFIS_EQUIPE)) {
+        if (!$alvo->hasAnyRole([...ProtocoloService::PERFIS_EQUIPE, 'comissao'])) {
             throw new DomainException('Só se pede assinatura a quem é da equipe do Protocolo.');
         }
 
@@ -124,9 +124,34 @@ class FerramentasService
 
     // ---------------------------------------------------------------- Publicação para os associados
 
-    public function podePublicar(User $user): bool
+    /**
+     * Quem publica para os associados: a Presidência (e o admin) sempre; além dela, quem estiver cadastrado em
+     * Protocolo → Configurar → Quem publica: um cargo da Diretoria no mandato (ex.: Diretor de Comunicação Social,
+     * qualquer tipo; Diretor Social, convênios) ou uma pessoa. Sem documento, diz se a pessoa publica algum tipo.
+     */
+    public function podePublicar(User $user, ?ProtocoloDocumento $doc = null): bool
     {
-        return $user->hasAnyRole(self::PUBLICAM);
+        if ($user->hasAnyRole(self::PUBLICAM)) {
+            return true;
+        }
+
+        return $this->autorizacoesDePublicacao($user)
+            ->contains(fn ($a) => !$doc || empty($a->tipos) || in_array($doc->especie, $a->tipos, true));
+    }
+
+    /** Autorizações de publicação que valem para a pessoa (pelo cargo atual na Diretoria ou pelo nome) */
+    public function autorizacoesDePublicacao(User $user): Collection
+    {
+        $funcoes = $user->associado_id
+            ? \App\Models\DiretoriaMembro::where('associado_id', $user->associado_id)->where('ativo', true)
+                ->where(fn ($q) => $q->whereNull('fim_mandato')->orWhere('fim_mandato', '>=', now()->toDateString()))
+                ->where(fn ($q) => $q->whereNull('inicio_mandato')->orWhere('inicio_mandato', '<=', now()->toDateString()))
+                ->pluck('diretoria_funcoes_id')->filter()->all()
+            : [];
+
+        return \App\Models\ProtocoloPublicador::where('ativo', true)
+            ->where(fn ($q) => $q->where('user_id', $user->id)->when($funcoes, fn ($q) => $q->orWhereIn('diretoria_funcao_id', $funcoes)))
+            ->get();
     }
 
     /** Associados que recebem: ativos (fora do quadro não), de todas as regionais ou de uma */
@@ -138,8 +163,8 @@ class FerramentasService
 
     public function publicar(User $user, ProtocoloDocumento $doc, array $dados): ProtocoloPublicacao
     {
-        if (!$this->podePublicar($user)) {
-            throw new DomainException('Só a Presidência publica documentos para os associados.');
+        if (!$this->podePublicar($user, $doc)) {
+            throw new DomainException('Você não está autorizado a publicar este tipo de documento. Quem publica é a Presidência e quem ela cadastrou em Protocolo → Configurar → Quem publica.');
         }
         if ($doc->cancelado() || $doc->rascunho() || $doc->externo()) {
             throw new DomainException('Só se publica documento escrito no sistema e já assinado.');
@@ -157,7 +182,7 @@ class FerramentasService
         $pub = DB::transaction(function () use ($user, $doc, $dados, $alcance, $regionalId, $canais) {
             $pub = ProtocoloPublicacao::create([
                 'documento_id' => $doc->id, 'processo_id' => $doc->processo_id,
-                'titulo' => mb_substr($dados['titulo'] ?: $doc->especieDescricao() . ' – ' . $doc->titulo, 0, 250),
+                'titulo' => mb_substr(($dados['titulo'] ?? null) ?: $doc->especieDescricao() . ' – ' . $doc->titulo, 0, 250),
                 'alcance' => $alcance, 'regional_id' => $regionalId,
                 'exige_ciencia' => (bool) ($dados['exige_ciencia'] ?? true), 'no_site' => (bool) ($dados['no_site'] ?? false),
                 'canais' => $canais, 'publicado_por' => $user->id, 'publicado_em' => now(),
@@ -194,8 +219,8 @@ class FerramentasService
 
     public function retirarPublicacao(User $user, ProtocoloPublicacao $pub, string $motivo): void
     {
-        if (!$this->podePublicar($user)) {
-            throw new DomainException('Só a Presidência retira publicações.');
+        if (!$this->podePublicar($user, $pub->documento) ) {
+            throw new DomainException('Você não está autorizado a retirar esta publicação.');
         }
         if ($pub->retirada_em) {
             throw new DomainException('Esta publicação já foi retirada.');
@@ -226,6 +251,103 @@ class FerramentasService
             return;
         }
         $d->update(['ciente_em' => now(), 'ciente_ip' => $ip, 'visualizado_em' => $d->visualizado_em ?? now()]);
+    }
+
+    // ---------------------------------------------------------------- Funções no processo (sindicância, PAD...)
+
+    /**
+     * Designa alguém para uma função no processo (presidente da comissão, relator, escrivão...).
+     * Quem designa: a Presidência ou quem é de um setor onde o processo está aberto.
+     * O designado vê o processo (mesmo sigiloso), inclui documentos, assina e dá ciência;
+     * se a função "tramita", também envia, sobrestá, pede ao interessado e conclui.
+     */
+    public function designar(User $user, ProtocoloProcesso $p, User $alvo, \App\Models\ProtocoloFuncao $funcao, ?string $ato): \App\Models\ProtocoloDesignacao
+    {
+        $minhas = $user->unidadesProtocolo()->pluck('protocolo_unidades.id');
+        if (!$user->hasAnyRole(ProtocoloService::PRESIDENCIA) && !$p->abertoEm()->whereIn('protocolo_unidades.id', $minhas)->exists()) {
+            throw new DomainException('Só a Presidência ou um setor onde o processo está aberto designa funções.');
+        }
+        if (!$funcao->ativo) {
+            throw new DomainException('Função desativada.');
+        }
+        if (\App\Models\ProtocoloDesignacao::ativas()->where('processo_id', $p->id)->where('user_id', $alvo->id)->where('funcao_id', $funcao->id)->exists()) {
+            throw new DomainException("{$alvo->name} já está designado(a) como {$funcao->nome} neste processo.");
+        }
+
+        return DB::transaction(function () use ($user, $p, $alvo, $funcao, $ato) {
+            $d = \App\Models\ProtocoloDesignacao::create(['processo_id' => $p->id, 'user_id' => $alvo->id, 'funcao_id' => $funcao->id, 'ato' => $ato, 'designado_por' => $user->id]);
+            // Quem não é da equipe ganha o perfil "comissao": entra no Protocolo só para os processos em que foi designado
+            if (!$alvo->hasAnyRole([...ProtocoloService::PERFIS_EQUIPE, 'advogado', 'estagiario', 'secretaria_juridica'])) {
+                $alvo->assignRole('comissao');
+            }
+            $this->protocolo->andamento($p, 'designacao', "{$alvo->name} designado(a) como {$funcao->nome}" . ($ato ? " ({$ato})" : '') . '.', $user);
+
+            return $d;
+        });
+    }
+
+    public function revogarDesignacao(User $user, \App\Models\ProtocoloDesignacao $d, ?string $motivo): void
+    {
+        $p = ProtocoloProcesso::findOrFail($d->processo_id);
+        $minhas = $user->unidadesProtocolo()->pluck('protocolo_unidades.id');
+        if (!$user->hasAnyRole(ProtocoloService::PRESIDENCIA) && !$p->abertoEm()->whereIn('protocolo_unidades.id', $minhas)->exists()) {
+            throw new DomainException('Só a Presidência ou um setor onde o processo está aberto revoga designações.');
+        }
+        if ($d->revogada_em) {
+            throw new DomainException('Esta designação já foi revogada.');
+        }
+        DB::transaction(function () use ($user, $d, $p, $motivo) {
+            $d->update(['revogada_em' => now(), 'revogada_por' => $user->id]);
+            $alvo = $d->usuario;
+            // Sem nenhuma designação ativa, o perfil "comissao" sai
+            if ($alvo && $alvo->hasRole('comissao') && !\App\Models\ProtocoloDesignacao::ativas()->where('user_id', $alvo->id)->exists()) {
+                $alvo->removeRole('comissao');
+            }
+            $this->protocolo->andamento($p, 'designacao', "Revogada a designação de {$alvo?->name} como {$d->funcao?->nome}" . ($motivo ? ". Motivo: {$motivo}" : '.'), $user);
+        });
+    }
+
+    // ---------------------------------------------------------------- Campos a mais do tipo de processo
+
+    /** Só valida (antes de abrir o processo, para não abrir com dado errado) */
+    public function validarCampos(int $tipoId, array $valores, bool $soDoAssociado = false): void
+    {
+        $campos = \App\Models\ProtocoloTipoCampo::where('tipo_id', $tipoId)->where('ativo', true)
+            ->when($soDoAssociado, fn ($q) => $q->where('associado_preenche', true))->get();
+        if ($campos->isNotEmpty()) {
+            \Illuminate\Support\Facades\Validator::make($valores, $campos->mapWithKeys(fn ($c) => ["c{$c->id}" => $c->regra()])->all(), [],
+                $campos->mapWithKeys(fn ($c) => ["c{$c->id}" => $c->rotulo])->all())->validate();
+        }
+    }
+
+    /** Valida e grava os campos a mais do tipo (na abertura ou na edição dos dados do processo) */
+    public function gravarCampos(ProtocoloProcesso $p, array $valores, bool $soDoAssociado = false, ?User $user = null): void
+    {
+        $campos = \App\Models\ProtocoloTipoCampo::where('tipo_id', $p->tipo_id)->where('ativo', true)
+            ->when($soDoAssociado, fn ($q) => $q->where('associado_preenche', true))->get();
+        if ($campos->isEmpty()) {
+            return;
+        }
+        $regras = $campos->mapWithKeys(fn ($c) => ["c{$c->id}" => $c->regra()])->all();
+        $nomes = $campos->mapWithKeys(fn ($c) => ["c{$c->id}" => $c->rotulo])->all();
+        $dados = \Illuminate\Support\Facades\Validator::make($valores, $regras, [], $nomes)->validate();
+
+        $mudou = [];
+        foreach ($campos as $c) {
+            $novo = isset($dados["c{$c->id}"]) && $dados["c{$c->id}"] !== '' ? (string) $dados["c{$c->id}"] : null;
+            $atual = \App\Models\ProtocoloProcessoCampo::firstOrNew(['processo_id' => $p->id, 'campo_id' => $c->id]);
+            if ($atual->exists && $atual->valor === $novo) {
+                continue;
+            }
+            if ($atual->exists) {
+                $mudou[] = $c->rotulo;
+            }
+            $atual->valor = $novo;
+            $atual->save();
+        }
+        if ($mudou && $user) {
+            $this->protocolo->andamento($p, 'dados_alterados', 'Alterados os dados: ' . implode(', ', $mudou) . '.', $user);
+        }
     }
 
     // ---------------------------------------------------------------- Relacionar e anexar

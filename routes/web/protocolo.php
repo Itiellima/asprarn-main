@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 // Fase 5 – Protocolo ASPRA (processos e documentos, no estilo do SEI).
 // Equipe: o perfil abre a porta; o setor (unidade) define o que cada um vê e faz (ProtocoloService).
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->prefix('protocolo')->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|comissao'])->prefix('protocolo')->group(function () {
     Route::get('/', [ProtocoloController::class, 'index'])->name('protocolo.index');
     Route::post('/setor', [ProtocoloController::class, 'trocarUnidade'])->name('protocolo.trocarUnidade');
     Route::get('/novo', [ProtocoloController::class, 'create'])->name('protocolo.create');
@@ -53,6 +53,9 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/processos/{processo}/ciencia', [FerramentasController::class, 'ciencia'])->name('protocolo.ciencia');
     Route::post('/processos/{processo}/acompanhar', [FerramentasController::class, 'acompanhar'])->name('protocolo.acompanhar');
     Route::post('/processos/{processo}/anotacao', [FerramentasController::class, 'anotar'])->name('protocolo.anotar');
+    Route::post('/processos/{processo}/designar', [FerramentasController::class, 'designar'])->name('protocolo.designar');
+    Route::post('/designacoes/{designacao}/revogar', [FerramentasController::class, 'revogarDesignacao'])->name('protocolo.designacoes.revogar');
+    Route::put('/processos/{processo}/campos', [FerramentasController::class, 'salvarCampos'])->name('protocolo.campos');
 });
 
 // Configuração (setores, membros e tipos): presidentes e admin
@@ -65,6 +68,12 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->pr
     Route::put('/tipos/{tipo}', [ProtocoloConfigController::class, 'salvarTipo'])->name('protocolo.config.tipo.update');
     Route::post('/tipos-documento', [ProtocoloConfigController::class, 'salvarTipoDocumento'])->name('protocolo.config.tipodoc.store');
     Route::put('/tipos-documento/{tipoDocumento}', [ProtocoloConfigController::class, 'salvarTipoDocumento'])->name('protocolo.config.tipodoc.update');
+    Route::post('/campos', [ProtocoloConfigController::class, 'salvarCampo'])->name('protocolo.config.campo.store');
+    Route::put('/campos/{campo}', [ProtocoloConfigController::class, 'salvarCampo'])->name('protocolo.config.campo.update');
+    Route::post('/funcoes', [ProtocoloConfigController::class, 'salvarFuncao'])->name('protocolo.config.funcao.store');
+    Route::put('/funcoes/{funcao}', [ProtocoloConfigController::class, 'salvarFuncao'])->name('protocolo.config.funcao.update');
+    Route::post('/publicadores', [ProtocoloConfigController::class, 'salvarPublicador'])->name('protocolo.config.publicador.store');
+    Route::put('/publicadores/{publicador}', [ProtocoloConfigController::class, 'salvarPublicador'])->name('protocolo.config.publicador.update');
 });
 
 // Área do associado: protocolar e acompanhar

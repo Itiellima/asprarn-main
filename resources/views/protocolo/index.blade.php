@@ -15,6 +15,9 @@
                 <a href="{{ route('protocolo.paraAssinar') }}" class="btn btn-outline-success"><i class="bi bi-pen me-1"></i> Para assinar
                     @if ($paraAssinar)<span class="badge bg-success">{{ $paraAssinar }}</span>@endif</a>
                 <a href="{{ route('protocolo.index', ['aba' => 'acompanhamento']) }}" class="btn btn-outline-warning"><i class="bi bi-star me-1"></i> Acompanhamento especial</a>
+                @if ($temDesignacao)
+                    <a href="{{ route('protocolo.index', ['aba' => 'designados']) }}" class="btn btn-outline-dark"><i class="bi bi-people me-1"></i> Fui designado(a)</a>
+                @endif
                 @hasanyrole('presidente|presidente_deliberativo|admin')
                     <a href="{{ route('protocolo.config') }}" class="btn btn-outline-secondary"><i class="bi bi-gear me-1"></i> Configurar</a>
                 @endhasanyrole
@@ -58,7 +61,7 @@
         </div>
 
         @if ($listaTitulo)
-            <h5 class="mb-2"><i class="bi bi-star-fill text-warning"></i> {{ $listaTitulo }} <small class="text-muted fw-normal">– processos que você marcou com a estrela</small></h5>
+            <h5 class="mb-2">{{ $listaTitulo }}</h5>
         @endif
 
         @if ($aba !== 'pesquisa' && $presidencia)

@@ -83,7 +83,7 @@ class ProtocoloDocumentoController extends Controller
             'jaAssinou' => $documento->assinaturas->contains('user_id', $request->user()->id),
             'equipe' => User::role(ProtocoloService::PERFIS_EQUIPE)->orderBy('name')->get(['id', 'name']),
             'regionais' => \App\Models\Regional::orderBy('nome')->get(['id', 'nome']),
-            'podePublicar' => app(\App\Services\Protocolo\FerramentasService::class)->podePublicar($request->user()),
+            'podePublicar' => app(\App\Services\Protocolo\FerramentasService::class)->podePublicar($request->user(), $documento),
             'jaDeuCiencia' => $documento->ciencias()->where('user_id', $request->user()->id)->exists(),
         ]);
     }

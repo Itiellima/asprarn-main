@@ -162,6 +162,69 @@
                     </div>
                 @endif
 
+                {{-- Campos a mais do tipo de processo --}}
+                @if ($p->tipo->campos->where('ativo', true)->isNotEmpty())
+                    @php $valoresCampos = $p->camposValores->pluck('valor', 'campo_id')->all(); @endphp
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header"><strong><i class="bi bi-ui-checks"></i> Dados do processo</strong></div>
+                        <div class="card-body small">
+                            <dl class="row mb-0">
+                                @foreach ($p->tipo->campos->where('ativo', true) as $cp)
+                                    <dt class="col-sm-4 fw-normal text-muted">{{ $cp->rotulo }}</dt><dd class="col-sm-8">{{ $cp->mostrar($valoresCampos[$cp->id] ?? null) }}</dd>
+                                @endforeach
+                            </dl>
+                            @if ($abertoAqui && $p->emTramitacao())
+                                <details class="mt-2"><summary>Editar os dados</summary>
+                                    <form method="POST" action="{{ route('protocolo.campos', $p) }}" class="mt-2">@csrf @method('PUT')
+                                        <select name="tipo_id" hidden><option value="{{ $p->tipo_id }}" selected></option></select>
+                                        @include('protocolo.partials.campos', ['tipos' => collect([$p->tipo->setRelation('campos', $p->tipo->campos->where('ativo', true))]), 'valores' => $valoresCampos])
+                                        <button class="btn btn-sm btn-outline-primary">Salvar dados</button>
+                                    </form>
+                                </details>
+                            @endif
+                        </div>
+                    </div>
+                @endif
+
+                {{-- Funções no processo (sindicância, PAD, comissões) --}}
+                @php $designacoesAtivas = $p->designacoes->whereNull('revogada_em'); @endphp
+                @if ($designacoesAtivas->isNotEmpty() || $podeDesignar)
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header"><strong><i class="bi bi-people"></i> Comissão / funções no processo</strong></div>
+                        <ul class="list-group list-group-flush small">
+                            @forelse ($designacoesAtivas as $dg)
+                                <li class="list-group-item d-flex justify-content-between gap-2">
+                                    <span><strong>{{ $dg->usuario?->name }}</strong> – {{ $dg->funcao?->nome }}
+                                        @if ($dg->funcao?->pode_tramitar)<span class="badge bg-light text-dark border">tramita</span>@endif
+                                        <span class="d-block text-muted">{{ $dg->ato ? $dg->ato . ' · ' : '' }}designado(a) por {{ $dg->autor?->name }} em {{ $dg->created_at->format('d/m/Y') }}</span></span>
+                                    @if ($podeDesignar)
+                                        <form method="POST" action="{{ route('protocolo.designacoes.revogar', $dg) }}" onsubmit="this.motivo.value = prompt('Motivo da revogação (opcional):') || ''; return confirm('Revogar a designação?')">
+                                            @csrf<input type="hidden" name="motivo"><button class="btn btn-link btn-sm p-0 text-danger">revogar</button></form>
+                                    @endif
+                                </li>
+                            @empty
+                                <li class="list-group-item text-muted">Ninguém designado.</li>
+                            @endforelse
+                        </ul>
+                        @if ($podeDesignar)
+                            <div class="card-body border-top">
+                                <form method="POST" action="{{ route('protocolo.designar', $p) }}" class="row g-2 small">@csrf
+                                    <div class="col-md-5"><select name="user_id" class="form-select form-select-sm" required>
+                                        <option value="">Pessoa…</option>
+                                        @foreach ($pessoasDesignaveis as $pd)<option value="{{ $pd->id }}">{{ $pd->name }}</option>@endforeach
+                                    </select></div>
+                                    <div class="col-md-4"><select name="funcao_id" class="form-select form-select-sm" required>
+                                        @foreach ($funcoes as $fn)<option value="{{ $fn->id }}">{{ $fn->nome }}</option>@endforeach
+                                    </select></div>
+                                    <div class="col-md-3"><input name="ato" class="form-control form-control-sm" maxlength="200" placeholder="Ato (ex.: Portaria 12/2026)"></div>
+                                    <div class="col-12"><button class="btn btn-sm btn-outline-primary">Designar</button>
+                                        <span class="text-muted ms-2">Quem não é da equipe entra no Protocolo só para os processos em que foi designado.</span></div>
+                                </form>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
                 {{-- Relacionados (consulta) --}}
                 <div class="card shadow-sm mb-4">
                     <div class="card-header"><strong><i class="bi bi-diagram-3"></i> Processos relacionados</strong></div>

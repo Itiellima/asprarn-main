@@ -46,6 +46,7 @@
                     <label class="form-label">ou nome do interessado (se não for associado)</label>
                     <input name="interessado_nome" class="form-control" value="{{ old('interessado_nome') }}" maxlength="200">
                 </div>
+                <div class="col-12">@include('protocolo.partials.campos', ['tipos' => $tipos])</div>
             </div>
             <div class="card-footer text-end"><button class="btn btn-primary">Abrir processo</button></div>
         </form>

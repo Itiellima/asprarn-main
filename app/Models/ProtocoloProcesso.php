@@ -112,6 +112,16 @@ class ProtocoloProcesso extends Model
         });
     }
 
+    public function designacoes(): HasMany
+    {
+        return $this->hasMany(ProtocoloDesignacao::class, 'processo_id')->latest('id');
+    }
+
+    public function camposValores(): HasMany
+    {
+        return $this->hasMany(ProtocoloProcessoCampo::class, 'processo_id');
+    }
+
     public function ciencias(): HasMany
     {
         return $this->hasMany(ProtocoloCiencia::class, 'processo_id')->latest('id');

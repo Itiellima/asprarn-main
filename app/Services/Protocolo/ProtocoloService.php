@@ -75,9 +75,20 @@ class ProtocoloService
         return $user->associado_id !== null && (int) $p->interessado_associado_id === (int) $user->associado_id;
     }
 
+    /** Designação ativa da pessoa no processo (presidente da comissão, relator, escrivão...) */
+    public function designacao(User $user, ProtocoloProcesso $p): ?\App\Models\ProtocoloDesignacao
+    {
+        return \App\Models\ProtocoloDesignacao::with('funcao')->ativas()->where('processo_id', $p->id)->where('user_id', $user->id)->first();
+    }
+
     public function podeVer(User $user, ProtocoloProcesso $p): bool
     {
         $minhas = $user->unidadesProtocolo()->pluck('protocolo_unidades.id');
+
+        // Designado no processo (sindicância/PAD...) vê o processo, mesmo sigiloso
+        if ($this->designacao($user, $p)) {
+            return true;
+        }
 
         // Quem recebeu pedido de assinatura de um documento do processo pode abri-lo (como o bloco de assinatura do SEI)
         if (\App\Models\ProtocoloAssinaturaPedido::where('user_id', $user->id)->whereNull('cancelado_em')
@@ -110,7 +121,8 @@ class ProtocoloService
         }
 
         return ProtocoloProcesso::query()->where(function (Builder $q) use ($minhas, $gestor, $user) {
-            $q->where(fn ($q) => $q->where('nivel_acesso', 'publico'))
+            $q->whereHas('designacoes', fn ($d) => $d->where('user_id', $user->id)->whereNull('revogada_em'))
+                ->orWhere(fn ($q) => $q->where('nivel_acesso', 'publico')->when(!$this->ehEquipe($user), fn ($q) => $q->whereRaw('1 = 0')))
                 ->orWhere(fn ($q) => $q->where('nivel_acesso', 'restrito')->when(!$gestor, fn ($q) => $q->whereHas('tramitou', fn ($t) => $t->whereIn('protocolo_unidades.id', $minhas))))
                 ->orWhere(fn ($q) => $q->where('nivel_acesso', 'sigiloso')->where(fn ($q) => $q
                     ->whereHas('credenciados', fn ($c) => $c->where('users.id', $user->id))
@@ -121,11 +133,32 @@ class ProtocoloService
     /** A unidade em que o usuário está agindo precisa ser dele e o processo tem de estar aberto nela */
     public function exigirAbertoNaUnidade(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade): void
     {
-        if (!$user->unidadesProtocolo()->whereKey($unidade->id)->exists()) {
+        // Quem foi designado no processo (escrivão, relator...) age nele onde ele estiver aberto, sem ser do setor
+        if (!$user->unidadesProtocolo()->whereKey($unidade->id)->exists() && !$this->designacao($user, $p)) {
             throw new DomainException("Você não faz parte do setor {$unidade->sigla}.");
         }
         if (!$p->abertoEm()->whereKey($unidade->id)->exists()) {
             throw new DomainException("O processo não está aberto no setor {$unidade->sigla}. Para agir nele, o processo precisa ser enviado ou reaberto aqui.");
+        }
+    }
+
+    /** Enviar, concluir, sobrestar e pedir ao interessado: quem é do setor, ou designado com função que tramita (ex.: presidente da comissão) */
+    public function exigirPoderDeTramitar(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade): void
+    {
+        if ($user->unidadesProtocolo()->whereKey($unidade->id)->exists()) {
+            return;
+        }
+        $d = $this->designacao($user, $p);
+        if (!$d || !$d->funcao?->pode_tramitar) {
+            throw new DomainException('A sua função neste processo' . ($d ? " ({$d->funcao?->nome})" : '') . ' não permite tramitá-lo. Você pode incluir documentos, assinar e dar ciência.');
+        }
+    }
+
+    /** Credenciais e nível de acesso: só quem é do setor */
+    private function exigirMembro(User $user, ProtocoloUnidade $unidade): void
+    {
+        if (!$user->unidadesProtocolo()->whereKey($unidade->id)->exists()) {
+            throw new DomainException("Só quem é do setor {$unidade->sigla} faz isso.");
         }
     }
 
@@ -352,6 +385,7 @@ class ProtocoloService
     public function enviar(User $user, ProtocoloProcesso $p, ProtocoloUnidade $de, array $paraIds, ?string $despacho, ?int $prazoDias, bool $manterAberto, bool $visivelInteressado): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $de);
+        $this->exigirPoderDeTramitar($user, $p, $de);
         if ($p->status === 'sobrestado') {
             throw new DomainException('O processo está sobrestado. Retome-o antes de enviar.');
         }
@@ -384,6 +418,7 @@ class ProtocoloService
     public function concluirNaUnidade(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, ?string $observacao, bool $visivelInteressado): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
+        $this->exigirPoderDeTramitar($user, $p, $unidade);
         if ($p->documentos()->where('status', 'rascunho')->where('unidade_id', $unidade->id)->exists()) {
             throw new DomainException('Há rascunhos deste setor sem assinatura. Assine ou exclua antes de concluir.');
         }
@@ -423,6 +458,7 @@ class ProtocoloService
     public function sobrestar(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, string $motivo): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
+        $this->exigirPoderDeTramitar($user, $p, $unidade);
         $p->forceFill(['status' => 'sobrestado', 'motivo_sobrestamento' => $motivo])->save();
         $this->andamento($p, 'sobrestamento', "Processo sobrestado (suspenso). Motivo: {$motivo}", $user, $unidade, null, true);
     }
@@ -430,6 +466,7 @@ class ProtocoloService
     public function retomar(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
+        $this->exigirPoderDeTramitar($user, $p, $unidade);
         $p->forceFill(['status' => 'aberto', 'motivo_sobrestamento' => null])->save();
         $this->andamento($p, 'retomada', 'Processo retomado.', $user, $unidade, null, true);
     }
@@ -438,6 +475,7 @@ class ProtocoloService
     public function diligencia(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, string $pedido, int $prazoDias): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
+        $this->exigirPoderDeTramitar($user, $p, $unidade);
         if (!$p->interessado_associado_id) {
             throw new DomainException('O processo não tem um associado interessado para responder pelo sistema.');
         }
@@ -474,6 +512,7 @@ class ProtocoloService
     public function credenciar(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, User $alvo): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
+        $this->exigirMembro($user, $unidade);
         if ($p->nivel_acesso !== 'sigiloso') {
             throw new DomainException('Credencial só se usa em processo sigiloso.');
         }
@@ -485,6 +524,7 @@ class ProtocoloService
     public function mudarNivel(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, string $nivel): void
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
+        $this->exigirMembro($user, $unidade);
         if (!array_key_exists($nivel, ProtocoloProcesso::NIVEIS)) {
             throw new DomainException('Nível de acesso inválido.');
         }
