@@ -13,6 +13,9 @@
             Todo mês a tesouraria prepara e envia; cada conselheiro analisa, pode pedir esclarecimentos, vota e assina com a própria senha.
             Enviado o mês, os lançamentos dele ficam travados no financeiro.
         </p>
+        @hasanyrole('presidente|presidente_deliberativo|financeiro')
+            <a href="{{ route('transparencia.config.index') }}" class="btn btn-sm btn-outline-primary mb-3"><i class="bi bi-megaphone"></i> Transparência: divulgação aos associados, períodos e decisões do Conselho Deliberativo e da Assembleia Geral</a>
+        @endhasanyrole
 
 
         <div class="row g-4">

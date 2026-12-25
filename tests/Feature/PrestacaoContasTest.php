@@ -367,14 +367,18 @@ class PrestacaoContasTest extends TestCase
         $associado->assignRole('associado');
 
         $p = $this->preparar();
-        $this->actingAs($associado)->get('/transparencia')->assertOk()->assertSee('Ainda não há meses');
+        $this->actingAs($associado)->get('/transparencia')->assertOk()->assertSee('Ainda não há ano com as contas aprovadas');
 
         $this->enviar($p);
         foreach ([$this->c1, $this->c2, $this->c3] as $c) {
             $this->votar($c, $p, 'aprovo');
         }
 
-        $this->actingAs($associado)->get('/transparencia?ano=2026')
+        // Aprovado, mas só aparece depois de liberado para divulgação (Tesoureiro pede, Presidente dá o aval)
+        $this->actingAs($associado)->get('/transparencia')->assertDontSee('Energia');
+        \App\Models\Financeiro\Publicacao::create(['periodicidade' => 'mensal', 'nome' => 'Novembro de 2026', 'inicio' => $p->competencia, 'fim' => $p->competencia, 'status' => 'publicada']);
+
+        $this->actingAs($associado)->get('/transparencia?periodicidade=mensal')
             ->assertOk()
             ->assertSee('Energia')
             ->assertSee('75,0%') // 150 de 200

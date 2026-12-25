@@ -12,39 +12,78 @@
     @endphp
 
     <div class="container py-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
             <div>
                 <h3 class="mb-0">Transparência – contas da ASPRA</h3>
-                <small class="text-muted">Para onde vai o dinheiro da associação. Mostra só os meses já aprovados pelo Conselho Fiscal.</small>
+                <small class="text-muted">Para onde vai o dinheiro da associação. Mostra só as contas já aprovadas (Conselho Fiscal, Conselho Deliberativo ou Assembleia Geral) e liberadas para divulgação pela Diretoria.</small>
             </div>
-            @if ($anos->count() > 1)
-                <form method="GET">
-                    <select name="ano" class="form-select" onchange="this.form.submit()">
-                        @foreach ($anos as $a)
-                            <option value="{{ $a }}" @selected($a === $ano)>{{ $a }}</option>
-                        @endforeach
-                    </select>
-                </form>
-            @endif
+            @hasanyrole('presidente|presidente_deliberativo|financeiro')
+                <a href="{{ route('transparencia.config.index') }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-gear"></i> Divulgação, períodos e instâncias</a>
+            @endhasanyrole
         </div>
 
-        @if ($meses->isEmpty())
-            <div class="alert alert-info">Ainda não há meses de {{ $ano }} com a prestação de contas aprovada pelo Conselho Fiscal.</div>
+        <form method="GET" class="card card-body shadow-sm mb-3" id="escolha-periodo">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Ver as contas por</label>
+                    <div class="d-flex flex-wrap gap-1">
+                        @foreach ($ligadas as $k => $nome)
+                            <a href="{{ route('transparencia.index', ['periodicidade' => $k]) }}" class="btn btn-sm {{ $k === $periodicidade ? 'btn-primary' : 'btn-outline-primary' }}">{{ $nome }}</a>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Período</label>
+                    <input type="hidden" name="periodicidade" value="{{ $periodicidade }}">
+                    <select name="periodo" class="form-select form-select-sm" onchange="this.form.submit()" @disabled($periodos->isEmpty())>
+                        @forelse ($periodos as $p)
+                            <option value="{{ $p['chave'] }}" @selected($periodo && $p['chave'] === $periodo['chave'])>{{ $p['nome'] }}</option>
+                        @empty
+                            <option>Nenhum período aprovado ainda</option>
+                        @endforelse
+                    </select>
+                </div>
+                <div class="col-md-3 small text-muted">
+                    @if (in_array($periodicidade, ['mensal', 'bimestral', 'trimestral', 'quadrimestral', 'semestral'], true))
+                        Só aparecem períodos com todos os meses aprovados.
+                    @elseif ($periodicidade === 'mandato')
+                        Contas do mandato aprovadas em Assembleia Geral ou pelo Conselho Deliberativo.
+                    @else
+                        O ano em andamento aparece como parcial.
+                    @endif
+                </div>
+            </div>
+        </form>
+
+        @if (!$periodo)
+            <div class="alert alert-info">
+                @if ($periodicidade === 'mandato') Ainda não há contas de mandato aprovadas.
+                @else Ainda não há {{ ['mensal' => 'mês', 'bimestral' => 'bimestre', 'trimestral' => 'trimestre', 'quadrimestral' => 'quadrimestre', 'semestral' => 'semestre', 'anual' => 'ano'][$periodicidade] }} com as contas aprovadas. @endif
+            </div>
         @else
+            <div class="mb-3">
+                <h5 class="mb-1">{{ $periodo['nome'] }}</h5>
+                @foreach ($periodo['decisoes'] as $dec)
+                    <span class="badge text-bg-{{ $dec->resultadoCor() }} me-1 mb-1"><i class="bi bi-patch-check"></i> {{ $dec->selo() }}</span>
+                    @if ($dec->ata_caminho)<a href="{{ route('transparencia.ata', $dec) }}" class="small me-2"><i class="bi bi-file-earmark-pdf"></i> Ata</a>@endif
+                @endforeach
+                @if ($periodo['parcial'])<span class="badge text-bg-light border">Parcial: {{ $periodo['meses']->count() }} {{ $periodo['meses']->count() === 1 ? 'mês aprovado' : 'meses aprovados' }}</span>@endif
+            </div>
+            @php $rotulo = $periodo['nome']; @endphp
             <div class="row g-3 mb-4">
                 <div class="col-md-4">
                     <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
-                        <div class="card-body"><small class="text-muted">Entrou em {{ $ano }}</small><div class="fs-4 fw-semibold">{{ $real($totalReceitas) }}</div></div>
+                        <div class="card-body"><small class="text-muted">Entrou no período</small><div class="fs-4 fw-semibold">{{ $real($totalReceitas) }}</div></div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="card shadow-sm border-0 border-start border-4 border-danger h-100">
-                        <div class="card-body"><small class="text-muted">Saiu em {{ $ano }}</small><div class="fs-4 fw-semibold">{{ $real($totalDespesas) }}</div></div>
+                        <div class="card-body"><small class="text-muted">Saiu no período</small><div class="fs-4 fw-semibold">{{ $real($totalDespesas) }}</div></div>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="card shadow-sm border-0 border-start border-4 border-primary h-100">
-                        <div class="card-body"><small class="text-muted">Saldo em caixa no último mês aprovado</small><div class="fs-4 fw-semibold">{{ $real($saldoFinal) }}</div></div>
+                        <div class="card-body"><small class="text-muted">Saldo em caixa no fim do período</small><div class="fs-4 fw-semibold">{{ $real($saldoFinal) }}</div></div>
                     </div>
                 </div>
             </div>
@@ -88,7 +127,7 @@
                 <div class="card-body"><canvas id="graficoMeses" height="80"></canvas></div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 small">
-                        <thead class="table-light"><tr><th>Mês</th><th class="text-end">Entrou</th><th class="text-end">Saiu</th><th class="text-end">Saldo no fim</th><th>Parecer do Conselho</th></tr></thead>
+                        <thead class="table-light"><tr><th>Mês</th><th class="text-end">Entrou</th><th class="text-end">Saiu</th><th class="text-end">Saldo no fim</th><th>Aprovado por</th></tr></thead>
                         <tbody>
                             @foreach ($meses as $m)
                                 <tr>
@@ -96,7 +135,9 @@
                                     <td class="text-end">{{ $real($m->receitas) }}</td>
                                     <td class="text-end">{{ $real($m->despesas) }}</td>
                                     <td class="text-end">{{ $real($m->saldo_final) }}</td>
-                                    <td><span class="badge bg-{{ $m->statusCor() }}">{{ $m->statusDescricao() }}</span></td>
+                                    <td>@php $df = $m->decisao_final; @endphp
+                                        @if ($df['decisao'])<span class="badge text-bg-{{ $df['decisao']->resultadoCor() }}">{{ $df['decisao']->resultadoDescricao() }}</span>
+                                        @else<span class="badge bg-{{ $m->statusCor() }}">{{ $m->statusDescricao() }} pelo Conselho Fiscal</span>@endif</td>
                                 </tr>
                             @endforeach
                         </tbody>
