@@ -8,7 +8,7 @@
     @php
         $real = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
         $cores = ['#0d6efd', '#dc3545', '#198754', '#ffc107', '#6f42c1', '#fd7e14', '#20c997', '#6c757d', '#0dcaf0', '#d63384'];
-        $coresGrafico = collect(range(0, max($despesas->count(), 1) - 1))->map(fn ($i) => $cores[$i % count($cores)])->all();
+        $coresGrafico = collect(range(0, max(($grupos ?? collect())->count(), 1) - 1))->map(fn ($i) => $cores[$i % count($cores)])->all();
     @endphp
 
     <div class="container py-4">
@@ -93,15 +93,28 @@
                     <div class="card shadow-sm h-100">
                         <div class="card-header"><strong>Como o dinheiro foi gasto</strong></div>
                         <div class="card-body">
+                            @if (($pctBeneficio ?? 0) > 0)
+                                <div class="alert py-2 text-white mb-3" style="background:#0a499c">
+                                    <i class="bi bi-heart-pulse"></i> <b>{{ number_format($pctBeneficio, 1, ',', '.') }}%</b> das despesas foram para <b>benefícios aos associados</b> ({{ $real($valorBeneficio) }}).
+                                </div>
+                            @endif
                             <canvas id="graficoDespesas" height="220"></canvas>
-                            <ul class="list-unstyled small mt-3 mb-0">
-                                @foreach ($despesas as $categoria => $d)
-                                    <li class="d-flex justify-content-between">
-                                        <span><span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background:{{ $cores[$loop->index % count($cores)] }}"></span>{{ $categoria }}</span>
-                                        <strong>{{ number_format($d['pct'], 1, ',', '.') }}%</strong>
-                                    </li>
+                            <div class="small mt-3">
+                                @foreach ($grupos as $nomeGrupo => $g)
+                                    <details class="mb-1" @if ($g['beneficio']) open @endif>
+                                        <summary class="d-flex justify-content-between" style="cursor:pointer">
+                                            <span><span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background:{{ $cores[$loop->index % count($cores)] }}"></span>
+                                                <b>{{ $nomeGrupo }}</b>@if ($g['beneficio']) <span class="badge text-bg-success">benefício ao associado</span>@endif</span>
+                                            <strong>{{ number_format($g['pct'], 1, ',', '.') }}%</strong>
+                                        </summary>
+                                        <ul class="list-unstyled ms-4 mb-1 text-muted">
+                                            @foreach ($g['categorias'] as $cat => $d)
+                                                <li class="d-flex justify-content-between"><span>{{ $cat }}</span><span>{{ number_format($d['pct'], 1, ',', '.') }}%</span></li>
+                                            @endforeach
+                                        </ul>
+                                    </details>
                                 @endforeach
-                            </ul>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -152,8 +165,8 @@
                     new Chart(document.getElementById('graficoDespesas'), {
                         type: 'doughnut',
                         data: {
-                            labels: @json($despesas->keys()),
-                            datasets: [{ data: @json($despesas->pluck('pct')->values()), backgroundColor: @json($coresGrafico) }],
+                            labels: @json($grupos->keys()),
+                            datasets: [{ data: @json($grupos->pluck('pct')->values()), backgroundColor: @json($coresGrafico) }],
                         },
                         options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.label + ': ' + c.raw.toLocaleString('pt-BR') + '%' } } } },
                     });

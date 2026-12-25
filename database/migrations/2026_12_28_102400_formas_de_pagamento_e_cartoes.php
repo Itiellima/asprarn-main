@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Financeiro (25/12/2026): formas de pagamento das contas e cartões de crédito com fatura.
- * - Formas de pagamento cadastráveis (vêm Pix, transferência, boleto, cartões, débito automático, dinheiro e cheque).
+ * - Formas de pagamento cadastráveis, as mesmas da planilha de controle da tesouraria (entradas e saídas).
  * - Cartão de crédito da ASPRA: final, dia de fechamento, vencimento, limite e a conta que paga a fatura.
  *   Cada compra (à vista ou parcelada) entra na fatura do mês certo; ao pagar a fatura, as despesas dela são pagas.
  */
@@ -19,18 +19,25 @@ return new class extends Migration
             $t->id();
             $t->string('nome', 80);
             $t->string('codigo', 40)->unique();
+            $t->string('uso', 10)->default('ambas'); // entrada | saida | ambas
             $t->boolean('ativo')->default(true);
             $t->unsignedSmallInteger('ordem')->default(100);
             $t->timestamps();
         });
+        // Formas de pagamento do plano de contas da tesouraria (planilha de controle financeiro), editáveis
+        // uso: entrada (receitas), saida (despesas) ou ambas
         $agora = now();
         $formas = [
-            ['Pix', 'pix'], ['Transferência bancária (TED)', 'transferencia'], ['Boleto', 'boleto'],
-            ['Cartão de crédito', 'cartao_credito'], ['Cartão de débito', 'cartao_debito'],
-            ['Débito automático em conta', 'debito_automatico'], ['Dinheiro (caixa)', 'dinheiro'], ['Cheque', 'cheque'],
+            ['Pix - Mensalidade', 'pix_mensalidade', 'entrada'], ['Pix - Recebimento', 'pix_recebimento', 'entrada'],
+            ['Mensalidade - Consignações', 'consignacao', 'entrada'], ['Pix - Pagamento', 'pix_pagamento', 'saida'],
+            ['Boleto', 'boleto', 'ambas'], ['Dinheiro', 'dinheiro', 'ambas'], ['Cheque', 'cheque', 'ambas'], ['Ticket', 'ticket', 'saida'],
+            ['Cartão de crédito', 'cartao_credito', 'ambas'], ['Cartão de débito', 'cartao_debito', 'entrada'],
+            ['Cartão de débito VISA SICOOB', 'debito_visa_sicoob', 'saida'], ['Cartão de débito VISA BB', 'debito_visa_bb', 'saida'],
+            ['Cartão de débito MASTER BB', 'debito_master_bb', 'saida'], ['Transferência', 'transferencia', 'ambas'],
+            ['Débito em conta', 'debito_automatico', 'ambas'], ['Descontos', 'descontos', 'saida'], ['Outro', 'outro', 'ambas'],
         ];
-        foreach ($formas as $i => [$nome, $codigo]) {
-            DB::table('financeiro_formas_pagamento')->insert(['nome' => $nome, 'codigo' => $codigo, 'ordem' => ($i + 1) * 10, 'created_at' => $agora, 'updated_at' => $agora]);
+        foreach ($formas as $i => [$nome, $codigo, $uso]) {
+            DB::table('financeiro_formas_pagamento')->insert(['nome' => $nome, 'codigo' => $codigo, 'uso' => $uso, 'ordem' => ($i + 1) * 10, 'created_at' => $agora, 'updated_at' => $agora]);
         }
 
         Schema::create('financeiro_cartoes', function (Blueprint $t) {

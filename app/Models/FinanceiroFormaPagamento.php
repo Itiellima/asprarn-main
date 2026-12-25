@@ -14,7 +14,9 @@ class FinanceiroFormaPagamento extends Model
 
     protected $table = 'financeiro_formas_pagamento';
 
-    protected $fillable = ['nome', 'codigo', 'ativo', 'ordem'];
+    public const USOS = ['entrada' => 'Entradas (receitas)', 'saida' => 'Saídas (despesas)', 'ambas' => 'Entradas e saídas'];
+
+    protected $fillable = ['nome', 'codigo', 'uso', 'ativo', 'ordem'];
 
     protected $casts = ['ativo' => 'boolean'];
 
@@ -23,9 +25,12 @@ class FinanceiroFormaPagamento extends Model
         return $this->hasMany(FinanceiroLancamento::class, 'forma_pagamento_id');
     }
 
-    public static function ativas()
+    /** Formas ativas; com o tipo do lançamento, só as de entrada (receita) ou de saída (despesa) */
+    public static function ativas(?string $tipo = null)
     {
-        return static::where('ativo', true)->orderBy('ordem')->orderBy('nome')->get();
+        $uso = ['receita' => 'entrada', 'despesa' => 'saida'][$tipo] ?? null;
+
+        return static::where('ativo', true)->when($uso, fn ($q) => $q->whereIn('uso', [$uso, 'ambas']))->orderBy('ordem')->orderBy('nome')->get();
     }
 
     public function ehCartaoCredito(): bool

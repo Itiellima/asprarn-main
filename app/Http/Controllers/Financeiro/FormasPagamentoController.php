@@ -19,20 +19,21 @@ class FormasPagamentoController extends Controller
 
     public function store(Request $request)
     {
-        $d = $request->validate(['nome' => 'required|string|max:80|unique:financeiro_formas_pagamento,nome'], ['nome.unique' => 'Já existe uma forma de pagamento com este nome.']);
+        $d = $request->validate(['nome' => 'required|string|max:80|unique:financeiro_formas_pagamento,nome', 'uso' => 'required|in:entrada,saida,ambas'],
+            ['nome.unique' => 'Já existe uma forma de pagamento com este nome.']);
         $codigo = Str::slug($d['nome'], '_');
         while (FinanceiroFormaPagamento::where('codigo', $codigo)->exists()) {
             $codigo .= '_' . Str::lower(Str::random(3));
         }
-        FinanceiroFormaPagamento::create(['nome' => $d['nome'], 'codigo' => $codigo, 'ordem' => (int) FinanceiroFormaPagamento::max('ordem') + 10]);
+        FinanceiroFormaPagamento::create(['nome' => $d['nome'], 'codigo' => $codigo, 'uso' => $d['uso'], 'ordem' => (int) FinanceiroFormaPagamento::max('ordem') + 10]);
 
         return back()->with('success', 'Forma de pagamento incluída.');
     }
 
     public function update(Request $request, FinanceiroFormaPagamento $forma)
     {
-        $d = $request->validate(['nome' => 'required|string|max:80|unique:financeiro_formas_pagamento,nome,' . $forma->id]);
-        $forma->update(['nome' => $d['nome'], 'ativo' => $request->boolean('ativo')]);
+        $d = $request->validate(['nome' => 'required|string|max:80|unique:financeiro_formas_pagamento,nome,' . $forma->id, 'uso' => 'required|in:entrada,saida,ambas']);
+        $forma->update(['nome' => $d['nome'], 'uso' => $forma->codigo === 'cartao_credito' ? 'ambas' : $d['uso'], 'ativo' => $request->boolean('ativo')]);
 
         return back()->with('success', 'Forma de pagamento atualizada.');
     }

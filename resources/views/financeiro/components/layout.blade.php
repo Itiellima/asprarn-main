@@ -46,6 +46,12 @@
                             Categorias
                         </a>
 
+                        <a href="{{ route('financeiro.grupos.index') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.grupos*') ? 'active' : '' }}">
+                            Grupos de despesas
+                        </a>
+
                         <a href="{{ route('financeiro.contas_bancarias.index') }}"
                             class="list-group-item list-group-item-action
                             {{ request()->routeIs('financeiro.contas_bancarias*') ? 'active' : '' }}">

@@ -139,7 +139,23 @@ class TransparenciaService
         $td = array_sum($despesas);
         $tr = array_sum($receitas);
 
+        // Grupos de despesa (nomeados pela tesouraria): a categoria diz o grupo; sem grupo, "Outras despesas"
+        $cats = \App\Models\FinanceiroCategoria::with('grupo')->where('tipo', 'despesa')->get()->keyBy(fn ($c) => mb_strtolower($c->nome));
+        $grupos = [];
+        foreach ($despesas as $categoria => $valor) {
+            $g = $cats->get(mb_strtolower($categoria))?->grupo;
+            $nome = $g?->nome ?? 'Outras despesas';
+            $grupos[$nome] ??= ['valor' => 0, 'beneficio' => (bool) $g?->beneficio_associado, 'ordem' => $g?->ordem ?? 999, 'categorias' => []];
+            $grupos[$nome]['valor'] += $valor;
+            $grupos[$nome]['categorias'][$categoria] = ['valor' => $valor, 'pct' => $td > 0 ? round($valor / $td * 100, 1) : 0];
+        }
+        $grupos = collect($grupos)->map(fn ($g) => $g + ['pct' => $td > 0 ? round($g['valor'] / $td * 100, 1) : 0])
+            ->sortBy([['beneficio', 'desc'], ['valor', 'desc']]);
+
         return [
+            'grupos' => $grupos,
+            'pctBeneficio' => round($grupos->where('beneficio', true)->sum('pct'), 1),
+            'valorBeneficio' => $grupos->where('beneficio', true)->sum('valor'),
             'despesas' => collect($despesas)->map(fn ($v) => ['valor' => $v, 'pct' => $td > 0 ? round($v / $td * 100, 1) : 0]),
             'receitas' => collect($receitas)->map(fn ($v) => ['valor' => $v, 'pct' => $tr > 0 ? round($v / $tr * 100, 1) : 0]),
             'totalDespesas' => $td,

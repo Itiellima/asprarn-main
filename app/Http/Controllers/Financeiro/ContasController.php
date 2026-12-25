@@ -188,7 +188,7 @@ class ContasController extends Controller
             'conta' => $conta,
             'categorias' => FinanceiroCategoria::where('tipo', $config['tipo'])->orderBy('nome')->get(),
             'contasBancarias' => FinanceiroContaBancaria::orderBy('nome')->get(),
-            'formasPagamento' => \App\Models\FinanceiroFormaPagamento::ativas(),
+            'formasPagamento' => \App\Models\FinanceiroFormaPagamento::ativas($config['tipo']),
             'cartoes' => \App\Models\FinanceiroCartao::where('ativo', true)->orderBy('nome')->get(),
         ];
     }

@@ -38,12 +38,15 @@ class CartoesEFormasDePagamentoTest extends TestCase
 
     public function test_formas_de_pagamento_vem_cadastradas_e_podem_ser_incluidas(): void
     {
-        $this->assertEqualsCanonicalizing(['pix', 'transferencia', 'boleto', 'cartao_credito', 'cartao_debito', 'debito_automatico', 'dinheiro', 'cheque'],
-            FinanceiroFormaPagamento::pluck('codigo')->all());
+        // As mesmas da planilha da tesouraria, separadas em entradas e saídas
+        $this->assertSame(17, FinanceiroFormaPagamento::count());
+        $saidas = FinanceiroFormaPagamento::ativas('despesa')->pluck('nome');
+        $this->assertTrue($saidas->contains('Cartão de débito VISA SICOOB') && $saidas->contains('Pix - Pagamento') && !$saidas->contains('Pix - Mensalidade'));
+        $this->assertTrue(FinanceiroFormaPagamento::ativas('receita')->pluck('nome')->contains('Mensalidade - Consignações'));
 
-        $this->actingAs($this->tesoureiro)->post(route('financeiro.formas.store'), ['nome' => 'Vale-transporte'])->assertSessionHas('success');
+        $this->actingAs($this->tesoureiro)->post(route('financeiro.formas.store'), ['nome' => 'Vale-transporte', 'uso' => 'saida'])->assertSessionHas('success');
         $this->assertTrue(FinanceiroFormaPagamento::where('nome', 'Vale-transporte')->exists());
-        $this->actingAs($this->tesoureiro)->get(route('financeiro.formas.index'))->assertOk()->assertSee('Débito automático em conta');
+        $this->actingAs($this->tesoureiro)->get(route('financeiro.formas.index'))->assertOk()->assertSee('Débito em conta');
     }
 
     public function test_cadastro_de_conta_bancaria_nova_e_caixa_funcionam(): void
@@ -89,7 +92,7 @@ class CartoesEFormasDePagamentoTest extends TestCase
         ])->assertSessionHasErrors('cartao_id');
 
         // Pix: lançamento comum com a forma registrada
-        $pix = FinanceiroFormaPagamento::where('codigo', 'pix')->value('id');
+        $pix = FinanceiroFormaPagamento::where('codigo', 'pix_pagamento')->value('id');
         $this->actingAs($this->tesoureiro)->post(route('contas-a-pagar.store'), ['valor' => 80, 'data_lancamento' => '2026-03-01', 'forma_pagamento_id' => $pix])->assertSessionHas('success');
         $this->assertTrue(FinanceiroLancamento::where('forma_pagamento_id', $pix)->whereNull('fatura_id')->exists());
     }
