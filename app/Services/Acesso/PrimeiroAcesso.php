@@ -41,11 +41,35 @@ class PrimeiroAcesso
             return Hash::check($senha, $user->password) ? $user : null;
         }
 
-        // Sem conta: primeiro acesso só com o CPF como senha, e só para associado ativo
+        // Sem conta: CPF como senha leva à tela que confirma a data de nascimento (só associado ativo)
         if ($associado->desfiliado_em || preg_replace('/\D/', '', $senha) !== $cpf) {
             return null;
         }
+        session(['primeiro_acesso_cpf' => $cpf]);
+        throw new \Illuminate\Http\Exceptions\HttpResponseException(redirect()->route('primeiro-acesso'));
+    }
 
+    /** Confere a data de nascimento da ficha e cria a conta (troca de senha obrigatória em seguida) */
+    public function confirmar(string $cpf, string $nascimento): ?User
+    {
+        $associado = Associado::withoutGlobalScopes()->where('cpf', $cpf)->whereNull('desfiliado_em')->first();
+        if (!$associado || !$associado->dt_nasc || User::where('associado_id', $associado->id)->exists()) {
+            return null;
+        }
+        if (\Illuminate\Support\Carbon::parse($associado->dt_nasc)->toDateString() !== \Illuminate\Support\Carbon::parse($nascimento)->toDateString()) {
+            return null;
+        }
+
+        return $this->criarConta($associado, $cpf);
+    }
+
+    public function semDataNaFicha(string $cpf): bool
+    {
+        return !Associado::withoutGlobalScopes()->where('cpf', $cpf)->value('dt_nasc');
+    }
+
+    private function criarConta(Associado $associado, string $cpf): User
+    {
         return DB::transaction(function () use ($associado, $cpf) {
             $email = mb_strtolower(trim((string) $associado->contato?->email));
             if (!filter_var($email, FILTER_VALIDATE_EMAIL) || User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
@@ -55,7 +79,7 @@ class PrimeiroAcesso
             $user->forceFill(['trocar_senha' => true])->save();
             $user->syncRoles(['associado', 'user']);
             app(AuditoriaService::class)->registrar('acesso_criado', ['recurso_tipo' => 'Associado', 'recurso_id' => $associado->id,
-                'recurso_descricao' => "Primeiro acesso de {$associado->nome} pelo CPF"], $user);
+                'recurso_descricao' => "Primeiro acesso de {$associado->nome} pelo CPF, com a data de nascimento conferida"], $user);
 
             return $user;
         });

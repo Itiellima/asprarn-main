@@ -21,13 +21,19 @@ class PrimeiroAcessoPorCpfTest extends TestCase
 
     public function test_associado_sem_conta_entra_com_cpf_e_troca_a_senha(): void
     {
-        $a = Associado::forceCreate(['nome' => 'SD PLANILHA ANTIGA', 'cpf' => '52998224725']);
+        $a = Associado::forceCreate(['nome' => 'SD PLANILHA ANTIGA', 'cpf' => '52998224725', 'dt_nasc' => '1985-03-10']);
         $this->get('/login')->assertSee('E-mail ou CPF')->assertSee('Primeiro acesso?');
 
         $this->post('/login', ['email' => '529.982.247-25', 'password' => 'errada'])->assertSessionHasErrors();
         $this->assertSame(0, User::count());
 
-        $this->post('/login', ['email' => '529.982.247-25', 'password' => '52998224725'])->assertRedirect();
+        // CPF certo leva à confirmação da data de nascimento; sem ela, nada de conta
+        $this->post('/login', ['email' => '529.982.247-25', 'password' => '52998224725'])->assertRedirect(route('primeiro-acesso'));
+        $this->assertSame(0, User::count());
+        $this->get(route('primeiro-acesso'))->assertOk()->assertSee('data de nascimento')->assertDontSee('52998224725');
+        $this->post(route('primeiro-acesso.confirmar'), ['nascimento' => '1985-03-11'])->assertSessionHasErrors('nascimento');
+        $this->assertSame(0, User::count());
+        $this->post(route('primeiro-acesso.confirmar'), ['nascimento' => '1985-03-10'])->assertRedirect(route('senha.trocar'));
         $u = User::where('associado_id', $a->id)->firstOrFail();
         $this->assertAuthenticatedAs($u);
         $this->assertTrue($u->trocar_senha);
@@ -50,6 +56,15 @@ class PrimeiroAcessoPorCpfTest extends TestCase
         $this->assertAuthenticatedAs($u);
     }
 
+    public function test_ficha_sem_data_de_nascimento_pede_para_falar_com_a_aspra(): void
+    {
+        Associado::forceCreate(['nome' => 'SEM DATA', 'cpf' => '52998224725']);
+        $this->post('/login', ['email' => '52998224725', 'password' => '52998224725'])->assertRedirect(route('primeiro-acesso'));
+        $this->get(route('primeiro-acesso'))->assertSee('sem a data de nascimento');
+        $this->post(route('primeiro-acesso.confirmar'), ['nascimento' => '1990-01-01'])->assertSessionHasErrors();
+        $this->assertSame(0, User::count());
+    }
+
     public function test_desfiliado_e_cpf_desconhecido_nao_entram(): void
     {
         Associado::forceCreate(['nome' => 'EX ASSOCIADO', 'cpf' => '52998224725', 'desfiliado_em' => now()->subYear()]);
@@ -60,9 +75,10 @@ class PrimeiroAcessoPorCpfTest extends TestCase
 
     public function test_ficha_com_email_valido_usa_esse_email_como_login(): void
     {
-        $a = Associado::forceCreate(['nome' => 'CB COM EMAIL', 'cpf' => '52998224725']);
+        $a = Associado::forceCreate(['nome' => 'CB COM EMAIL', 'cpf' => '52998224725', 'dt_nasc' => '1990-01-01']);
         $a->contato()->create(['email' => 'Cabo@Exemplo.com']);
         $this->post('/login', ['email' => '52998224725', 'password' => '52998224725']);
+        $this->post(route('primeiro-acesso.confirmar'), ['nascimento' => '1990-01-01']);
         $this->assertSame('cabo@exemplo.com', User::firstOrFail()->email);
     }
 }

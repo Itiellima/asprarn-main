@@ -50,3 +50,9 @@ Route::prefix('chat')->name('chat.')->group(function () {
 
 // Transmissão aberta ao público (assembleia/movimento marcado como "aberto")
 Route::get('/ao-vivo/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'publica'])->name('transmissao.publica');
+
+// Primeiro acesso pelo CPF: confirma a data de nascimento da ficha antes de criar a conta
+Route::middleware('guest')->group(function () {
+    Route::get('/primeiro-acesso', [\App\Http\Controllers\PrimeiroAcessoController::class, 'show'])->name('primeiro-acesso');
+    Route::post('/primeiro-acesso', [\App\Http\Controllers\PrimeiroAcessoController::class, 'confirmar'])->middleware('throttle:5,10')->name('primeiro-acesso.confirmar');
+});
