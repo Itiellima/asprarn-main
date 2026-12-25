@@ -21,3 +21,6 @@ Illuminate\Support\Facades\Schedule::command('assinaturas:sincronizar')->everyFi
 // Níveis de acesso: todo dia, quem terminou o mandato sai do setor e quem assumiu entra (Protocolo → setores por cargo)
 Illuminate\Support\Facades\Schedule::call(fn () => app(App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar())
     ->dailyAt('00:10')->name('setores-por-cargo')->withoutOverlapping()->onOneServer();
+
+// Jurídico: dados públicos dos processos pelo CNJ (DataJud), de madrugada
+Illuminate\Support\Facades\Schedule::command('juridico:atualizar-processos')->dailyAt('03:20')->withoutOverlapping()->onOneServer();

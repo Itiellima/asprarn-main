@@ -4,6 +4,7 @@
     <div class="card shadow-sm border-0">
         <div class="card-header bg-primary text-white py-2">
             <strong><i class="bi bi-bank2 me-1"></i> Meus processos jurídicos</strong>
+            <a href="{{ route('meus-processos.index') }}" class="btn btn-sm btn-light float-end py-0">Ver todos, com decisões e movimentações</a>
         </div>
 
         <div class="card-body">
@@ -17,6 +18,12 @@
                         <span class="badge bg-{{ $caso->etapaCor() }}">{{ $caso->etapaDescricao() }}@if ($caso->encerrado() && $caso->resultadoDescricao()) – {{ $caso->resultadoDescricao() }}@endif</span>
                     </div>
 
+                    @if ($caso->orgao || $caso->ultima_movimentacao)
+                        <div class="small mt-1">
+                            @if ($caso->orgao)<div><span class="text-muted">Onde tramita:</span> {{ $caso->orgao }}{{ $caso->instancia ? ' (' . $caso->instancia . ')' : '' }}{{ $caso->magistrado ? ' · ' . $caso->magistrado : '' }}</div>@endif
+                            @if ($caso->ultima_movimentacao)<div><span class="text-muted">Última movimentação:</span> {{ $caso->ultima_movimentacao }}{{ $caso->ultima_movimentacao_em ? ' (' . $caso->ultima_movimentacao_em->format('d/m/Y') . ')' : '' }}</div>@endif
+                        </div>
+                    @endif
                     @if ($caso->andamentos->isNotEmpty())
                         <details class="mt-2">
                             <summary class="small">Andamentos ({{ $caso->andamentos->count() }})</summary>

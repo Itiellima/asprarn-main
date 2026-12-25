@@ -165,10 +165,19 @@ class CasoService
             'titulo' => $dados['titulo'],
             'numero_processo' => $this->cnj($dados['numero_processo'] ?? null),
             'orgao' => $dados['orgao'] ?? null,
+            'classe' => $dados['classe'] ?? $caso->classe,
+            'instancia' => $dados['instancia'] ?? $caso->instancia,
+            'magistrado' => $dados['magistrado'] ?? $caso->magistrado,
             'protocolo_aspra' => $dados['protocolo_aspra'] ?? null,
             'sigiloso' => (bool) ($dados['sigiloso'] ?? false),
             'resumo' => $dados['resumo'] ?? null,
         ]);
+        // Última movimentação informada pela equipe (quando o CNJ não traz ou o processo é administrativo)
+        if (filled($dados['ultima_movimentacao'] ?? null) && $dados['ultima_movimentacao'] !== $caso->getOriginal('ultima_movimentacao')) {
+            $caso->forceFill(['ultima_movimentacao' => $dados['ultima_movimentacao'], 'ultima_movimentacao_em' => now()])->save();
+            \App\Models\Juridico\Movimento::create(['caso_id' => $caso->id, 'data_hora' => now(), 'nome' => \Illuminate\Support\Str::limit($dados['ultima_movimentacao'], 250, ''),
+                'decisao' => app(DataJudService::class)->ehDecisao($dados['ultima_movimentacao']), 'origem' => 'manual', 'chave' => hash('sha256', 'manual|' . now()->format('U.u') . '|' . $dados['ultima_movimentacao'])]);
+        }
         if (array_key_exists('responsaveis', $dados)) {
             $this->definirResponsaveis($caso, $dados['responsaveis'] ?? []);
         }

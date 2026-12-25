@@ -95,7 +95,8 @@ class DashboardController extends Controller
         // Só os dados do próprio associado logado (não há id na URL para trocar)
         // Processos do Jurídico (unificação): o associado vê a etapa e só os andamentos marcados como visíveis para ele
         $processos = $associado->casosJuridicos()
-            ->with(['tipo:id,nome', 'andamentos' => fn ($q) => $q->where('visivel_associado', true)->latest('created_at')])
+            ->with(['tipo:id,nome', 'movimentos', 'andamentos' => fn ($q) => $q->where('visivel_associado', true)->latest('created_at')])
+            ->when($user->ocultar_processos_arquivados, fn ($q) => $q->where('etapa', '!=', 'encerrado'))
             ->orderByRaw("CASE WHEN etapa = 'encerrado' THEN 1 ELSE 0 END")->orderByDesc('jur_casos.created_at')
             ->get();
         $situacoes = $associado->situacoes()->orderBy('nome')->get();

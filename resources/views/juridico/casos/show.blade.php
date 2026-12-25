@@ -47,6 +47,15 @@
         </div>
     @endif
 
+    @if ($caso->numero_processo || $caso->movimentos->isNotEmpty())
+        <div class="card mb-3"><div class="card-header d-flex justify-content-between align-items-center"><span class="fw-semibold"><i class="bi bi-globe"></i> Dados públicos do processo <span class="small text-muted fw-normal">(o associado vê na Minha Página)</span></span>
+            @if ($caso->numero_processo)<form method="POST" action="{{ route('juridico.casos.cnj', $caso) }}">@csrf<button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-repeat"></i> Atualizar pelo CNJ</button></form>@endif</div>
+            <div class="card-body small">
+                @include('juridico.casos._dados_publicos', ['caso' => $caso, 'limite' => 8])
+                @if ($caso->datajud_atualizado_em)<div class="text-muted mt-1">Consulta ao CNJ em {{ $caso->datajud_atualizado_em->format('d/m/Y H:i') }}{{ $caso->datajud_erro ? ' – ' . $caso->datajud_erro : '' }}</div>@endif
+            </div></div>
+    @endif
+
     @unless ($caso->sigiloso)
         <div class="mb-3">@include('ia._botao', ['funcao' => 'resumir_caso', 'rotulo' => 'Resumir o caso com IA', 'contextoTipo' => 'juridico_caso', 'contextoId' => $caso->id, 'pedeInstrucao' => true, 'placeholder' => 'Foco do resumo (opcional)'])</div>
     @endunless
@@ -314,7 +323,12 @@
                             <form method="POST" action="{{ route('juridico.casos.update', $caso) }}">@csrf @method('PUT')
                                 <input name="titulo" value="{{ $caso->titulo }}" class="form-control form-control-sm mb-1" required>
                                 <input name="numero_processo" value="{{ $caso->numero_processo }}" class="form-control form-control-sm mb-1" placeholder="Nº do processo">
-                                <input name="orgao" value="{{ $caso->orgao }}" class="form-control form-control-sm mb-1" placeholder="Órgão / vara">
+                                <input name="orgao" value="{{ $caso->orgao }}" class="form-control form-control-sm mb-1" placeholder="Vara / órgão / colegiado">
+                                <input name="classe" value="{{ $caso->classe }}" class="form-control form-control-sm mb-1" placeholder="Classe (ex.: Procedimento Comum Cível)">
+                                <input name="instancia" value="{{ $caso->instancia }}" list="instancias" class="form-control form-control-sm mb-1" placeholder="Instância">
+                                <datalist id="instancias">@foreach (\App\Models\Juridico\Caso::INSTANCIAS as $i)<option value="{{ $i }}">@endforeach</datalist>
+                                <input name="magistrado" value="{{ $caso->magistrado }}" class="form-control form-control-sm mb-1" placeholder="Magistrado / relator responsável">
+                                <input name="ultima_movimentacao" class="form-control form-control-sm mb-1" placeholder="Nova movimentação (opcional – o associado vê)">
                                 <input name="protocolo_aspra" value="{{ $caso->protocolo_aspra }}" class="form-control form-control-sm mb-1" placeholder="Protocolo ASPRA">
                                 <select name="responsaveis[]" multiple size="4" class="form-select form-select-sm mb-1">@foreach ($equipe as $u)<option value="{{ $u->id }}" @selected($caso->responsaveis->contains($u))>{{ $u->name }}</option>@endforeach</select>
                                 <textarea name="resumo" rows="3" class="form-control form-control-sm mb-1" placeholder="Resumo">{{ $caso->resumo }}</textarea>

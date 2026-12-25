@@ -24,6 +24,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|advogado|est
     Route::get('/casos/{caso}', [CasoController::class, 'show'])->name('casos.show');
     Route::put('/casos/{caso}', [CasoController::class, 'update'])->name('casos.update');
     Route::post('/casos/{caso}/etapa', [CasoController::class, 'etapa'])->name('casos.etapa');
+    Route::post('/casos/{caso}/cnj', [CasoController::class, 'atualizarCnj'])->middleware('throttle:20,1')->name('casos.cnj');
     Route::post('/casos/{caso}/encerrar', [CasoController::class, 'encerrar'])->name('casos.encerrar');
     Route::post('/casos/{caso}/reabrir', [CasoController::class, 'reabrir'])->name('casos.reabrir');
     Route::post('/casos/{caso}/nota', [CasoController::class, 'nota'])->name('casos.nota');
@@ -104,4 +105,11 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/atendimentos/create', '/juridico/agenda/marcar', 301);
     Route::get('/atendimentos/{id}', fn ($id) => redirect('/juridico/agenda/' . (int) $id, 301))->whereNumber('id');
     Route::redirect('/advogados', '/juridico/advogados', 301);
+});
+
+// Minha Página → Meus processos (o associado vê só os dele; informações públicas e decisões liberadas pela equipe)
+Route::middleware(['auth', 'role:associado'])->prefix('meus-processos')->name('meus-processos.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Associado\MeusProcessosController::class, 'index'])->name('index');
+    Route::post('/arquivados', [\App\Http\Controllers\Associado\MeusProcessosController::class, 'arquivados'])->name('arquivados');
+    Route::get('/documentos/{documento}', [\App\Http\Controllers\Associado\MeusProcessosController::class, 'documento'])->name('documento');
 });

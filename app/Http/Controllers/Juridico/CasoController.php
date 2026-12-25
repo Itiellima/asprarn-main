@@ -63,6 +63,10 @@ class CasoController extends Controller
             'caso_pai_id' => ['nullable', 'exists:jur_casos,id'],
             'numero_processo' => ['nullable', 'string', 'max:30'],
             'orgao' => ['nullable', 'string', 'max:200'],
+            'classe' => ['nullable', 'string', 'max:150'],
+            'instancia' => ['nullable', 'string', 'max:60'],
+            'magistrado' => ['nullable', 'string', 'max:150'],
+            'ultima_movimentacao' => ['nullable', 'string', 'max:300'],
             'protocolo_aspra' => ['nullable', 'string', 'max:30'],
             'sigiloso' => ['nullable', 'boolean'],
             'resumo' => ['nullable', 'string', 'max:5000'],
@@ -118,6 +122,10 @@ class CasoController extends Controller
             'titulo' => ['required', 'string', 'max:250'],
             'numero_processo' => ['nullable', 'string', 'max:30'],
             'orgao' => ['nullable', 'string', 'max:200'],
+            'classe' => ['nullable', 'string', 'max:150'],
+            'instancia' => ['nullable', 'string', 'max:60'],
+            'magistrado' => ['nullable', 'string', 'max:150'],
+            'ultima_movimentacao' => ['nullable', 'string', 'max:300'],
             'protocolo_aspra' => ['nullable', 'string', 'max:30'],
             'sigiloso' => ['nullable', 'boolean'],
             'resumo' => ['nullable', 'string', 'max:5000'],
@@ -127,6 +135,19 @@ class CasoController extends Controller
         $dados['responsaveis'] = collect($dados['responsaveis'] ?? [])->mapWithKeys(fn ($id) => [$id => null])->all();
 
         return $this->executar(fn () => $this->servico->atualizar($request->user(), $caso, $dados), 'Dados do caso atualizados.');
+    }
+
+    /** Busca no CNJ (DataJud) a classe, a vara/órgão, a instância e as movimentações públicas */
+    public function atualizarCnj(Request $request, Caso $caso)
+    {
+        try {
+            app(\App\Services\Juridico\CasoService::class)->exigirAgir($request->user(), $caso);
+            $n = app(\App\Services\Juridico\DataJudService::class)->atualizar($caso);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Dados públicos atualizados pelo CNJ ({$n} movimentação(ões) nova(s)).");
     }
 
     public function etapa(Request $request, Caso $caso)

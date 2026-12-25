@@ -18,7 +18,9 @@ class Caso extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['sigiloso' => 'boolean', 'encerrado_em' => 'datetime'];
+    protected $casts = ['sigiloso' => 'boolean', 'encerrado_em' => 'datetime', 'ultima_movimentacao_em' => 'datetime', 'datajud_atualizado_em' => 'datetime'];
+
+    public const INSTANCIAS = ['Administrativo', '1º grau', 'Juizado Especial', 'Turma Recursal', '2º grau', 'STJ', 'STF', 'TST', 'Tribunal Superior'];
 
     protected $attributes = ['etapa' => 'triagem'];
 
@@ -83,6 +85,11 @@ class Caso extends Model
     public function triagens(): HasMany
     {
         return $this->hasMany(Triagem::class, 'caso_id')->latest();
+    }
+
+    public function movimentos(): HasMany
+    {
+        return $this->hasMany(Movimento::class, 'caso_id')->orderByDesc('data_hora');
     }
 
     public function andamentos(): HasMany

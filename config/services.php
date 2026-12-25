@@ -48,6 +48,11 @@ return [
         'webhook_cobranca' => env('N8N_WEBHOOK_COBRANCA'),
     ],
 
+    // Consulta pública de processos do CNJ (DataJud): chave pública divulgada pelo CNJ (wiki do DataJud)
+    'datajud' => [
+        'key' => env('DATAJUD_API_KEY'),
+    ],
+
     // Cobranças pelo Asaas (Financeiro → Cobranças → Configurar). A chave começa com $ : no .env, use aspas simples.
     'asaas' => [
         'key' => env('ASAAS_API_KEY'),
