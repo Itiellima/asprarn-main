@@ -1,0 +1,9 @@
+<div class="col-md-5"><label class="form-label small mb-0">Nome do cartão</label><input name="nome" value="{{ old('nome', $c?->nome) }}" class="form-control form-control-sm" placeholder="Ex.: Cartão BB – Tesouraria" required></div>
+<div class="col-md-2"><label class="form-label small mb-0">4 últimos dígitos</label><input name="final" value="{{ old('final', $c?->final) }}" class="form-control form-control-sm" maxlength="4" inputmode="numeric" required></div>
+<div class="col-md-2"><label class="form-label small mb-0">Bandeira</label><input name="bandeira" value="{{ old('bandeira', $c?->bandeira) }}" class="form-control form-control-sm" placeholder="Visa, Elo..."></div>
+<div class="col-md-3"><label class="form-label small mb-0">Titular</label><input name="titular" value="{{ old('titular', $c?->titular) }}" class="form-control form-control-sm"></div>
+<div class="col-md-2"><label class="form-label small mb-0">Dia do fechamento</label><input type="number" min="1" max="31" name="dia_fechamento" value="{{ old('dia_fechamento', $c?->dia_fechamento) }}" class="form-control form-control-sm" required></div>
+<div class="col-md-2"><label class="form-label small mb-0">Dia do vencimento</label><input type="number" min="1" max="31" name="dia_vencimento" value="{{ old('dia_vencimento', $c?->dia_vencimento) }}" class="form-control form-control-sm" required></div>
+<div class="col-md-3"><label class="form-label small mb-0">Limite (R$)</label><input type="number" step="0.01" min="0" name="limite" value="{{ old('limite', $c?->limite) }}" class="form-control form-control-sm"></div>
+<div class="col-md-5"><label class="form-label small mb-0">Conta que paga a fatura</label>
+    <select name="conta_pagamento_id" class="form-select form-select-sm"><option value="">Selecione</option>@foreach ($contas as $ct)<option value="{{ $ct->id }}" @selected(old('conta_pagamento_id', $c?->conta_pagamento_id) == $ct->id)>{{ $ct->nome }}</option>@endforeach</select></div>

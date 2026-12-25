@@ -25,16 +25,19 @@
                     <label for="tipo" class="form-label">Tipo de Conta</label>
                     <select class="form-select" name="tipo" required>
                         <option value="">Selecione o tipo de conta</option>
-                        <option value="{{ old('conta_bancaria', $conta->tipo ?? '') }}"
-                            {{ $conta->tipo == 'conta_bancaria' ? 'selected' : '' }}>Conta Bancária</option>
-                        <option value="{{ old('cartao_credito', $conta->tipo ?? '') }}"
-                            {{ $conta->tipo == 'cartao_credito' ? 'selected' : '' }}>Cartão de Crédito</option>
+                        @php $tipoAtual = old('tipo', $conta->tipo ?? ''); @endphp
+                        @foreach (['conta_bancaria' => 'Conta corrente', 'poupanca' => 'Poupança', 'aplicacao' => 'Aplicação', 'caixa' => 'Caixa (dinheiro em espécie)'] as $valor => $rotulo)
+                            <option value="{{ $valor }}" @selected($tipoAtual === $valor)>{{ $rotulo }}</option>
+                        @endforeach
+                        @if ($tipoAtual === 'cartao_credito')
+                            <option value="cartao_credito" selected>Cartão de crédito (antigo – cadastre em Cartões de crédito)</option>
+                        @endif
                     </select>
                 </div>
 
                 <div class="mb-3 col-md-6">
                     <label for="banco" class="form-label">Banco</label>
-                    <select class="form-select" name="banco" id="banco" required>
+                    <select class="form-select" name="banco" id="banco">
                         <option value="">Selecione o Banco</option>
                         @foreach ($bancos as $banco)
                             <option value="{{ $banco['code'] }}"
@@ -47,14 +50,14 @@
                 <div class="mb-3 col-md-6">
                     <label for="agencia" class="form-label">Agencia</label>
                     <input class="form-control" id="agencia" name="agencia" type="text"
-                        placeholder="Digite o número da agência" required
+                        placeholder="Digite o número da agência"
                         value="{{ old('agencia', $conta->agencia ?? '') }}">
                 </div>
 
                 <div class="mb-3 col-md-6">
                     <label for="conta" class="form-label">Número da Conta</label>
                     <input class="form-control" id="conta" name="conta" type="text"
-                        placeholder="Digite o número da conta" required value="{{ old('conta', $conta->conta ?? '') }}">
+                        placeholder="Digite o número da conta" value="{{ old('conta', $conta->conta ?? '') }}">
                 </div>
 
                 <div class="mb-3">

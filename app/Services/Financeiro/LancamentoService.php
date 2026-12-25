@@ -17,6 +17,13 @@ class LancamentoService
 {
     public function criar(array $dados): FinanceiroLancamento
     {
+        // Despesa no cartão de crédito vira compra na fatura (à vista ou parcelada)
+        if (($dados['tipo'] ?? null) === 'despesa' && !empty($dados['cartao_id'])
+            && \App\Models\FinanceiroFormaPagamento::whereKey($dados['forma_pagamento_id'] ?? 0)->value('codigo') === \App\Models\FinanceiroFormaPagamento::CARTAO_CREDITO) {
+            return app(CartaoService::class)->registrarCompra(\App\Models\FinanceiroCartao::findOrFail($dados['cartao_id']), $dados)->first();
+        }
+        unset($dados['cartao_id'], $dados['parcelas']);
+
         if (($dados['situacao'] ?? null) === 'pago') {
             $this->exigirMesAberto($dados['data_pagamento'] ?? null);
         }
@@ -29,10 +36,14 @@ class LancamentoService
     public function atualizar(FinanceiroLancamento $lancamento, array $dados): FinanceiroLancamento
     {
         $this->impedirAlteracaoDePagamento($lancamento);
+        if ($lancamento->noCartao()) {
+            // Na compra do cartão só muda a classificação e o texto; valor, data e forma vêm da compra
+            $dados = array_intersect_key($dados, array_flip(['categoria_id', 'descricao', 'observacao']));
+        }
         $this->exigirMesAberto($lancamento->data_pagamento);
 
         // Situação e data de pagamento só mudam por pagar()/reabrir()/cancelar()
-        unset($dados['situacao'], $dados['data_pagamento']);
+        unset($dados['situacao'], $dados['data_pagamento'], $dados['cartao_id'], $dados['parcelas']);
 
         $lancamento->update($this->prepararDados($dados));
 
@@ -44,12 +55,19 @@ class LancamentoService
         $this->impedirAlteracaoDePagamento($lancamento);
         $this->exigirMesAberto($lancamento->data_pagamento);
 
+        if ($lancamento->noCartao()) {
+            app(CartaoService::class)->excluirCompra($lancamento); // a compra inteira (todas as parcelas)
+
+            return;
+        }
+
         $lancamento->delete();
     }
 
     public function pagar(FinanceiroLancamento $lancamento, $dataPagamento): FinanceiroLancamento
     {
         $this->impedirAlteracaoDePagamento($lancamento, permitirBaixaDaFolha: true);
+        $this->impedirBaixaAvulsaDoCartao($lancamento);
 
         if ($lancamento->situacao === 'cancelado') {
             throw new DomainException('Um lançamento cancelado não pode ser pago.');
@@ -69,6 +87,7 @@ class LancamentoService
     public function reabrir(FinanceiroLancamento $lancamento): FinanceiroLancamento
     {
         $this->impedirAlteracaoDePagamento($lancamento, permitirBaixaDaFolha: true);
+        $this->impedirBaixaAvulsaDoCartao($lancamento);
         $this->exigirMesAberto($lancamento->data_pagamento);
 
         $lancamento->update(['situacao' => 'pendente', 'data_pagamento' => null]);
@@ -79,6 +98,7 @@ class LancamentoService
     public function cancelar(FinanceiroLancamento $lancamento): FinanceiroLancamento
     {
         $this->impedirAlteracaoDePagamento($lancamento);
+        $this->impedirBaixaAvulsaDoCartao($lancamento);
         $this->exigirMesAberto($lancamento->data_pagamento);
 
         $lancamento->update(['situacao' => 'cancelado', 'data_pagamento' => null]);
@@ -187,6 +207,14 @@ class LancamentoService
      * Lançamento gerado por pagamento ou pela folha não se altera pelo financeiro.
      * Exceção: dar ou desfazer a baixa do repasse em atraso da folha (quando o governo paga).
      */
+    /** Compra no cartão: paga-se (ou desfaz-se) pela fatura, não parcela por parcela */
+    private function impedirBaixaAvulsaDoCartao(FinanceiroLancamento $lancamento): void
+    {
+        if ($lancamento->noCartao()) {
+            throw new DomainException('Esta despesa é uma compra no cartão de crédito: ela é paga pela fatura (Financeiro → Cartões de crédito).');
+        }
+    }
+
     private function impedirAlteracaoDePagamento(FinanceiroLancamento $lancamento, bool $permitirBaixaDaFolha = false): void
     {
         if ($permitirBaixaDaFolha && $lancamento->origem === FinanceiroLancamento::ORIGEM_FOLHA && $lancamento->categoria_nome === 'Repasse em atraso (Governo do RN)') {

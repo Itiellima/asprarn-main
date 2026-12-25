@@ -53,11 +53,38 @@ class FinanceiroLancamento extends Model
         'observacao',
         'origem',
         'origem_id',
+        'forma_pagamento_id',
+        'cartao_id',
+        'fatura_id',
+        'compra_id',
+        'parcela',
+        'parcelas',
     ];
 
     public function categoria()
     {
         return $this->belongsTo(FinanceiroCategoria::class, 'categoria_id');
+    }
+
+    public function formaPagamento()
+    {
+        return $this->belongsTo(FinanceiroFormaPagamento::class, 'forma_pagamento_id');
+    }
+
+    public function cartao()
+    {
+        return $this->belongsTo(FinanceiroCartao::class, 'cartao_id');
+    }
+
+    public function fatura()
+    {
+        return $this->belongsTo(FinanceiroFatura::class, 'fatura_id');
+    }
+
+    /** Compra no cartão de crédito: paga-se pela fatura */
+    public function noCartao(): bool
+    {
+        return $this->fatura_id !== null;
     }
 
     public function conta()

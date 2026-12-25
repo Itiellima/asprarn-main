@@ -52,6 +52,18 @@
                             Contas Bancárias
                         </a>
 
+                        <a href="{{ route('financeiro.cartoes.index') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.cartoes*') ? 'active' : '' }}">
+                            Cartões de crédito
+                        </a>
+
+                        <a href="{{ route('financeiro.formas.index') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.formas*') ? 'active' : '' }}">
+                            Formas de pagamento
+                        </a>
+
                         <a href="{{ route('contas-a-pagar.index') }}"
                             class="list-group-item list-group-item-action
                             {{ request()->routeIs('contas-a-pagar*') ? 'active' : '' }}">

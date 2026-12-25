@@ -92,6 +92,17 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro']
 
     Route::get('/financeiro/extrato', [ExtratoController::class, 'index'])->name('financeiro.extrato');
 
+    // ---------- FORMAS DE PAGAMENTO E CARTÕES DE CRÉDITO (com fatura) ----------
+    Route::get('/financeiro/formas-de-pagamento', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'index'])->name('financeiro.formas.index');
+    Route::post('/financeiro/formas-de-pagamento', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'store'])->name('financeiro.formas.store');
+    Route::put('/financeiro/formas-de-pagamento/{forma}', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'update'])->name('financeiro.formas.update');
+    Route::get('/financeiro/cartoes', [\App\Http\Controllers\Financeiro\CartoesController::class, 'index'])->name('financeiro.cartoes.index');
+    Route::post('/financeiro/cartoes', [\App\Http\Controllers\Financeiro\CartoesController::class, 'store'])->name('financeiro.cartoes.store');
+    Route::put('/financeiro/cartoes/{cartao}', [\App\Http\Controllers\Financeiro\CartoesController::class, 'update'])->name('financeiro.cartoes.update');
+    Route::get('/financeiro/cartoes/faturas/{fatura}', [\App\Http\Controllers\Financeiro\CartoesController::class, 'fatura'])->name('financeiro.cartoes.fatura');
+    Route::post('/financeiro/cartoes/faturas/{fatura}/pagar', [\App\Http\Controllers\Financeiro\CartoesController::class, 'pagar'])->name('financeiro.cartoes.pagar');
+    Route::post('/financeiro/cartoes/faturas/{fatura}/reabrir', [\App\Http\Controllers\Financeiro\CartoesController::class, 'reabrir'])->name('financeiro.cartoes.reabrir');
+
     // ---------- COBRANÇAS AOS ASSOCIADOS (tipos e preços, lote, baixa, integração bancária) ----------
     Route::get('/financeiro/cobrancas', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'index'])->name('cobrancas.index');
     Route::post('/financeiro/cobrancas', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'store'])->name('cobrancas.store');
