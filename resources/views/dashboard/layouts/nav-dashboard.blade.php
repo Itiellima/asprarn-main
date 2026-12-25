@@ -31,6 +31,17 @@
                     <i class="bi bi-folder2-open me-1"></i> Meus protocolos
                 </a>
             </div>
+            {{-- Comunicados da ASPRA (editais, convocações, cartas): mostra quantos faltam dar ciência --}}
+            @php
+                $comunicadosPendentes = \App\Models\ProtocoloPublicacaoDestinatario::where('associado_id', auth()->user()->associado_id)->whereNull('ciente_em')
+                    ->whereHas('publicacao', fn ($q) => $q->whereNull('retirada_em'))->count();
+            @endphp
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('comunicados.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-megaphone me-1"></i> Comunicados
+                    @if ($comunicadosPendentes)<span class="badge bg-warning text-dark">{{ $comunicadosPendentes }}</span>@endif
+                </a>
+            </div>
         @endif
 
         {{-- Protocolo ASPRA: a caixa mostra quantos processos chegaram aos setores do usuário e ainda não foram recebidos --}}

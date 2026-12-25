@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProtocoloDocumento;
 use App\Models\ProtocoloDocumentoAssinatura;
 use App\Models\ProtocoloProcesso;
+use App\Models\User;
 use App\Services\Protocolo\ProtocoloService;
 use DomainException;
 use Illuminate\Http\Request;
@@ -23,7 +24,12 @@ class ProtocoloDocumentoController extends Controller
     {
         abort_unless($this->servico->podeVer($request->user(), $processo), 403);
 
-        return view('protocolo.documento-form', ['p' => $processo, 'doc' => null, 'especie' => $request->input('especie', 'despacho')]);
+        $tipo = \App\Models\ProtocoloTipoDocumento::where('grupo', 'interno')->where('ativo', true)->where('chave', $request->input('especie', 'despacho'))->first();
+        abort_unless($tipo, 404, 'Tipo de documento não encontrado ou desativado.');
+        $unidade = ProtocoloController::unidadeAtual($request, $this->servico, $processo);
+
+        return view('protocolo.documento-form', ['p' => $processo, 'doc' => null, 'especie' => $tipo->chave, 'tipo' => $tipo,
+            'modelo' => $tipo->modeloPreenchido($processo, $unidade, $request->user())]);
     }
 
     public function store(Request $request, ProtocoloProcesso $processo)
@@ -43,7 +49,8 @@ class ProtocoloDocumentoController extends Controller
     {
         abort_unless($this->servico->podeVer($request->user(), $documento->processo), 403);
 
-        return view('protocolo.documento-form', ['p' => $documento->processo, 'doc' => $documento, 'especie' => $documento->especie]);
+        return view('protocolo.documento-form', ['p' => $documento->processo, 'doc' => $documento, 'especie' => $documento->especie,
+            'tipo' => $documento->tipoDocumento, 'modelo' => null]);
     }
 
     public function update(Request $request, ProtocoloDocumento $documento)
@@ -74,6 +81,10 @@ class ProtocoloDocumentoController extends Controller
             'podeEditar' => $documento->rascunho() && $documento->assinaturas->isEmpty() && $unidade && $unidade->id === $documento->unidade_id
                 && $documento->processo->abertoEm()->whereKey($unidade->id)->exists(),
             'jaAssinou' => $documento->assinaturas->contains('user_id', $request->user()->id),
+            'equipe' => User::role(ProtocoloService::PERFIS_EQUIPE)->orderBy('name')->get(['id', 'name']),
+            'regionais' => \App\Models\Regional::orderBy('nome')->get(['id', 'nome']),
+            'podePublicar' => app(\App\Services\Protocolo\FerramentasService::class)->podePublicar($request->user()),
+            'jaDeuCiencia' => $documento->ciencias()->where('user_id', $request->user()->id)->exists(),
         ]);
     }
 
@@ -97,6 +108,7 @@ class ProtocoloDocumentoController extends Controller
         $dados = $request->validate([
             'arquivo' => ['required', 'file', 'max:10240'],
             'titulo' => ['required', 'string', 'max:200'],
+            'tipo' => ['nullable', 'string', Rule::exists('protocolo_tipos_documento', 'chave')->where('grupo', 'externo')],
             'visivel_interessado' => ['nullable', 'boolean'],
         ], [
             'arquivo.required' => 'Escolha o arquivo.',
@@ -106,7 +118,7 @@ class ProtocoloDocumentoController extends Controller
         ]);
 
         return $this->executar(fn () => $this->servico->juntarExterno($request->user(), $processo, $this->unidade($request, $processo), $request->file('arquivo'),
-            $dados['titulo'], (bool) ($dados['visivel_interessado'] ?? false)), 'Documento juntado ao processo.');
+            $dados['titulo'], (bool) ($dados['visivel_interessado'] ?? false), $dados['tipo'] ?? null), 'Documento juntado ao processo.');
     }
 
     public function arquivo(Request $request, ProtocoloDocumento $documento)
@@ -153,7 +165,7 @@ class ProtocoloDocumentoController extends Controller
     private function validar(Request $request, bool $novo): array
     {
         return $request->validate([
-            'especie' => [$novo ? 'required' : 'nullable', Rule::in(array_keys(ProtocoloDocumento::ESPECIES_INTERNAS))],
+            'especie' => [$novo ? 'required' : 'nullable', Rule::exists('protocolo_tipos_documento', 'chave')->where('grupo', 'interno')],
             'titulo' => ['required', 'string', 'max:200'],
             'conteudo' => ['required', 'string', 'max:60000'],
             'visivel_interessado' => ['nullable', 'boolean'],

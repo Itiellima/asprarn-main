@@ -24,7 +24,39 @@ class ProtocoloConfigController extends Controller
             'tipos' => ProtocoloTipo::with('unidadeInicial')->orderBy('nome')->get(),
             'equipe' => $this->equipe()->with('roles:id,name', 'unidadesProtocolo:protocolo_unidades.id')->orderBy('name')->get(['users.id', 'users.name']),
             'regionais' => Regional::orderBy('nome')->get(['id', 'nome']),
+            'tiposDocumento' => \App\Models\ProtocoloTipoDocumento::orderBy('grupo')->orderBy('ordem')->orderBy('nome')->get(),
         ]);
+    }
+
+    /** Tipos de documento (Ofício, Edital, Comprovante...): nome, grupo, modelo do texto; a chave nasce do nome e não muda */
+    public function salvarTipoDocumento(Request $request, ?\App\Models\ProtocoloTipoDocumento $tipoDocumento = null)
+    {
+        $dados = $request->validate([
+            'nome' => ['required', 'string', 'max:80'],
+            'grupo' => [$tipoDocumento ? 'nullable' : 'required', Rule::in(array_keys(\App\Models\ProtocoloTipoDocumento::GRUPOS))],
+            'modelo' => ['nullable', 'string', 'max:60000'],
+            'publicavel' => ['nullable', 'boolean'],
+            'ativo' => ['nullable', 'boolean'],
+            'ordem' => ['nullable', 'integer', 'min:0', 'max:9999'],
+        ], ['nome.required' => 'Dê um nome ao tipo de documento.']);
+        $dados['modelo'] = filled($dados['modelo'] ?? null) ? \App\Support\HtmlSeguro::limpar($dados['modelo']) : null;
+        $dados['publicavel'] = (bool) ($dados['publicavel'] ?? false);
+        $dados['ativo'] = (bool) ($dados['ativo'] ?? !$tipoDocumento);
+        $dados['ordem'] = $dados['ordem'] ?? 500;
+
+        if ($tipoDocumento) {
+            unset($dados['grupo']);
+            $tipoDocumento->update($dados);
+        } else {
+            $base = ($dados['grupo'] === 'externo' ? 'ext_' : '') . mb_substr(\Illuminate\Support\Str::slug($dados['nome'], '_'), 0, 14);
+            $chave = $base;
+            for ($i = 2; \App\Models\ProtocoloTipoDocumento::where('chave', $chave)->exists(); $i++) {
+                $chave = mb_substr($base, 0, 17) . '_' . $i;
+            }
+            \App\Models\ProtocoloTipoDocumento::create($dados + ['chave' => $chave]);
+        }
+
+        return back()->with('success', 'Tipo de documento salvo.')->withFragment('tipos-documento');
     }
 
     /**

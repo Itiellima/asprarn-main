@@ -20,6 +20,16 @@
                 <div class="text-muted">{{ $p->tipo->nome }} · {{ $p->assunto }}</div>
             </div>
             <div class="text-end">
+                <div class="d-flex gap-1 justify-content-end mb-1">
+                    @unless ($jaDeuCiencia)
+                        <form method="POST" action="{{ route('protocolo.ciencia', $p) }}">@csrf
+                            <button class="btn btn-sm btn-outline-success" title="Registra que você tomou conhecimento do processo"><i class="bi bi-check2-circle"></i> Dar ciência</button></form>
+                    @endunless
+                    <form method="POST" action="{{ route('protocolo.acompanhar', $p) }}">@csrf
+                        <button class="btn btn-sm {{ $acompanha ? 'btn-warning' : 'btn-outline-warning' }}" title="Acompanhamento especial: o processo fica na sua lista, mesmo fora da caixa">
+                            <i class="bi {{ $acompanha ? 'bi-star-fill' : 'bi-star' }}"></i> {{ $acompanha ? 'Acompanhando' : 'Acompanhar' }}</button></form>
+                    <a href="#" class="btn btn-sm btn-outline-secondary" onclick="window.print(); return false;" title="Imprimir a página do processo"><i class="bi bi-printer"></i></a>
+                </div>
                 <span class="badge fs-6 bg-{{ $p->statusCor() }}">{{ $p->statusDescricao() }}</span>
                 <div class="small mt-1">
                     <i class="bi {{ $p->nivel_acesso === 'sigiloso' ? 'bi-lock-fill text-danger' : ($p->nivel_acesso === 'restrito' ? 'bi-lock' : 'bi-unlock') }}"></i>
@@ -45,6 +55,25 @@
             </div>
         </div>
 
+        @if ($p->anexadoA)
+            <div class="alert alert-dark small d-flex justify-content-between align-items-center gap-2">
+                <span><i class="bi bi-link-45deg"></i> Este processo está <strong>anexado</strong> ao processo
+                    <a href="{{ route('protocolo.show', $p->anexadoA) }}" class="alert-link">{{ $p->anexadoA->numero }}</a> e tramita dentro dele.</span>
+                @hasanyrole('presidente|presidente_deliberativo')
+                    <details class="small"><summary>Desanexar</summary>
+                        <form method="POST" action="{{ route('protocolo.desanexar', $p) }}" class="mt-1 d-flex gap-1">@csrf
+                            <input name="motivo" class="form-control form-control-sm" required minlength="5" placeholder="Motivo"><button class="btn btn-sm btn-outline-light">Desanexar</button></form>
+                    </details>
+                @endhasanyrole
+            </div>
+        @endif
+
+        @if ($anotacao)
+            <div class="alert {{ $anotacao->prioridade ? 'alert-danger' : 'alert-warning' }} small py-2"><i class="bi bi-sticky"></i>
+                <strong>Anotação do setor {{ $unidade?->sigla }}:</strong> {{ $anotacao->texto }}
+                <span class="text-muted">({{ $anotacao->autor?->name }}, {{ $anotacao->updated_at->format('d/m H:i') }})</span></div>
+        @endif
+
         @if ($abertoAqui && !$pivotAqui->recebido_em)
             <form action="{{ route('protocolo.receber', $p) }}" method="POST" class="alert alert-primary d-flex justify-content-between align-items-center">
                 @csrf
@@ -61,10 +90,15 @@
                         @if ($abertoAqui && $p->emTramitacao())
                             <div class="dropdown">
                                 <button class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-file-earmark-plus"></i> Incluir documento</button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    @foreach (\App\Models\ProtocoloDocumento::ESPECIES_INTERNAS as $chave => $rotulo)
-                                        <li><a class="dropdown-item" href="{{ route('protocolo.documentos.create', [$p, 'especie' => $chave]) }}">{{ $rotulo }}</a></li>
+                                <ul class="dropdown-menu dropdown-menu-end" style="max-height: 420px; overflow-y: auto">
+                                    @foreach (\App\Models\ProtocoloTipoDocumento::internos() as $td)
+                                        <li><a class="dropdown-item" href="{{ route('protocolo.documentos.create', [$p, 'especie' => $td->chave]) }}">{{ $td->nome }}
+                                            @if ($td->publicavel)<i class="bi bi-megaphone text-muted small" title="Pode ser publicado para os associados"></i>@endif</a></li>
                                     @endforeach
+                                    @hasanyrole('presidente|presidente_deliberativo|admin')
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li><a class="dropdown-item small text-muted" href="{{ route('protocolo.config') }}#tipos-documento"><i class="bi bi-gear"></i> Cadastrar outros tipos</a></li>
+                                    @endhasanyrole
                                 </ul>
                             </div>
                         @endif
@@ -97,8 +131,11 @@
                                 <summary><i class="bi bi-paperclip"></i> Juntar documento externo (PDF ou imagem)</summary>
                                 <form action="{{ route('protocolo.documentos.juntar', $p) }}" method="POST" enctype="multipart/form-data" class="row g-2 small">
                                     @csrf
-                                    <div class="col-md-6"><input name="titulo" class="form-control form-control-sm" placeholder="Nome do documento (ex.: Ofício nº 12/2026 da PM)" required></div>
-                                    <div class="col-md-6"><input type="file" name="arquivo" accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm" required><div class="form-text">PDF, JPG ou PNG, até 10 MB.</div></div>
+                                    <div class="col-md-4"><select name="tipo" class="form-select form-select-sm">
+                                        @foreach (\App\Models\ProtocoloTipoDocumento::externos() as $te)<option value="{{ $te->chave }}">{{ $te->nome }}</option>@endforeach
+                                    </select></div>
+                                    <div class="col-md-8"><input name="titulo" class="form-control form-control-sm" placeholder="Nome do documento (ex.: Ofício nº 12/2026 da PM)" required></div>
+                                    <div class="col-md-8"><input type="file" name="arquivo" accept="application/pdf,image/jpeg,image/png" class="form-control form-control-sm" required><div class="form-text">PDF, JPG ou PNG, até 10 MB.</div></div>
                                     <div class="col-md-8"><label><input type="checkbox" name="visivel_interessado" value="1"> O interessado pode ver</label></div>
                                     <div class="col-md-4 text-end"><button class="btn btn-sm btn-outline-primary">Juntar</button></div>
                                 </form>
@@ -106,6 +143,75 @@
                         </div>
                     @endif
                 </div>
+
+                {{-- Processos anexados (tramitam dentro deste) --}}
+                @if ($p->anexados->isNotEmpty())
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header"><strong><i class="bi bi-link-45deg"></i> Processos anexados</strong></div>
+                        @foreach ($p->anexados as $ax)
+                            <div class="card-body border-bottom small py-2">
+                                <a href="{{ route('protocolo.show', $ax) }}" class="fw-semibold">{{ $ax->numero }}</a> · {{ $ax->tipo?->nome }} · {{ $ax->assunto }}
+                                <ul class="mb-0 mt-1">
+                                    @foreach ($ax->documentos as $axd)
+                                        <li class="{{ $axd->cancelado() ? 'text-decoration-line-through text-muted' : '' }}"><a href="{{ route('protocolo.documentos.show', $axd) }}">{{ $axd->especieDescricao() }} – {{ $axd->titulo }}</a>
+                                            <span class="text-muted">nº {{ $axd->numeroDocumento() }}</span></li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                {{-- Relacionados (consulta) --}}
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header"><strong><i class="bi bi-diagram-3"></i> Processos relacionados</strong></div>
+                    <ul class="list-group list-group-flush small">
+                        @forelse ($relacionados as $r)
+                            <li class="list-group-item d-flex justify-content-between gap-2">
+                                <span><a href="{{ route('protocolo.show', $r->outro) }}">{{ $r->outro->numero }}</a> · {{ $r->outro->tipo?->nome }} · {{ $r->outro->assunto }}
+                                    @if ($r->motivo)<span class="d-block text-muted">{{ $r->motivo }}</span>@endif</span>
+                                <form method="POST" action="{{ route('protocolo.relacionamentos.desfazer', $r) }}" onsubmit="return confirm('Desfazer o relacionamento?')">@csrf
+                                    <button class="btn btn-link btn-sm p-0 text-danger">desfazer</button></form>
+                            </li>
+                        @empty
+                            <li class="list-group-item text-muted">Nenhum processo relacionado.</li>
+                        @endforelse
+                    </ul>
+                    <div class="card-body border-top">
+                        <form method="POST" action="{{ route('protocolo.relacionar', $p) }}" class="row g-2 small">@csrf
+                            <div class="col-md-4"><input name="numero" class="form-control form-control-sm" placeholder="Nº do processo (ex.: 12/2026)" required></div>
+                            <div class="col-md-6"><input name="motivo" class="form-control form-control-sm" maxlength="500" placeholder="Por que se relacionam (opcional)"></div>
+                            <div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Relacionar</button></div>
+                        </form>
+                    </div>
+                </div>
+
+                {{-- Publicações para os associados feitas a partir deste processo --}}
+                @if ($p->publicacoes->isNotEmpty())
+                    <div class="card shadow-sm mb-4 border-primary">
+                        <div class="card-header bg-primary text-white"><strong><i class="bi bi-megaphone"></i> Publicações para os associados</strong></div>
+                        <ul class="list-group list-group-flush small">
+                            @foreach ($p->publicacoes as $pub)
+                                <li class="list-group-item"><a href="{{ route('protocolo.publicacoes.show', $pub) }}">{{ $pub->titulo }}</a>
+                                    <span class="text-muted">· {{ $pub->publicado_em->format('d/m/Y') }} · {{ $pub->total_destinatarios }} associado(s)</span>
+                                    @if ($pub->retirada_em)<span class="badge bg-secondary">retirada</span>@endif</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                {{-- Ciências --}}
+                @php $cienciasProc = $p->ciencias->whereNull('documento_id'); @endphp
+                @if ($cienciasProc->isNotEmpty())
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-header"><strong><i class="bi bi-check2-circle"></i> Ciência no processo</strong></div>
+                        <div class="card-body small">
+                            @foreach ($cienciasProc as $c)
+                                <span class="badge bg-light text-dark border mb-1">{{ $c->usuario?->name }}@if ($c->unidade) ({{ $c->unidade->sigla }})@endif · {{ $c->created_at->format('d/m H:i') }}</span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <div class="col-lg-5">
@@ -167,6 +273,18 @@
                             @else
                                 <form action="{{ route('protocolo.retomar', $p) }}" method="POST" class="mb-2">@csrf<button class="btn btn-outline-primary btn-sm w-100">Retomar o processo</button></form>
                             @endif
+                            @if (!$p->anexado_a_id)
+                                <details class="acao">
+                                    <summary><i class="bi bi-link-45deg"></i> Anexar outro processo a este</summary>
+                                    <form action="{{ route('protocolo.anexar', $p) }}" method="POST" onsubmit="return confirm('Anexar? O outro processo sai das caixas e passa a tramitar dentro deste. Só a Presidência desanexa.')">
+                                        @csrf
+                                        <input name="numero" class="form-control form-control-sm mb-2" required placeholder="Nº do processo a anexar (ex.: 15/2026)">
+                                        <input name="motivo" class="form-control form-control-sm mb-2" maxlength="500" placeholder="Motivo (ex.: mesmo assunto e mesmo interessado)">
+                                        <button class="btn btn-outline-dark btn-sm w-100">Anexar</button>
+                                        <div class="text-muted mt-1">O outro processo também precisa estar aberto no seu setor.</div>
+                                    </form>
+                                </details>
+                            @endif
                             <details class="acao">
                                 <summary><i class="bi bi-shield-lock"></i> Nível de acesso</summary>
                                 <form action="{{ route('protocolo.nivel', $p) }}" method="POST" class="d-flex gap-2">
@@ -194,6 +312,26 @@
                             @endif
                         </div>
                     </div>
+                @endif
+
+                @if ($unidade && (auth()->user()->unidadesProtocolo()->whereKey($unidade->id)->exists()))
+                    <div class="card shadow-sm mb-4">
+                        <div class="card-body small">
+                            <details class="acao mb-0" @if ($anotacao) open @endif>
+                                <summary><i class="bi bi-sticky"></i> Anotação do setor {{ $unidade->sigla }} <span class="text-muted fw-normal">(só o setor vê)</span></summary>
+                                <form action="{{ route('protocolo.anotar', $p) }}" method="POST">
+                                    @csrf
+                                    <textarea name="texto" rows="2" maxlength="2000" class="form-control form-control-sm mb-2" placeholder="Lembrete interno do setor sobre este processo">{{ $anotacao?->texto }}</textarea>
+                                    <label class="d-block mb-2"><input type="hidden" name="prioridade" value="0"><input type="checkbox" name="prioridade" value="1" @checked($anotacao?->prioridade)> Prioridade</label>
+                                    <button class="btn btn-outline-secondary btn-sm w-100">Salvar anotação</button>
+                                    <div class="text-muted mt-1">Deixe em branco e salve para apagar.</div>
+                                </form>
+                            </details>
+                        </div>
+                    </div>
+                @endif
+
+                @if ($abertoAqui && $p->emTramitacao())
                 @elseif ($podeReabrir)
                     <div class="card shadow-sm mb-4">
                         <div class="card-body small">

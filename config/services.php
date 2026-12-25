@@ -42,6 +42,8 @@ return [
         'webhook_protocolo' => env('N8N_WEBHOOK_PROTOCOLO'),
         // Webhook do n8n que envia as mensagens do Atendimento por WhatsApp (recebe instancia, numero, mensagem)
         'webhook_whatsapp' => env('N8N_WEBHOOK_WHATSAPP'),
+        // Webhook do n8n que avisa os associados das publicações do Protocolo (recebe canal email|whatsapp, nome, email, numero, instancia, titulo, mensagem, link)
+        'webhook_comunicado' => env('N8N_WEBHOOK_COMUNICADO'),
     ],
 
     'instagram' => [

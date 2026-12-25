@@ -163,5 +163,50 @@
             </div>
         </div>
         <p class="small text-muted mt-2">"Setor inicial" é para onde vão os pedidos que o associado abre por aquele tipo. Sem setor inicial, vão para o setor que "recebe os pedidos dos associados".</p>
+
+        <h5 class="mt-5" id="tipos-documento">Tipos de documento</h5>
+        <p class="small text-muted">Os <strong>escritos no sistema</strong> aparecem em "Incluir documento" e começam pelo modelo. No modelo, estes campos são preenchidos sozinhos:
+            [NUMERO_PROCESSO], [INTERESSADO], [ASSUNTO], [SETOR], [USUARIO], [DATA], [DATA_EXTENSO] e [ANO].
+            Os de <strong>arquivo juntado</strong> aparecem ao juntar PDF ou imagem. Tipo desativado não aparece mais, mas os documentos já feitos continuam.</p>
+        <div class="card shadow-sm">
+            <div class="list-group list-group-flush small">
+                @foreach ($tiposDocumento as $td)
+                    <details class="list-group-item">
+                        <summary class="d-flex justify-content-between align-items-center gap-2" style="cursor:pointer">
+                            <span>{{ $td->nome }} <span class="text-muted">· {{ \App\Models\ProtocoloTipoDocumento::GRUPOS[$td->grupo] ?? $td->grupo }}</span>
+                                @if ($td->publicavel)<i class="bi bi-megaphone text-primary" title="Costuma ser publicado para os associados"></i>@endif</span>
+                            @unless ($td->ativo)<span class="badge bg-secondary">desativado</span>@endunless
+                        </summary>
+                        <form action="{{ route('protocolo.config.tipodoc.update', $td) }}" method="POST" class="row g-2 mt-2">
+                            @csrf @method('PUT')
+                            <div class="col-md-6"><label class="form-label small">Nome</label><input name="nome" class="form-control form-control-sm" value="{{ $td->nome }}" required maxlength="80"></div>
+                            <div class="col-md-2"><label class="form-label small">Ordem</label><input type="number" name="ordem" class="form-control form-control-sm" value="{{ $td->ordem }}" min="0"></div>
+                            <div class="col-md-4 d-flex align-items-end gap-3">
+                                <label><input type="hidden" name="ativo" value="0"><input type="checkbox" name="ativo" value="1" @checked($td->ativo)> Ativo</label>
+                                @if ($td->grupo === 'interno')<label><input type="hidden" name="publicavel" value="0"><input type="checkbox" name="publicavel" value="1" @checked($td->publicavel)> Para publicar</label>@endif
+                            </div>
+                            @if ($td->grupo === 'interno')
+                                <div class="col-12"><label class="form-label small">Modelo (HTML simples: &lt;p&gt;, &lt;strong&gt;, &lt;ol&gt;...)</label>
+                                    <textarea name="modelo" rows="5" class="form-control form-control-sm font-monospace">{{ $td->modelo }}</textarea></div>
+                            @endif
+                            <div class="col-12 text-end"><button class="btn btn-sm btn-outline-primary">Salvar</button></div>
+                        </form>
+                    </details>
+                @endforeach
+            </div>
+            <div class="card-body border-top">
+                <form action="{{ route('protocolo.config.tipodoc.store') }}" method="POST" class="row g-2 small">
+                    @csrf
+                    <div class="col-12"><strong>Novo tipo de documento</strong></div>
+                    <div class="col-md-5"><input name="nome" class="form-control form-control-sm" required maxlength="80" placeholder="Ex.: Termo de adesão"></div>
+                    <div class="col-md-4"><select name="grupo" class="form-select form-select-sm">
+                        @foreach (\App\Models\ProtocoloTipoDocumento::GRUPOS as $g => $rotulo)<option value="{{ $g }}">{{ $rotulo }}</option>@endforeach
+                    </select></div>
+                    <div class="col-md-3 d-flex align-items-center"><label><input type="checkbox" name="publicavel" value="1"> Para publicar aos associados</label></div>
+                    <div class="col-12"><textarea name="modelo" rows="3" class="form-control form-control-sm font-monospace" placeholder="Modelo do texto (opcional), ex.: <p>Processo nº [NUMERO_PROCESSO]</p><p>...</p>"></textarea></div>
+                    <div class="col-12 text-end"><button class="btn btn-sm btn-primary">Criar tipo</button></div>
+                </form>
+            </div>
+        </div>
     </div>
 @endsection

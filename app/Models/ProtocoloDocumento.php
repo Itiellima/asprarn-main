@@ -62,9 +62,43 @@ class ProtocoloDocumento extends Model
         return $this->hasMany(ProtocoloDocumentoAssinatura::class, 'documento_id')->orderBy('assinado_em');
     }
 
+    public function pedidosAssinatura(): HasMany
+    {
+        return $this->hasMany(ProtocoloAssinaturaPedido::class, 'documento_id')->latest('id');
+    }
+
+    public function ciencias(): HasMany
+    {
+        return $this->hasMany(ProtocoloCiencia::class, 'documento_id')->latest('id');
+    }
+
+    public function publicacoes(): HasMany
+    {
+        return $this->hasMany(ProtocoloPublicacao::class, 'documento_id')->latest('id');
+    }
+
+    public function tipoDocumento(): BelongsTo
+    {
+        return $this->belongsTo(ProtocoloTipoDocumento::class, 'especie', 'chave');
+    }
+
+    /** Conteúdo pronto para exibir: HTML limpo (documento com formatação) ou texto com quebras de linha (antigos) */
+    public function conteudoHtml(): string
+    {
+        return $this->formato === 'html'
+            ? \App\Support\HtmlSeguro::limpar($this->conteudo)
+            : nl2br(e((string) $this->conteudo));
+    }
+
     public function externo(): bool
     {
         return $this->arquivo !== null;
+    }
+
+    /** Documento externo com tipo (Comprovante, Procuração...) mostra o tipo; o antigo "externo" continua igual */
+    public function tipoExternoDescricao(): ?string
+    {
+        return $this->externo() && $this->especie !== 'externo' ? ProtocoloTipoDocumento::nomeDe($this->especie) : null;
     }
 
     public function rascunho(): bool
@@ -79,7 +113,11 @@ class ProtocoloDocumento extends Model
 
     public function especieDescricao(): string
     {
-        return $this->externo() ? 'Documento externo' : (self::ESPECIES_INTERNAS[$this->especie] ?? ucfirst($this->especie));
+        if ($this->especie === 'externo') {
+            return 'Documento externo';
+        }
+
+        return ProtocoloTipoDocumento::nomeDe($this->especie) ?? self::ESPECIES_INTERNAS[$this->especie] ?? ucfirst((string) $this->especie);
     }
 
     public function statusDescricao(): string

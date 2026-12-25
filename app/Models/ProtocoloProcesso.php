@@ -36,6 +36,7 @@ class ProtocoloProcesso extends Model
         'sobrestado' => ['Sobrestado', 'warning'],
         'concluido' => ['Concluído', 'success'],
         'arquivado' => ['Arquivado', 'secondary'],
+        'anexado' => ['Anexado', 'dark'],
     ];
 
     public function tipo(): BelongsTo
@@ -83,6 +84,42 @@ class ProtocoloProcesso extends Model
     public function andamentos(): HasMany
     {
         return $this->hasMany(ProtocoloAndamento::class, 'processo_id')->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    /** Processo principal, quando este foi anexado a outro */
+    public function anexadoA(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'anexado_a_id');
+    }
+
+    /** Processos anexados a este (tramitam dentro dele) */
+    public function anexados(): HasMany
+    {
+        return $this->hasMany(self::class, 'anexado_a_id')->orderBy('id');
+    }
+
+    /** Relacionamentos ativos nos dois sentidos (só "relacionado"; a anexação usa anexado_a_id) */
+    public function relacionados(): \Illuminate\Support\Collection
+    {
+        $rels = ProtocoloRelacionamento::ativos()->where('tipo', 'relacionado')
+            ->where(fn ($q) => $q->where('processo_id', $this->id)->orWhere('relacionado_id', $this->id))
+            ->with(['processo.tipo', 'relacionado.tipo', 'autor:id,name'])->latest('id')->get();
+
+        return $rels->map(function ($r) {
+            $r->outro = $r->processo_id === $this->id ? $r->relacionado : $r->processo;
+
+            return $r;
+        });
+    }
+
+    public function ciencias(): HasMany
+    {
+        return $this->hasMany(ProtocoloCiencia::class, 'processo_id')->latest('id');
+    }
+
+    public function publicacoes(): HasMany
+    {
+        return $this->hasMany(ProtocoloPublicacao::class, 'processo_id')->latest('id');
     }
 
     public function nomeInteressado(): ?string

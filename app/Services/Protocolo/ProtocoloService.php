@@ -79,6 +79,16 @@ class ProtocoloService
     {
         $minhas = $user->unidadesProtocolo()->pluck('protocolo_unidades.id');
 
+        // Quem recebeu pedido de assinatura de um documento do processo pode abri-lo (como o bloco de assinatura do SEI)
+        if (\App\Models\ProtocoloAssinaturaPedido::where('user_id', $user->id)->whereNull('cancelado_em')
+            ->whereHas('documento', fn ($q) => $q->where('processo_id', $p->id))->exists()) {
+            return true;
+        }
+        // Processo anexado: vale o acesso ao principal
+        if ($p->anexado_a_id && $p->anexadoA && $this->podeVer($user, $p->anexadoA)) {
+            return true;
+        }
+
         return match ($p->nivel_acesso) {
             'publico' => $this->ehEquipe($user),
             'restrito' => $user->hasAnyRole(self::GESTORES) || $p->tramitou()->whereIn('protocolo_unidades.id', $minhas)->exists(),
@@ -197,15 +207,17 @@ class ProtocoloService
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
 
-        if (!array_key_exists($dados['especie'], ProtocoloDocumento::ESPECIES_INTERNAS)) {
-            throw new DomainException('Espécie de documento inválida.');
+        if (!\App\Models\ProtocoloTipoDocumento::where('chave', $dados['especie'])->where('grupo', 'interno')->where('ativo', true)->exists()) {
+            throw new DomainException('Tipo de documento inválido ou desativado.');
         }
 
         $doc = $p->documentos()->create([
             'ordem' => $this->proximaOrdem($p),
             'especie' => $dados['especie'],
             'titulo' => $dados['titulo'],
-            'conteudo' => $dados['conteudo'],
+            // Editor com formatação: guarda só o HTML permitido (negrito, listas, tabela...)
+            'conteudo' => \App\Support\HtmlSeguro::limpar($dados['conteudo']),
+            'formato' => 'html',
             'unidade_id' => $unidade->id,
             'autor_id' => $user->id,
             'visivel_interessado' => (bool) ($dados['visivel_interessado'] ?? false),
@@ -226,7 +238,8 @@ class ProtocoloService
 
         $doc->update([
             'titulo' => $dados['titulo'],
-            'conteudo' => $dados['conteudo'],
+            'conteudo' => \App\Support\HtmlSeguro::limpar($dados['conteudo']),
+            'formato' => 'html',
             'visivel_interessado' => (bool) ($dados['visivel_interessado'] ?? false),
         ]);
     }
@@ -243,7 +256,7 @@ class ProtocoloService
     }
 
     /** Assinatura com senha. Depois da primeira assinatura o texto fica travado; outras pessoas podem assinar também. */
-    public function assinar(User $user, ProtocoloDocumento $doc, string $senha, ?string $cargo): ProtocoloDocumentoAssinatura
+    public function assinar(User $user, ProtocoloDocumento $doc, string $senha, ?string $cargo, bool $senhaJaConferida = false): ProtocoloDocumentoAssinatura
     {
         if ($doc->cancelado() || $doc->externo()) {
             throw new DomainException('Este documento não recebe assinatura no sistema.');
@@ -257,7 +270,9 @@ class ProtocoloService
         if ($doc->assinaturas()->where('user_id', $user->id)->exists()) {
             throw new DomainException('Você já assinou este documento.');
         }
-        $this->conferirSenha($user, $senha);
+        if (!$senhaJaConferida) {
+            $this->conferirSenha($user, $senha);
+        }
 
         return DB::transaction(function () use ($user, $doc, $cargo) {
             $assinatura = $doc->assinaturas()->create([
@@ -274,6 +289,9 @@ class ProtocoloService
                 $doc->forceFill(['status' => 'assinado', 'finalizado_em' => now(), 'hash' => $doc->hashConteudo()])->save();
             }
 
+            // Pedido de assinatura para esta pessoa (lista "Para assinar") fica atendido
+            \App\Models\ProtocoloAssinaturaPedido::where('documento_id', $doc->id)->where('user_id', $user->id)->pendentes()->update(['atendido_em' => now()]);
+
             $this->andamento($doc->processo, 'documento_assinado', "Documento {$doc->numeroDocumento()} ({$doc->especieDescricao()}: {$doc->titulo}) assinado por {$user->name}"
                 . ($cargo ? ", {$cargo}" : '') . '.', $user, null, null, $doc->visivel_interessado);
 
@@ -282,13 +300,16 @@ class ProtocoloService
     }
 
     /** Documento de fora (PDF ou imagem) juntado ao processo */
-    public function juntarExterno(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, UploadedFile $arquivo, string $titulo, bool $visivel): ProtocoloDocumento
+    public function juntarExterno(User $user, ProtocoloProcesso $p, ProtocoloUnidade $unidade, UploadedFile $arquivo, string $titulo, bool $visivel, ?string $tipo = null): ProtocoloDocumento
     {
         $this->exigirAbertoNaUnidade($user, $p, $unidade);
         $this->exigirArquivo($arquivo);
+        if ($tipo && !\App\Models\ProtocoloTipoDocumento::where('chave', $tipo)->where('grupo', 'externo')->exists()) {
+            throw new DomainException('Tipo de documento externo inválido.');
+        }
 
-        return DB::transaction(function () use ($user, $p, $unidade, $arquivo, $titulo, $visivel) {
-            $doc = $this->guardarExterno($p, $arquivo, $titulo, $unidade, $user, $visivel, false);
+        return DB::transaction(function () use ($user, $p, $unidade, $arquivo, $titulo, $visivel, $tipo) {
+            $doc = $this->guardarExterno($p, $arquivo, $titulo, $unidade, $user, $visivel, false, $tipo);
             $this->andamento($p, 'documento_juntado', "Juntado o documento externo {$doc->numeroDocumento()} ({$titulo}).", $user, $unidade, null, $visivel);
 
             return $doc;
@@ -618,7 +639,7 @@ class ProtocoloService
         }
     }
 
-    private function guardarExterno(ProtocoloProcesso $p, UploadedFile $arquivo, string $titulo, ?ProtocoloUnidade $unidade, User $user, bool $visivel, bool $doInteressado): ProtocoloDocumento
+    private function guardarExterno(ProtocoloProcesso $p, UploadedFile $arquivo, string $titulo, ?ProtocoloUnidade $unidade, User $user, bool $visivel, bool $doInteressado, ?string $tipo = null): ProtocoloDocumento
     {
         $conteudo = $arquivo->get();
         $mime = $this->tipoReal($arquivo);
@@ -628,7 +649,7 @@ class ProtocoloService
 
         return $p->documentos()->create([
             'ordem' => $this->proximaOrdem($p),
-            'especie' => 'externo',
+            'especie' => $tipo ?: 'externo',
             'titulo' => $titulo,
             'arquivo' => $caminho,
             'arquivo_nome' => mb_substr($arquivo->getClientOriginalName(), 0, 200),

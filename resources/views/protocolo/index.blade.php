@@ -11,7 +11,10 @@
                 <h3 class="mb-1">Protocolo ASPRA</h3>
                 <p class="text-muted small mb-0">Processos e documentos da associação. Cada setor tem a sua caixa; o histórico de tudo fica no processo.</p>
             </div>
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('protocolo.paraAssinar') }}" class="btn btn-outline-success"><i class="bi bi-pen me-1"></i> Para assinar
+                    @if ($paraAssinar)<span class="badge bg-success">{{ $paraAssinar }}</span>@endif</a>
+                <a href="{{ route('protocolo.index', ['aba' => 'acompanhamento']) }}" class="btn btn-outline-warning"><i class="bi bi-star me-1"></i> Acompanhamento especial</a>
                 @hasanyrole('presidente|presidente_deliberativo|admin')
                     <a href="{{ route('protocolo.config') }}" class="btn btn-outline-secondary"><i class="bi bi-gear me-1"></i> Configurar</a>
                 @endhasanyrole
@@ -54,6 +57,10 @@
             </div>
         </div>
 
+        @if ($listaTitulo)
+            <h5 class="mb-2"><i class="bi bi-star-fill text-warning"></i> {{ $listaTitulo }} <small class="text-muted fw-normal">– processos que você marcou com a estrela</small></h5>
+        @endif
+
         @if ($aba !== 'pesquisa' && $presidencia)
             <p class="small text-muted mb-2"><i class="bi bi-shield-check"></i> O Presidente Executivo supervisiona todos os órgãos e fiscaliza a Diretoria Executiva (Estatuto, art. 33, "e" e "f"): por isso vê todos os processos, inclusive os sigilosos.
                 <a href="{{ route('protocolo.index', ['aba' => 'pesquisa']) }}">Ver também os concluídos</a>.</p>
@@ -88,6 +95,9 @@
                                     <a href="{{ route('protocolo.show', $p) }}">{{ $p->numero }}</a>
                                     @if ($p->nivel_acesso !== 'publico')
                                         <i class="bi {{ $p->nivel_acesso === 'sigiloso' ? 'bi-lock-fill text-danger' : 'bi-lock text-muted' }}" title="{{ $p->nivelDescricao() }}"></i>
+                                    @endif
+                                    @if ($anotacoes->has($p->id))
+                                        <i class="bi bi-sticky-fill {{ $anotacoes[$p->id] ? 'text-danger' : 'text-warning' }}" title="Tem anotação do setor"></i>
                                     @endif
                                     <div><span class="badge bg-{{ $p->statusCor() }}">{{ $p->statusDescricao() }}</span>
                                         @if ($p->aguardando_interessado)<span class="badge bg-warning text-dark">aguardando interessado</span>@endif</div>

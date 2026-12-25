@@ -69,7 +69,14 @@ class ProtocoloController extends Controller
         }
         $request->session()->put('protocolo_visao', $visao);
 
-        if ($request->filled('q') || $aba === 'pesquisa') {
+        if ($aba === 'acompanhamento') {
+            // Acompanhamento especial: processos que a pessoa marcou com a estrela, estejam onde estiverem
+            $ids = \Illuminate\Support\Facades\DB::table('protocolo_acompanhamentos')->where('user_id', $user->id)->pluck('processo_id');
+            $processos = $this->servico->visiveis($user)->with('tipo', 'interessado:id,nome', 'abertoEm')
+                ->whereIn('protocolo_processos.id', $ids)->latest('updated_at')->paginate(25)->withQueryString();
+            $listaTitulo = 'Acompanhamento especial';
+            $aba = 'pesquisa';
+        } elseif ($request->filled('q') || $aba === 'pesquisa') {
             $termo = trim((string) $request->q);
             $processos = $this->servico->visiveis($user)
                 ->with('tipo', 'interessado:id,nome', 'abertoEm')
@@ -122,6 +129,9 @@ class ProtocoloController extends Controller
             'processos' => $processos,
             'aba' => $aba,
             'contagem' => $contagem,
+            'listaTitulo' => $listaTitulo ?? null,
+            'paraAssinar' => app(\App\Services\Protocolo\FerramentasService::class)->paraAssinar($user)->count(),
+            'anotacoes' => $unidade ? \App\Models\ProtocoloAnotacao::where('unidade_id', $unidade->id)->pluck('prioridade', 'processo_id') : collect(),
         ]);
     }
 
@@ -195,7 +205,8 @@ class ProtocoloController extends Controller
         abort_unless($this->servico->podeVer($user, $processo), 403, 'Você não tem acesso a este processo.');
 
         $processo->load('tipo', 'interessado:id,nome,cpf', 'unidadeGeradora', 'autor:id,name', 'abertoEm', 'tramitou',
-            'documentos.assinaturas', 'documentos.unidade', 'documentos.autor:id,name', 'andamentos', 'credenciados:id,name');
+            'documentos.assinaturas', 'documentos.unidade', 'documentos.autor:id,name', 'andamentos', 'credenciados:id,name',
+            'anexadoA', 'anexados.tipo', 'anexados.documentos', 'publicacoes', 'ciencias.usuario:id,name', 'ciencias.unidade:id,sigla');
 
         $unidade = self::unidadeAtual($request, $this->servico, $processo);
         $abertoAqui = $unidade && $processo->abertoEm->contains('id', $unidade->id);
@@ -208,6 +219,11 @@ class ProtocoloController extends Controller
             'podeReabrir' => $unidade && !$abertoAqui && $processo->tramitou->contains('id', $unidade->id),
             'destinos' => ProtocoloUnidade::where('ativa', true)->when($unidade, fn ($q) => $q->whereKeyNot($unidade->id))->orderBy('sigla')->get(),
             'usuarios' => $processo->nivel_acesso === 'sigiloso' ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            // Ferramentas no estilo do SEI
+            'relacionados' => $processo->relacionados(),
+            'jaDeuCiencia' => $processo->ciencias->whereNull('documento_id')->contains('user_id', $user->id),
+            'acompanha' => app(\App\Services\Protocolo\FerramentasService::class)->acompanha($user, $processo),
+            'anotacao' => $unidade ? \App\Models\ProtocoloAnotacao::with('autor:id,name')->where('processo_id', $processo->id)->where('unidade_id', $unidade->id)->first() : null,
         ]);
     }
 
