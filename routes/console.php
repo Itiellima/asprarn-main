@@ -24,3 +24,9 @@ Illuminate\Support\Facades\Schedule::call(fn () => app(App\Services\Protocolo\Se
 
 // Jurídico: dados públicos dos processos pelo CNJ (DataJud), de madrugada
 Illuminate\Support\Facades\Schedule::command('juridico:atualizar-processos')->dailyAt('03:20')->withoutOverlapping()->onOneServer();
+
+// Acerta na hora os setores pelo cargo na Diretoria e o perfil de setor (a rotina diária faz isso às 00:10)
+Illuminate\Support\Facades\Artisan::command('aspra:sincronizar-setores', function () {
+    $n = app(App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar();
+    $this->info("Setores pelo cargo sincronizados ({$n} alteração(ões)).");
+})->purpose('Sincroniza os setores do Protocolo com os cargos da Diretoria');
