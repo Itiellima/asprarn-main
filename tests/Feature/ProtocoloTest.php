@@ -112,6 +112,19 @@ class ProtocoloTest extends TestCase
         $this->assertSame("000001/{$ano}", $this->abrir()->numero);
     }
 
+    public function test_comando_limpa_a_auditoria_dos_testes(): void
+    {
+        $this->abrir(); // gera auditoria
+        app(\App\Services\AuditoriaService::class)->registrar('login', [], $this->atendente);
+        $this->assertGreaterThan(0, \App\Models\Auditoria::count());
+        $this->artisan('aspra:limpar-auditoria-de-teste')
+            ->expectsConfirmation('Apagar DEFINITIVAMENTE esses registros de teste? Não há como desfazer.', 'yes')->assertSuccessful();
+        $this->assertSame(1, \App\Models\Auditoria::count());
+        $this->assertSame('auditoria_iniciada', \App\Models\Auditoria::first()->evento);
+        $this->expectException(\LogicException::class);
+        \App\Models\Auditoria::first()->delete(); // pelo sistema continua proibido apagar
+    }
+
     public function test_documento_interno_rascunho_assinatura_e_cancelamento(): void
     {
         $p = $this->abrir();

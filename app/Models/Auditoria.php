@@ -48,6 +48,7 @@ class Auditoria extends Model
         'acessou_dados' => ['Consultou dados (Jurídico)', 'info'],
         'baixou' => ['Baixou documento', 'dark'],
         'gerou_peca' => ['Gerou peça (Jurídico)', 'primary'],
+        'auditoria_iniciada' => ['Início da auditoria oficial (testes apagados)', 'dark'],
     ];
 
     protected $guarded = ['id'];
