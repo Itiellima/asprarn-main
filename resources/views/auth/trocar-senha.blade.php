@@ -14,6 +14,13 @@
         <form method="POST" action="{{ route('senha.trocar.salvar') }}">
             @csrf
 
+            @if (!empty($pedirEmail))
+                <div class="mb-4">
+                    <x-label for="email" value="Seu e-mail (para recuperar a senha se esquecer)" />
+                    <x-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" autocomplete="email" />
+                    <p class="mt-1 text-xs text-gray-600">Opcional, mas recomendado. Você continua podendo entrar com o seu CPF.</p>
+                </div>
+            @endif
             <div>
                 <x-label for="password" value="Nova senha" />
                 <x-input id="password" class="block mt-1 w-full" type="password" name="password" required autofocus autocomplete="new-password" />

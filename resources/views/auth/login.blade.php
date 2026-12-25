@@ -28,8 +28,9 @@
             @csrf
 
             <div>
-                <x-label for="email" value="{{ __('Email') }}" />
-                <x-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email', session('primeiro_acesso'))" required autofocus autocomplete="username" />
+                <x-label for="email" value="E-mail ou CPF" />
+                <x-input id="email" class="block mt-1 w-full" type="text" name="email" :value="old('email', session('primeiro_acesso'))" required autofocus autocomplete="username" />
+                <p class="mt-1 text-xs text-gray-600"><strong>Primeiro acesso?</strong> Digite o seu CPF aqui e também na senha. Em seguida você cria a sua senha.</p>
             </div>
 
             <div class="mt-4">

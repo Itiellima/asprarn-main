@@ -66,7 +66,9 @@
     .ac-opcoes button{font-size:.78rem}
     .ac-rodape{display:flex;gap:6px;padding:8px;border-top:1px solid var(--bs-border-color)}
     .ac-novo{padding:8px}
-    .ac-azul{background:#0a499c;color:#fff}.ac-azul:hover{background:#083b7d;color:#fff}
+    .ac-azul{background:#0a499c;color:#fff}
+    /* No celular, o botão vira só o ícone para não cobrir o conteúdo */
+    @media (max-width: 576px){#aspra-chat-botao{padding:0;width:54px;height:54px;border-radius:50%;font-size:1.4rem;left:14px;bottom:14px}#aspra-chat-botao span{display:none}#aspra-chat-janela{left:8px;bottom:76px;max-width:calc(100vw - 16px)}}.ac-azul:hover{background:#083b7d;color:#fff}
 </style>
 <script>
 (function () {
