@@ -62,7 +62,7 @@ class AtendimentoService
             ]);
             $conversa->update(['ultima_mensagem_em' => now()]);
 
-            if ($conversa->status === 'robo') {
+            if ($conversa->status === 'robo' || ($conversa->etapa && $conversa->status === 'fila')) {
                 $this->robo($conversa, $nova, trim((string) ($dados['texto'] ?? '')));
             }
 
@@ -94,6 +94,8 @@ class AtendimentoService
                     'nome_contato' => mb_substr((string) ($dados['nome'] ?? ($user?->name ?? 'Visitante')), 0, 120),
                     'email_contato' => $dados['email'] ?? $user?->email, 'user_id' => $user?->id, 'cpf_contato' => $cpf,
                     'associado_id' => $associadoId,
+                    'chamar_de' => ($chamar = trim((string) ($dados['chamar_de'] ?? ''))) !== '' ? mb_substr(mb_convert_case($chamar, MB_CASE_TITLE), 0, 60)
+                        : ($associadoId ? Associado::withoutGlobalScopes()->whereKey($associadoId)->value('chamar_de') : null),
                     'status' => 'robo', 'ultima_mensagem_em' => now(),
                 ]);
             }
@@ -115,21 +117,39 @@ class AtendimentoService
     {
         $canal = $conversa->canal;
         $filas = $canal->filas()->where('ativa', true)->get();
+        $abertura = $nova ? $this->saudacao($conversa) : null;
 
-        // Número com um setor só (ex.: Plantão Jurídico): vai direto para a fila
+        // Número com um setor só (ex.: Plantão Jurídico, urgência): entra na fila na hora e a identificação vem enquanto espera
         if ($filas->count() === 1) {
             if ($nova) {
-                $this->falarComoRobo($conversa, $this->saudacao($conversa) . "\nVocê está falando com o setor *{$filas->first()->nome}*.");
+                $this->falarComoRobo($conversa, $abertura . "\nVocê está falando com o setor *{$filas->first()->nome}*.");
+                $this->porNaFila($conversa, $filas->first());
+                if ($conversa->etapa) {
+                    $this->falarComoRobo($conversa, 'Enquanto a equipe não responde: ' . lcfirst(self::PERGUNTAS[$conversa->etapa]));
+                }
+            } elseif ($conversa->etapa && $this->identificar($conversa, false, $texto)) {
+                $this->falarComoRobo($conversa, "Obrigado, {$conversa->chamar_de}! Seus dados já estão com a equipe.");
+            } elseif ($conversa->status === 'robo') {
+                $this->porNaFila($conversa, $filas->first());
             }
-            $this->porNaFila($conversa, $filas->first());
 
             return;
+        }
+
+        // Antes do menu: nome completo e CPF de quem não foi reconhecido, e como prefere ser chamado(a)
+        if ($conversa->etapa) {
+            if (!$this->identificar($conversa, $nova, $texto)) {
+                return;
+            }
+            $nova = true; // identificação concluída: agora mostra o menu (sem repetir a saudação)
+            $texto = '';
+            $abertura = 'Obrigado, ' . $conversa->chamar_de . '!';
         }
 
         $escolhida = ctype_digit($texto) ? $filas->first(fn ($f) => (int) $f->pivot->opcao === (int) $texto) : null;
 
         if ($nova || !$escolhida) {
-            $this->falarComoRobo($conversa, ($nova ? $this->saudacao($conversa) : 'Não entendi a opção. ') . "\n" . $this->menu($filas));
+            $this->falarComoRobo($conversa, ($nova ? $abertura : 'Não entendi a opção. ') . "\n" . $this->menu($filas));
 
             return;
         }
@@ -147,12 +167,101 @@ class AtendimentoService
         $this->falarComoRobo($conversa, $texto);
     }
 
+    /**
+     * Identificação pelo robô (uma pergunta por vez). Devolve true quando terminou.
+     * nome → cpf → chamar. O CPF pode ser pulado com 0 (ex.: urgência), e depois de 3 tentativas erradas segue sem ele.
+     */
+    private function identificar(Conversa $c, bool $nova, string $texto): bool
+    {
+        $perguntas = self::PERGUNTAS;
+        if ($nova) {
+            $this->falarComoRobo($c, $this->saudacao($c) . "\n" . $perguntas[$c->etapa]);
+
+            return false;
+        }
+
+        switch ($c->etapa) {
+            case 'nome':
+                $nome = trim(preg_replace('/\s+/', ' ', $texto));
+                if (mb_strlen($nome) < 5 || !str_contains($nome, ' ') || preg_match('/\d/', $nome)) {
+                    $this->falarComoRobo($c, 'Por favor, escreva o seu *nome completo* (nome e sobrenome).');
+
+                    return false;
+                }
+                $c->update(['nome_contato' => mb_substr(mb_convert_case($nome, MB_CASE_TITLE), 0, 120), 'etapa' => 'cpf']);
+                $this->falarComoRobo($c, $perguntas['cpf']);
+
+                return false;
+
+            case 'cpf':
+                $cpf = preg_replace('/\D/', '', $texto);
+                if ($cpf === '0') {
+                    $c->update(['etapa' => 'chamar']);
+                    $this->falarComoRobo($c, 'Tudo bem. ' . $perguntas['chamar']);
+
+                    return false;
+                }
+                if (!\App\Helpers\CpfHelper::validar($cpf)) {
+                    $c->increment('tentativas_cpf');
+                    if ($c->tentativas_cpf >= 3) {
+                        $c->update(['etapa' => 'chamar']);
+                        $this->falarComoRobo($c, 'Não consegui conferir o CPF, mas a equipe confirma com você. ' . $perguntas['chamar']);
+                    } else {
+                        $this->falarComoRobo($c, 'Esse CPF não confere. Digite de novo, só os números (ou responda *0* para pular).');
+                    }
+
+                    return false;
+                }
+                $associado = Associado::withoutGlobalScopes()->where('cpf', $cpf)->first();
+                $c->update(['cpf_contato' => $cpf, 'associado_id' => $associado?->id ?? $c->associado_id,
+                    'etapa' => $associado?->chamar_de ? null : 'chamar', 'chamar_de' => $associado?->chamar_de]);
+                if ($associado?->chamar_de) {
+                    return true;
+                }
+                $this->falarComoRobo($c, ($associado ? 'Encontrei o seu cadastro de associado(a). ' : 'Não encontrei esse CPF entre os associados, mas tudo bem: a equipe vai atender você. ') . $perguntas['chamar']);
+
+                return false;
+
+            default: // chamar
+                $chamar = trim(mb_substr(preg_replace("/[^\\p{L}\\p{M} .'-]/u", '', $texto), 0, 60));
+                if (mb_strlen($chamar) < 2) {
+                    $this->falarComoRobo($c, $perguntas['chamar']);
+
+                    return false;
+                }
+                $chamar = mb_convert_case($chamar, MB_CASE_TITLE);
+                $c->update(['chamar_de' => $chamar, 'etapa' => null]);
+                $c->unsetRelation('associado');
+                if ($c->associado && !$c->associado->chamar_de) {
+                    $c->associado->forceFill(['chamar_de' => $chamar])->saveQuietly();
+                }
+
+                return true;
+        }
+    }
+
+    private const PERGUNTAS = [
+        'nome' => 'Para a equipe saber com quem está falando, qual é o seu *nome completo*?',
+        'cpf' => 'Agora informe o seu *CPF* (só os números). Se preferir não informar agora, responda *0*.',
+        'chamar' => 'Como você prefere ser chamado(a)?',
+    ];
+
+    /** Etapa inicial da identificação: só pergunta o que o sistema ainda não sabe */
+    private function etapaInicial(?Associado $a): ?string
+    {
+        if (!$a) {
+            return 'nome';
+        }
+
+        return $a->chamar_de ? null : 'chamar';
+    }
+
     public function saudacao(Conversa $conversa): string
     {
         if ($conversa->canal->boas_vindas) {
             return $conversa->canal->boas_vindas;
         }
-        $nome = $conversa->associado ? mb_convert_case(explode(' ', trim($conversa->associado->nome))[0], MB_CASE_TITLE) : null;
+        $nome = $conversa->chamar_de ?: ($conversa->associado ? mb_convert_case(explode(' ', trim($conversa->associado->nome))[0], MB_CASE_TITLE) : null);
 
         return 'Olá' . ($nome ? ", {$nome}" : '') . '! Aqui é o *atendimento automático* da ASPRA PM/RN: você está falando com um sistema, não com uma pessoa.';
     }
@@ -313,10 +422,13 @@ class AtendimentoService
         $ano = (int) now()->year;
         $seq = (int) Conversa::where('ano', $ano)->lockForUpdate()->max('sequencial') + 1;
 
+        $associado = $this->associadoPeloTelefone($telefone);
+
         return Conversa::create([
             'ano' => $ano, 'sequencial' => $seq, 'numero' => sprintf('ATD-%06d/%d', $seq, $ano),
             'canal_id' => $canal->id, 'telefone' => $telefone, 'nome_contato' => $nome ? mb_substr($nome, 0, 120) : null,
-            'associado_id' => $this->associadoPeloTelefone($telefone)?->id, 'status' => 'robo', 'ultima_mensagem_em' => now(),
+            'associado_id' => $associado?->id, 'chamar_de' => $associado?->chamar_de, 'etapa' => $this->etapaInicial($associado),
+            'status' => 'robo', 'ultima_mensagem_em' => now(),
         ]);
     }
 

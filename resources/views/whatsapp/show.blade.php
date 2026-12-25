@@ -10,6 +10,7 @@
             <div>
                 <div class="small"><a href="{{ route('atendimento.index') }}">Atendimento WhatsApp</a> / {{ $c->numero }}</div>
                 <h4 class="mb-0">{{ $c->associado?->nome ?? $c->nome_contato ?? $c->telefoneFormatado() }}</h4>
+                @if ($c->chamar_de)<div class="small"><i class="bi bi-chat-heart"></i> Prefere ser chamado(a) de <b>{{ $c->chamar_de }}</b></div>@endif
                 <div class="small text-muted">{{ $c->telefoneFormatado() }} · número {{ $c->canal->nome }}{{ $c->fila ? ' · setor ' . $c->fila->nome : '' }}{{ $c->atendente ? ' · com ' . $c->atendente->name : '' }}</div>
             </div>
             <span class="badge bg-{{ $c->statusCor() }} fs-6">{{ $c->statusDescricao() }}</span>

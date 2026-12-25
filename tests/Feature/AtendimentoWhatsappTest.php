@@ -46,7 +46,8 @@ class AtendimentoWhatsappTest extends TestCase
     public function test_robo_se_apresenta_como_sistema_mostra_menu_e_poe_na_fila(): void
     {
         Queue::fake();
-        $a = Associado::forceCreate(['nome' => 'JOSÉ DA SILVA', 'cpf' => '11122233344']);
+        // Associado que já disse como prefere ser chamado: vai direto ao menu
+        $a = Associado::forceCreate(['nome' => 'JOSÉ DA SILVA', 'cpf' => '11122233344', 'chamar_de' => 'José']);
         $a->contato()->create(['tel_celular' => '(84) 9 9999-0000']);
 
         $this->entrada(['texto' => 'Bom dia', 'id' => 'msg1'])->assertOk()->assertJson(['status' => 'ok']);
@@ -80,6 +81,9 @@ class AtendimentoWhatsappTest extends TestCase
     {
         Queue::fake();
         $this->entrada(['texto' => 'Oi', 'id' => 'a1']);
+        $this->entrada(['texto' => 'Maria das Dores', 'id' => 'a1n']);
+        $this->entrada(['texto' => '0', 'id' => 'a1c']);
+        $this->entrada(['texto' => 'Dona Maria', 'id' => 'a1d']);
         $this->entrada(['texto' => '2', 'id' => 'a2']);
         $c = Conversa::firstOrFail();
 
@@ -121,6 +125,43 @@ class AtendimentoWhatsappTest extends TestCase
         $this->assertSame('robo', Conversa::latest('id')->first()->status);
     }
 
+    public function test_numero_desconhecido_robo_pede_nome_cpf_e_como_prefere_ser_chamado(): void
+    {
+        Queue::fake();
+        $a = Associado::forceCreate(['nome' => 'JOÃO PEREIRA', 'cpf' => '52998224725']); // celular não cadastrado
+        $this->entrada(['texto' => 'Boa tarde', 'id' => 'i1']);
+        $c = Conversa::firstOrFail();
+        $ultima = fn () => $c->mensagens()->where('direcao', 'saida')->reorder('id', 'desc')->value('texto');
+        $this->assertSame('nome', $c->fresh()->etapa);
+        $this->assertStringContainsString('sistema, não com uma pessoa', $ultima());
+        $this->assertStringContainsString('nome completo', $ultima());
+
+        $this->entrada(['texto' => 'João', 'id' => 'i2']); // só o primeiro nome: pede de novo
+        $this->assertSame('nome', $c->fresh()->etapa);
+        $this->entrada(['texto' => 'joão pereira', 'id' => 'i3']);
+        $this->assertSame('João Pereira', $c->fresh()->nome_contato);
+        $this->assertStringContainsString('CPF', $ultima());
+
+        $this->entrada(['texto' => '123.456.789-00', 'id' => 'i4']); // CPF errado
+        $this->assertStringContainsString('não confere', $ultima());
+        $this->entrada(['texto' => '529.982.247-25', 'id' => 'i5']);
+        $c->refresh();
+        $this->assertSame($a->id, $c->associado_id);
+        $this->assertStringContainsString('Encontrei o seu cadastro', $ultima());
+        $this->assertStringContainsString('chamado(a)', $ultima());
+
+        $this->entrada(['texto' => 'Sargento Pereira', 'id' => 'i6']);
+        $c->refresh();
+        $this->assertNull($c->etapa);
+        $this->assertSame('Sargento Pereira', $c->chamar_de);
+        $this->assertSame('Sargento Pereira', $a->fresh()->chamar_de, 'fica na ficha para a próxima vez');
+        $this->assertStringContainsString('Obrigado, Sargento Pereira!', $ultima());
+        $this->assertStringContainsString('*2* – Financeiro', $ultima());
+
+        $this->entrada(['texto' => '2', 'id' => 'i7']);
+        $this->assertSame('fila', $c->fresh()->status);
+    }
+
     public function test_numero_com_um_setor_vai_direto_para_a_fila(): void
     {
         Queue::fake();
@@ -134,6 +175,11 @@ class AtendimentoWhatsappTest extends TestCase
         $this->assertSame('fila', $c->status);
         $this->assertSame($plantao->id, $c->fila_id);
         $this->assertSame('5584988887777', $c->telefone);
+        // Urgência: já está na fila, e o robô pede a identificação enquanto a equipe não responde
+        $this->assertSame('nome', $c->etapa);
+        $this->withHeaders(['x-api-key' => 'segredo'])->postJson('/api/whatsapp/entrada', ['instancia' => 'AspraPlantao', 'numero' => '84988887777', 'texto' => 'Carlos Alberto Souza', 'id' => 'p2']);
+        $this->assertSame('Carlos Alberto Souza', $c->fresh()->nome_contato);
+        $this->assertSame('fila', $c->fresh()->status);
     }
 
     public function test_envio_pelo_n8n_usa_a_instancia_do_numero(): void
