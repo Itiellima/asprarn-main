@@ -45,7 +45,7 @@ return new class extends Migration
             $t->timestamp('atendido_em')->nullable();
             $t->timestamp('cancelado_em')->nullable();
             $t->timestamps();
-            $t->index(['user_id', 'atendido_em', 'cancelado_em']);
+            $t->index(['user_id', 'atendido_em', 'cancelado_em'], 'prot_assin_pedidos_pendentes_index');
         });
 
         $this->criar('protocolo_publicacoes', function (Blueprint $t) {
@@ -75,7 +75,7 @@ return new class extends Migration
             $t->string('ciente_ip', 45)->nullable();
             $t->timestamp('email_em')->nullable();
             $t->timestamp('whatsapp_em')->nullable();
-            $t->unique(['publicacao_id', 'associado_id']);
+            $t->unique(['publicacao_id', 'associado_id'], 'prot_publ_dest_unique');
             $t->index(['associado_id', 'ciente_em']);
         });
 

@@ -34,6 +34,12 @@ class ImportarAcoesAntigas
 
         $n = 0;
         foreach ($acoes as $acao) {
+            // Data zerada (0000-00-00) no cadastro antigo é data não informada
+            foreach (['data_inicio', 'data_fim'] as $campo) {
+                if (str_starts_with((string) $acao->$campo, '0000')) {
+                    $acao->$campo = null;
+                }
+            }
             DB::transaction(function () use ($acao, $tipoId, &$n) {
                 $ano = (int) now()->format('Y');
                 $seq = (int) DB::table('jur_casos')->where('ano', $ano)->lockForUpdate()->max('sequencial') + 1;

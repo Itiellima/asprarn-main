@@ -20,7 +20,7 @@ return new class extends Migration
     {
         foreach (['atendimentos', 'acao_judicial', 'wpp_conversas'] as $tabela) {
             if (Schema::hasTable($tabela) && !Schema::hasColumn($tabela, 'caso_id')) {
-                Schema::table($tabela, fn (Blueprint $t) => $t->foreignId('caso_id')->nullable()->constrained('jur_casos')->nullOnDelete());
+                $this->semModoEstrito(fn () => Schema::table($tabela, fn (Blueprint $t) => $t->foreignId('caso_id')->nullable()->constrained('jur_casos')->nullOnDelete()));
             }
         }
 
@@ -53,6 +53,22 @@ return new class extends Migration
         }
         if (Schema::hasColumn('advogados', 'user_id')) {
             Schema::table('advogados', fn (Blueprint $t) => $t->dropConstrainedForeignId('user_id'));
+        }
+    }
+    /** Cadastros antigos têm datas 0000-00-00, que o modo estrito recusa ao recriar a tabela no ALTER */
+    private function semModoEstrito(callable $alteracoes): void
+    {
+        if (!in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $alteracoes();
+
+            return;
+        }
+        $modoAnterior = DB::selectOne('SELECT @@SESSION.sql_mode AS modo')->modo;
+        DB::statement("SET SESSION sql_mode = ''");
+        try {
+            $alteracoes();
+        } finally {
+            DB::statement('SET SESSION sql_mode = ?', [$modoAnterior]);
         }
     }
 };
