@@ -84,6 +84,22 @@
                             Folha de consignações
                         </a>
 
+                        <a href="{{ route('cobrancas.index') }}" class="list-group-item list-group-item-action {{ request()->routeIs('cobrancas.*') ? 'active' : '' }}">
+                            Cobranças aos associados
+                        </a>
+
+                        <a href="{{ route('financeiro.ofx.index') }}" class="list-group-item list-group-item-action {{ request()->routeIs('financeiro.ofx.*') ? 'active' : '' }}">
+                            Importar extrato (OFX)
+                        </a>
+
+                        <a href="{{ route('financeiro.exportar.index') }}" class="list-group-item list-group-item-action {{ request()->routeIs('financeiro.exportar.*', 'financeiro.importar-planilha.*') ? 'active' : '' }}">
+                            Exportar / importar (contador)
+                        </a>
+
+                        <a href="{{ route('financeiro.contador.config') }}" class="list-group-item list-group-item-action {{ request()->routeIs('financeiro.contador.*') ? 'active' : '' }}">
+                            Acesso do contador
+                        </a>
+
                     </div>
 
                 </div>

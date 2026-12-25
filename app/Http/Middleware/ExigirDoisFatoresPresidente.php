@@ -23,7 +23,8 @@ class ExigirDoisFatoresPresidente
         $perfisVotacao = (array) config('votacao.perfis_2fa', []);
         $exige = $user && ($user->autorizaSozinho()
             || ($perfisJuridico && $user->hasAnyRole($perfisJuridico))
-            || ($perfisVotacao && $user->hasAnyRole($perfisVotacao)));
+            || ($perfisVotacao && $user->hasAnyRole($perfisVotacao))
+            || $user->hasRole('contador'));
 
         if (!$exige || $user->two_factor_confirmed_at) {
             return $next($request);
@@ -42,6 +43,7 @@ class ExigirDoisFatoresPresidente
 
         $motivo = match (true) {
             $user->autorizaSozinho() => 'Como presidente, você autoriza as ações sensíveis do sistema.',
+            $user->hasRole('contador') => 'O acesso do contador mostra dados financeiros da ASPRA.',
             $perfisJuridico && $user->hasAnyRole($perfisJuridico) => 'Seu perfil no Jurídico dá acesso a dados sigilosos dos casos.',
             default => 'Seu perfil conduz as votações da ASPRA (zerésima, apuração).',
         };

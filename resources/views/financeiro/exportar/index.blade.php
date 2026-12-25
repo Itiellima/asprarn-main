@@ -1,0 +1,49 @@
+@extends('financeiro.components.layout')
+
+@section('financeiro-content-header')
+    Exportar e importar (contador)
+@endsection
+
+@section('financeiro-content')
+    @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
+    @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
+    @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
+
+    <form method="GET" class="card mb-3" id="form-exportar">
+        <div class="card-header bg-primary text-white"><strong>Exportar para o contador</strong></div>
+        <div class="card-body row g-2 small">
+            <div class="col-md-3"><label class="form-label">De</label><input type="date" name="de" class="form-control form-control-sm" value="{{ now()->subMonthNoOverflow()->startOfMonth()->toDateString() }}"></div>
+            <div class="col-md-3"><label class="form-label">Até</label><input type="date" name="ate" class="form-control form-control-sm" value="{{ now()->subMonthNoOverflow()->endOfMonth()->toDateString() }}"></div>
+            <div class="col-md-3"><label class="form-label">Conta (opcional)</label><select name="conta_id" class="form-select form-select-sm"><option value="">Todas</option>@foreach ($contas as $c)<option value="{{ $c->id }}">{{ $c->nome }}</option>@endforeach</select></div>
+            <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input type="hidden" name="nomes" value="0"><input class="form-check-input" type="checkbox" name="nomes" value="1" id="nomes" @checked($config->mostrar_nomes)><label class="form-check-label" for="nomes">Incluir nomes dos associados</label></div></div>
+            <div class="col-12 d-flex flex-wrap gap-2 mt-2">
+                @foreach (['pacote' => ['bi-file-zip', 'Pacote do mês (.zip com tudo)', 'btn-dark'], 'xlsx' => ['bi-file-earmark-excel', 'Excel (.xlsx)', 'btn-success'], 'csv' => ['bi-filetype-csv', 'CSV', 'btn-outline-success'], 'ofx' => ['bi-bank', 'OFX', 'btn-outline-primary'], 'pdf' => ['bi-file-earmark-pdf', 'Relatório (PDF)', 'btn-outline-danger']] as $f => [$ic, $rot, $cls])
+                    <button type="submit" formaction="{{ route('financeiro.exportar.baixar', $f) }}" @if ($f === 'pdf') formtarget="_blank" @endif class="btn btn-sm {{ $cls }}"><i class="bi {{ $ic }}"></i> {{ $rot }}</button>
+                @endforeach
+            </div>
+            <div class="text-muted">CPF nunca sai nas exportações. O relatório em PDF abre pronto para imprimir: escolha "Salvar como PDF". Cada exportação fica na auditoria.</div>
+        </div>
+    </form>
+
+    <div class="card" id="importar">
+        <div class="card-header"><strong>Importar planilha de lançamentos (Excel ou CSV)</strong></div>
+        <div class="card-body small">
+            <p class="mb-2">Colunas obrigatórias: <strong>data</strong>, <strong>descrição</strong>, <strong>valor</strong>. Opcionais: tipo (receita/despesa – sem ela, valor negativo é despesa), categoria, conta, situação (pago/pendente), vencimento. Para o extrato do banco, use <a href="{{ route('financeiro.ofx.index') }}">Importar extrato (OFX)</a>.</p>
+            <form method="POST" action="{{ route('financeiro.importar-planilha.ler') }}" enctype="multipart/form-data" class="d-flex gap-2">@csrf
+                <input type="file" name="arquivo" accept=".xlsx,.csv" class="form-control form-control-sm" required>
+                <button class="btn btn-sm btn-primary text-nowrap">Ler planilha</button>
+            </form>
+            @if ($previa)
+                <form method="POST" action="{{ route('financeiro.importar-planilha.gravar') }}" class="mt-3">@csrf
+                    <input type="hidden" name="chave" value="{{ session('previa_planilha') }}">
+                    <div class="table-responsive" style="max-height: 50vh"><table class="table table-sm small mb-2"><thead class="table-light"><tr><th><input type="checkbox" checked onclick="document.querySelectorAll('.lin').forEach(c => c.checked = this.checked)"></th><th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th>Situação</th><th class="text-end">Valor</th></tr></thead><tbody>
+                        @foreach ($previa as $i => $l)
+                            <tr><td><input type="checkbox" class="lin" name="linhas[]" value="{{ $i }}" checked></td><td>{{ \Carbon\Carbon::parse($l['data'])->format('d/m/Y') }}</td><td>{{ $l['tipo'] }}</td><td>{{ $l['descricao'] }}</td><td>{{ $l['categoria'] ?: '—' }}</td><td>{{ $l['conta'] ?: '—' }}</td><td>{{ $l['situacao'] }}</td><td class="text-end">{{ number_format($l['valor'], 2, ',', '.') }}</td></tr>
+                        @endforeach
+                    </tbody></table></div>
+                    <button class="btn btn-sm btn-success">Importar as linhas marcadas</button>
+                </form>
+            @endif
+        </div>
+    </div>
+@endsection

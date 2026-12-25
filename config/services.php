@@ -44,6 +44,14 @@ return [
         'webhook_whatsapp' => env('N8N_WEBHOOK_WHATSAPP'),
         // Webhook do n8n que avisa os associados das publicações do Protocolo (recebe canal email|whatsapp, nome, email, numero, instancia, titulo, mensagem, link)
         'webhook_comunicado' => env('N8N_WEBHOOK_COMUNICADO'),
+        // Webhook do n8n que registra/cancela cobranças no banco da ASPRA (provedor "Outro banco (pelo n8n)")
+        'webhook_cobranca' => env('N8N_WEBHOOK_COBRANCA'),
+    ],
+
+    // Cobranças pelo Asaas (Financeiro → Cobranças → Configurar). A chave começa com $ : no .env, use aspas simples.
+    'asaas' => [
+        'key' => env('ASAAS_API_KEY'),
+        'webhook_token' => env('ASAAS_WEBHOOK_TOKEN'),
     ],
 
     // Assistente de IA da equipe (Administração → Inteligência artificial). A chave fica só aqui, no .env.

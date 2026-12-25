@@ -75,6 +75,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'trocar_senha' => 'boolean',
+            'acesso_expira_em' => 'date',
         ];
     }
 

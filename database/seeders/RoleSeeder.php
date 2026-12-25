@@ -27,5 +27,6 @@ class RoleSeeder extends Seeder
         Role::firstOrCreate(['name' => 'comissao_eleitoral']);
         // Designado em processo (sindicância/PAD) que não é da equipe: entra no Protocolo só para os processos dele
         Role::firstOrCreate(['name' => 'comissao']);
+        Role::firstOrCreate(['name' => 'contador']);
     }
 }

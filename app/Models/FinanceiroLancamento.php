@@ -19,6 +19,9 @@ class FinanceiroLancamento extends Model
     public const ORIGEM_PAGAMENTO = 'pagamento';
     // Gerado pela confirmação da folha de consignações do governo (retenção, CPFs sem cadastro)
     public const ORIGEM_FOLHA = 'folha_consignacao';
+    // Importados do extrato do banco (OFX) ou de planilha
+    public const ORIGEM_OFX = 'ofx';
+    public const ORIGEM_PLANILHA = 'planilha';
 
     protected $table = 'financeiro_lancamentos';
 

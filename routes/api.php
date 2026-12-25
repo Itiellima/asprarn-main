@@ -40,3 +40,20 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::get('/mcp/{chave}', [App\Http\Controllers\Ia\McpController::class, 'get']);
     Route::post('/mcp/{chave}', [App\Http\Controllers\Ia\McpController::class, 'post']);
 });
+
+// Cobranças: aviso de pagamento do Asaas (header asaas-access-token = ASAAS_WEBHOOK_TOKEN)
+Route::post('/cobrancas/asaas', function (Illuminate\Http\Request $request) {
+    $token = (string) config('services.asaas.webhook_token');
+    abort_unless($token !== '' && hash_equals($token, (string) $request->header('asaas-access-token')), 401);
+    $r = app(App\Services\Cobranca\CobrancaService::class)->avisoAsaas($request->all());
+
+    return response()->json(['ok' => true, 'resultado' => $r]);
+})->middleware('throttle:300,1');
+
+// Cobranças: retorno de qualquer banco pelo n8n (x-api-key)
+Route::post('/cobrancas/retorno', function (Illuminate\Http\Request $request) {
+    $d = $request->validate(['numero' => ['nullable', 'string', 'max:20'], 'provedor_id' => ['nullable', 'string', 'max:120'],
+        'status' => ['nullable', 'in:paga,cancelada'], 'pago_em' => ['nullable', 'date'], 'valor_pago' => ['nullable', 'numeric'], 'forma' => ['nullable', 'in:pix,boleto,cartao,transferencia']]);
+
+    return response()->json(['ok' => true, 'resultado' => app(App\Services\Cobranca\CobrancaService::class)->retornoN8n($d)]);
+})->middleware([App\Http\Middleware\VerificarTokenN8n::class, 'throttle:300,1']);

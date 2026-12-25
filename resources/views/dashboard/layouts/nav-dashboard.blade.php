@@ -47,6 +47,15 @@
                     <i class="bi bi-file-earmark-text me-1"></i> Meus documentos
                 </a>
             </div>
+            @if (\Illuminate\Support\Facades\Schema::hasTable('cobranca_config') && \App\Models\CobrancaConfig::atual()->associado_ve)
+                @php $cobAbertas = \App\Models\Cobranca::where('associado_id', auth()->user()->associado_id)->where('status', 'pendente')->count(); @endphp
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <a href="{{ route('minhas-cobrancas.index') }}" class="btn btn-primary w-100">
+                        <i class="bi bi-cash-coin me-1"></i> Minhas cobranças
+                        @if ($cobAbertas)<span class="badge bg-warning text-dark">{{ $cobAbertas }}</span>@endif
+                    </a>
+                </div>
+            @endif
         @endif
 
         {{-- Assistente de IA e conector com o Claude: só para os perfis ligados em Administração → Inteligência artificial --}}
