@@ -43,7 +43,7 @@ Route::get('/verificar-assinatura/{codigo}', [\App\Http\Controllers\Financeiro\P
 
 // Chat do site: visitante ou associado logado conversa com a equipe (o token da conversa identifica o visitante)
 Route::prefix('chat')->name('chat.')->group(function () {
-    Route::post('/iniciar', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'iniciar'])->middleware('throttle:5,10')->name('iniciar');
+    Route::post('/iniciar', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'iniciar'])->middleware('throttle:20,10')->name('iniciar');
     Route::get('/{token}', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'mensagens'])->middleware('throttle:60,1')->name('mensagens');
     Route::post('/{token}', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'enviar'])->middleware('throttle:20,1')->name('enviar');
 });

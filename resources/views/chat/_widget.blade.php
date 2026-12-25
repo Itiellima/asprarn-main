@@ -83,6 +83,8 @@
     async function chamar(url, metodo, dados) {
         const r = await fetch(url, {method: metodo, headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf}, body: dados ? JSON.stringify(dados) : undefined, credentials: 'same-origin'});
         const j = await r.json().catch(() => ({}));
+        if (r.status === 429) throw new Error('Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo, ou use o WhatsApp da ASPRA.');
+        if (r.status === 419) throw new Error('A página ficou aberta muito tempo. Atualize a página e tente de novo.');
         if (!r.ok && r.status !== 409) throw new Error(j.erro || (j.errors ? Object.values(j.errors)[0][0] : 'Não foi possível falar com o servidor. Tente de novo.'));
         return j;
     }
