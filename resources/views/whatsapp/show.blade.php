@@ -50,9 +50,14 @@
                     <div class="fw-semibold mb-1">Associado</div>
                     @if ($c->associado)
                         <a href="{{ route('associado.show', $c->associado->id) }}" target="_blank">{{ $c->associado->nome }}</a>
+                        @if ($c->origem === 'site')<div class="small text-success"><i class="bi bi-check-circle"></i> {{ $c->user_id ? 'Identificado pelo login no sistema' : 'Identificado pelo CPF informado no chat' }}</div>@endif
                         <div class="text-muted">CPF {{ $c->associado->cpf }}{{ $c->associado->desfiliado_em ? ' · desfiliado em ' . $c->associado->desfiliado_em->format('d/m/Y') : '' }}</div>
                     @else
+                        @if ($c->origem === 'site' && $c->cpf_contato)
+                            <div class="text-muted mb-1">{{ $c->nome_contato }} informou o CPF {{ preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $c->cpf_contato) }}, que <b>não</b> está no cadastro de associados (pode ser visitante ou futuro associado).</div>
+                        @else
                         <div class="text-muted mb-1">Número não encontrado no cadastro (ou mais de um associado com ele). Pergunte o CPF e identifique:</div>
+                        @endif
                     @endif
                     @if ($c->aberta())
                         <form method="POST" action="{{ route('atendimento.vincular', $c) }}" class="d-flex gap-1 mt-1">@csrf

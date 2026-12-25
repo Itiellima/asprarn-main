@@ -87,7 +87,7 @@ class AvisosEChatDoSiteTest extends TestCase
         Queue::fake();
         $this->get('/')->assertOk()->assertSee('Fale com a ASPRA');
 
-        $r = $this->postJson(route('chat.iniciar'), ['nome' => 'Maria Visitante', 'email' => 'maria@ex.com', 'mensagem' => 'Quero me associar', 'aceite' => '1'])->assertOk();
+        $r = $this->postJson(route('chat.iniciar'), ['nome' => 'Maria Visitante', 'cpf' => '111.444.777-35', 'email' => 'maria@ex.com', 'mensagem' => 'Quero me associar', 'aceite' => '1'])->assertOk();
         $token = $r->json('token');
         $this->assertSame(48, strlen($token));
         $this->assertStringContainsString('sistema', $r->json('mensagens.1.texto'));
@@ -100,6 +100,8 @@ class AvisosEChatDoSiteTest extends TestCase
 
         $c = Conversa::where('token', $token)->firstOrFail();
         $this->assertSame('site', $c->origem);
+        $this->assertSame('11144477735', $c->cpf_contato);
+        $this->assertNull($c->associado_id); // CPF não é de associado
         $this->assertSame($fila->id, $c->fila_id);
 
         // A equipe atende pela tela de Atendimento: assume, responde e transfere
@@ -138,7 +140,14 @@ class AvisosEChatDoSiteTest extends TestCase
         auth()->logout();
 
         $this->postJson(route('chat.iniciar'), ['mensagem' => 'oi'])->assertStatus(422); // visitante precisa de nome e aceite
-        $this->postJson(route('chat.iniciar'), ['nome' => 'Bot', 'mensagem' => 'spam', 'aceite' => '1', 'website' => 'http://x'])->assertStatus(422);
+        // Visitante sem CPF ou com CPF inválido não começa
+        $this->postJson(route('chat.iniciar'), ['nome' => 'Fulano de Tal', 'mensagem' => 'oi', 'aceite' => '1'])->assertStatus(422)->assertJsonValidationErrors('cpf');
+        $this->postJson(route('chat.iniciar'), ['nome' => 'Fulano de Tal', 'cpf' => '123.456.789-00', 'mensagem' => 'oi', 'aceite' => '1'])->assertStatus(422)->assertJsonValidationErrors('cpf');
+        // Associado que não está logado é reconhecido pelo CPF, e o robô o chama pelo nome
+        $r = $this->postJson(route('chat.iniciar'), ['nome' => 'Cabo Beltrano', 'cpf' => '529.982.247-25', 'mensagem' => 'oi', 'aceite' => '1'])->assertOk();
+        $this->assertSame($this->a->id, Conversa::where('token', $r->json('token'))->value('associado_id'));
+        $this->assertStringContainsString('Olá, Cabo', $r->json('mensagens.1.texto'));
+        $this->postJson(route('chat.iniciar'), ['nome' => 'Bot Spam', 'cpf' => '111.444.777-35', 'mensagem' => 'spam', 'aceite' => '1', 'website' => 'http://x'])->assertStatus(422);
 
         $pres = User::factory()->create();
         $pres->assignRole('presidente');

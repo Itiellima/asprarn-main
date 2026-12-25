@@ -83,12 +83,17 @@ class AtendimentoService
                 $seq = (int) Conversa::where('ano', $ano)->lockForUpdate()->max('sequencial') + 1;
                 $user = $dados['user'] ?? null;
                 $telefone = $this->telefone((string) ($dados['telefone'] ?? ''));
+                // Logado: o sistema já sabe quem é. Visitante: o CPF informado identifica o associado, se for um
+                $cpf = $user ? null : (preg_replace('/\D/', '', (string) ($dados['cpf'] ?? '')) ?: null);
+                $associadoId = $user?->associado_id
+                    ?: ($cpf ? Associado::withoutGlobalScopes()->where('cpf', $cpf)->value('id') : null)
+                    ?: ($telefone ? $this->associadoPeloTelefone($telefone)?->id : null);
                 $conversa = Conversa::create([
                     'ano' => $ano, 'sequencial' => $seq, 'numero' => sprintf('ATD-%06d/%d', $seq, $ano), 'canal_id' => $canal->id,
                     'origem' => 'site', 'token' => \Illuminate\Support\Str::random(48), 'telefone' => $telefone ?: 'site',
                     'nome_contato' => mb_substr((string) ($dados['nome'] ?? ($user?->name ?? 'Visitante')), 0, 120),
-                    'email_contato' => $dados['email'] ?? $user?->email, 'user_id' => $user?->id,
-                    'associado_id' => $user?->associado_id ?: ($telefone ? $this->associadoPeloTelefone($telefone)?->id : null),
+                    'email_contato' => $dados['email'] ?? $user?->email, 'user_id' => $user?->id, 'cpf_contato' => $cpf,
+                    'associado_id' => $associadoId,
                     'status' => 'robo', 'ultima_mensagem_em' => now(),
                 ]);
             }

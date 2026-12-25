@@ -19,7 +19,8 @@
         <form id="ac-inicio" class="ac-corpo">
             <p class="small mb-2">Olá! Escreva sua dúvida. Primeiro um <b>sistema automático</b> pergunta o assunto; depois uma pessoa da equipe do setor continua a conversa, com o nome dela.</p>
             @guest
-                <input name="nome" class="form-control form-control-sm mb-2" placeholder="Seu nome" maxlength="120" required>
+                <input name="nome" class="form-control form-control-sm mb-2" placeholder="Seu nome completo" maxlength="120" required autocomplete="name">
+                <input name="cpf" class="form-control form-control-sm mb-2" placeholder="Seu CPF" maxlength="14" required inputmode="numeric" id="ac-cpf">
                 <input name="email" type="email" class="form-control form-control-sm mb-2" placeholder="E-mail (opcional)" maxlength="190">
                 <input name="telefone" class="form-control form-control-sm mb-2" placeholder="Celular com DDD (opcional)" maxlength="30">
             @endguest
@@ -27,7 +28,7 @@
             <textarea name="mensagem" class="form-control form-control-sm mb-2" rows="3" placeholder="Sua mensagem" maxlength="2000" required></textarea>
             @guest
                 <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="aceite" value="1" id="ac-aceite" required>
-                    <label class="form-check-label" for="ac-aceite">Li e concordo: meus dados são usados só para este atendimento, e a conversa fica registrada na ASPRA.</label></div>
+                    <label class="form-check-label" for="ac-aceite">Li e concordo: meu nome e CPF servem para a ASPRA me identificar; meus dados são usados só para este atendimento, e a conversa fica registrada na ASPRA.</label></div>
             @endguest
             <div class="text-danger small mb-2" id="ac-erro"></div>
             <button class="btn btn-sm w-100 ac-azul">Começar conversa</button>
@@ -130,6 +131,8 @@
             abrirConversa(); mostrar(e); vigiar();
         } catch (e) { $('ac-erro').textContent = e.message; }
     };
+    const cpf = $('ac-cpf');
+    if (cpf) cpf.oninput = () => { let d = cpf.value.replace(/\D/g, '').slice(0, 11); cpf.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); };
     $('ac-form').onsubmit = (ev) => { ev.preventDefault(); const i = ev.target.texto; const t = i.value.trim(); if (t) { i.value = ''; enviar(t); } };
     $('ac-recomecar').onclick = () => { token = null; ultimo = 0; $('ac-mensagens').innerHTML = ''; $('ac-conversa').hidden = true; $('ac-inicio').hidden = false; $('ac-inicio').reset(); };
 })();

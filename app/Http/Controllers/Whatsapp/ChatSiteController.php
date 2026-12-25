@@ -35,14 +35,15 @@ class ChatSiteController extends Controller
         }
         $user = $r->user();
         $d = $r->validate([
-            'nome' => [$user ? 'nullable' : 'required', 'string', 'max:120'],
+            'nome' => [$user ? 'nullable' : 'required', 'string', 'min:3', 'max:120'],
+            'cpf' => [$user ? 'nullable' : 'required', 'string', 'max:14', new \App\Rules\CpfValido()],
             'email' => ['nullable', 'email', 'max:190'],
             'telefone' => ['nullable', 'string', 'max:30'],
             'mensagem' => ['required', 'string', 'max:2000'],
             'aceite' => [$user ? 'nullable' : 'accepted'],
-        ], ['nome.required' => 'Diga seu nome.', 'mensagem.required' => 'Escreva sua mensagem.', 'aceite.accepted' => 'Para conversar, marque que leu o aviso de privacidade.']);
+        ], ['nome.required' => 'Diga seu nome completo.', 'nome.min' => 'Diga seu nome completo.', 'cpf.required' => 'Informe seu CPF.', 'mensagem.required' => 'Escreva sua mensagem.', 'aceite.accepted' => 'Para conversar, marque que leu o aviso de privacidade.']);
 
-        $c = $this->atendimento->receberDoSite($canal, null, ['texto' => $d['mensagem'], 'nome' => $d['nome'] ?? null,
+        $c = $this->atendimento->receberDoSite($canal, null, ['texto' => $d['mensagem'], 'nome' => $d['nome'] ?? null, 'cpf' => $user ? null : ($d['cpf'] ?? null),
             'email' => $d['email'] ?? null, 'telefone' => $d['telefone'] ?? null, 'user' => $user]);
 
         return response()->json(['token' => $c->token] + $this->estado($c, 0));
