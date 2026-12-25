@@ -80,7 +80,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <div class="small text-muted mb-2">O anual é o previsto no Estatuto e fica sempre ligado. Mensal, trimestral, quadrimestral e semestral só mostram períodos com todos os meses aprovados.</div>
+                    <div class="small text-muted mb-2">O anual é o previsto no Estatuto e fica sempre ligado. Mensal, bimestral, trimestral, quadrimestral e semestral só mostram períodos com todos os meses aprovados.</div>
                     <button class="btn btn-sm btn-primary">Salvar períodos</button>
                 </form>
             </div>
