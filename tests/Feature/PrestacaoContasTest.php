@@ -80,6 +80,20 @@ class PrestacaoContasTest extends TestCase
         return $this->actingAs($conselheiro)->post("/prestacoes/{$p->id}/votar", ['voto' => $voto, 'parecer' => $parecer, 'senha' => 'senha-conselho']);
     }
 
+    public function test_conselho_fiscal_so_ve_a_prestacao_depois_de_concluida_e_remetida(): void
+    {
+        $p = $this->preparar(); // ainda em preparação pela Diretoria Financeira
+        $this->actingAs($this->c1)->get('/prestacoes')->assertOk()->assertDontSee('/prestacoes/' . $p->id);
+        $this->actingAs($this->c1)->get(route('prestacoes.show', $p))->assertForbidden();
+        $this->actingAs($this->c1)->get(route('prestacoes.imprimir', $p))->assertForbidden();
+        $this->actingAs($this->c1)->post(route('prestacoes.perguntar', $p), ['pergunta' => 'x'])->assertForbidden();
+        $this->actingAs($this->c1)->get('/financeiro/lancamentos')->assertRedirect(); // área interna da Diretoria Financeira
+        $this->actingAs($this->tesoureiro)->get(route('prestacoes.show', $p))->assertOk();
+
+        $p->forceFill(['status' => PrestacaoContas::EM_ANALISE])->save(); // remetida ao Conselho
+        $this->actingAs($this->c1)->get(route('prestacoes.show', $p))->assertOk();
+    }
+
     public function test_preparar_tira_a_fotografia_do_mes(): void
     {
         $p = $this->preparar();
@@ -166,8 +180,8 @@ class PrestacaoContasTest extends TestCase
     {
         $p = $this->preparar();
 
-        // Ainda não enviada
-        $this->votar($this->c1, $p, 'aprovo')->assertSessionHas('error');
+        // Ainda não enviada: o Conselho nem enxerga
+        $this->votar($this->c1, $p, 'aprovo')->assertForbidden();
 
         $this->enviar($p);
 
@@ -399,8 +413,8 @@ class PrestacaoContasTest extends TestCase
         $this->actingAs($this->presidente)->post("/prestacoes/{$p->id}/enviar", ['senha' => 'senha-pres'])
             ->assertSessionHas('error', fn ($m) => str_contains($m, 'outra pessoa'));
 
-        // Conselheiros ainda não votam
-        $this->votar($this->c1, $p, 'aprovo')->assertSessionHas('error');
+        // Conselheiros ainda não votam (nem enxergam: falta a segunda assinatura da Diretoria)
+        $this->votar($this->c1, $p, 'aprovo')->assertForbidden();
 
         // Segunda assinatura (tesoureiro) envia ao Conselho
         $this->actingAs($this->tesoureiro)->post("/prestacoes/{$p->id}/enviar", ['senha' => 'senha-tesouraria'])

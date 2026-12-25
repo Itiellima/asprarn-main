@@ -47,3 +47,6 @@ Route::prefix('chat')->name('chat.')->group(function () {
     Route::get('/{token}', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'mensagens'])->middleware('throttle:60,1')->name('mensagens');
     Route::post('/{token}', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'enviar'])->middleware('throttle:20,1')->name('enviar');
 });
+
+// Transmissão aberta ao público (assembleia/movimento marcado como "aberto")
+Route::get('/ao-vivo/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'publica'])->name('transmissao.publica');

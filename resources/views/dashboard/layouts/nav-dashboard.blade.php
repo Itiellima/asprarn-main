@@ -84,6 +84,17 @@
             @endhasanyrole
         @endif
 
+        {{-- Videoatendimento e transmissões --}}
+        @if (\Illuminate\Support\Facades\Schema::hasTable('video_salas'))
+            @if (app(\App\Services\Video\VideoService::class)->areasDe(auth()->user()))
+                @php $vEspera = \App\Models\Video\Sala::whereIn('area', app(\App\Services\Video\VideoService::class)->areasDe(auth()->user()))->where('status', 'espera')->where('visto_associado_em', '>=', now()->subSeconds(45))->count(); @endphp
+                <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('video.painel') }}" class="btn btn-primary w-100"><i class="bi bi-camera-video me-1"></i> Videoatendimento @if ($vEspera)<span class="badge bg-warning text-dark" title="na sala de espera">{{ $vEspera }}</span>@endif</a></div>
+            @endif
+            @if (app(\App\Http\Controllers\Video\TransmissaoController::class)->podeGerir(auth()->user()))
+                <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('transmissoes.index') }}" class="btn btn-primary w-100"><i class="bi bi-broadcast me-1"></i> Transmissões</a></div>
+            @endif
+        @endif
+
         {{-- Loja da ASPRA (Presidência, Financeiro e setores Financeiro/Administrativo) --}}
         @if (\Illuminate\Support\Facades\Schema::hasTable('loja_vendas') && app(\App\Services\Loja\LojaService::class)->podeVender(auth()->user()))
             @php $lojaEntregar = \App\Models\Loja\Venda::where('status', 'paga')->whereNull('entregue_em')->count(); @endphp

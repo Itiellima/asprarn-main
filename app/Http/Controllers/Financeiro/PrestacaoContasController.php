@@ -21,9 +21,22 @@ class PrestacaoContasController extends Controller
 {
     private const TESOURARIA = ['presidente', 'presidente_deliberativo', 'admin', 'financeiro'];
 
+    /** Conselheiro fiscal (sem cargo na tesouraria/presidência) só vê prestação concluída e remetida */
+    private function soEnviadas(Request $request): bool
+    {
+        return !$request->user()->hasAnyRole(self::TESOURARIA) && $request->user()->hasRole('conselho_fiscal');
+    }
+
+    private function exigirVisivel(Request $request, PrestacaoContas $p): void
+    {
+        abort_if($this->soEnviadas($request) && !in_array($p->status, PrestacaoContas::VISIVEIS_AO_CONSELHO, true), 403,
+            'O Conselho Fiscal acessa a prestação de contas depois que ela é concluída e remetida pela Diretoria.');
+    }
+
     public function index(Request $request)
     {
-        $prestacoes = PrestacaoContas::withCount(['assinaturasValidas as votos_count' => fn ($q) => $q->where('papel', 'conselheiro')])
+        $prestacoes = PrestacaoContas::when($this->soEnviadas($request), fn ($q) => $q->whereIn('status', PrestacaoContas::VISIVEIS_AO_CONSELHO))
+            ->withCount(['assinaturasValidas as votos_count' => fn ($q) => $q->where('papel', 'conselheiro')])
             ->orderByDesc('competencia')
             ->paginate(24);
 
@@ -55,6 +68,7 @@ class PrestacaoContasController extends Controller
 
     public function show(Request $request, PrestacaoContas $prestacao, PrestacaoContasService $servico)
     {
+        $this->exigirVisivel($request, $prestacao);
         $prestacao->load(['assinaturas', 'esclarecimentos.autor:id,name', 'esclarecimentos.respondente:id,name', 'preparador:id,name', 'enviador:id,name']);
 
         $user = $request->user();
@@ -114,6 +128,7 @@ class PrestacaoContasController extends Controller
 
     public function perguntar(Request $request, PrestacaoContas $prestacao, PrestacaoContasService $servico)
     {
+        $this->exigirVisivel($request, $prestacao);
         $dados = $request->validate(['pergunta' => ['required', 'string', 'max:3000']]);
 
         return $this->executar(fn () => $servico->perguntar($prestacao, $request->user(), $dados['pergunta']),
@@ -130,6 +145,7 @@ class PrestacaoContasController extends Controller
 
     public function votar(Request $request, PrestacaoContas $prestacao, PrestacaoContasService $servico)
     {
+        $this->exigirVisivel($request, $prestacao);
         $dados = $request->validate([
             'voto' => ['required', 'string'],
             'parecer' => ['nullable', 'string', 'max:5000'],
@@ -142,6 +158,7 @@ class PrestacaoContasController extends Controller
 
     public function votarPresidenteConselho(Request $request, PrestacaoContas $prestacao, PrestacaoContasService $servico)
     {
+        $this->exigirVisivel($request, $prestacao);
         $dados = $request->validate([
             'voto' => ['required', 'string'],
             'parecer' => ['nullable', 'string', 'max:5000'],
@@ -194,8 +211,9 @@ class PrestacaoContasController extends Controller
             'Prestação reaberta para correção. As assinaturas anteriores ficaram registradas como invalidadas.');
     }
 
-    public function imprimir(PrestacaoContas $prestacao)
+    public function imprimir(Request $request, PrestacaoContas $prestacao)
     {
+        $this->exigirVisivel($request, $prestacao);
         $prestacao->load('assinaturas');
 
         return view('prestacoes.imprimir', ['p' => $prestacao]);

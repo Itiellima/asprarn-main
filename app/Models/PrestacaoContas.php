@@ -30,6 +30,9 @@ class PrestacaoContas extends Model
     ];
 
     /** Meses nesses estados ficam travados no financeiro */
+    /** O que o Conselho Fiscal enxerga: só o que já foi concluído e remetido pela Diretoria (nada em preparação) */
+    public const VISIVEIS_AO_CONSELHO = [self::EM_ANALISE, self::APROVADA, self::APROVADA_RESSALVAS, self::REPROVADA];
+
     public const TRAVADAS = [self::AGUARDANDO_COASSINATURA, self::EM_ANALISE, self::APROVADA, self::APROVADA_RESSALVAS];
 
     public const VOTOS = [

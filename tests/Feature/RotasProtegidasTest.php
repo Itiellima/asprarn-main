@@ -52,6 +52,8 @@ class RotasProtegidasTest extends TestCase
         'POST chat/iniciar',
         'GET chat/{token}',
         'POST chat/{token}',
+        // Transmissão marcada como "aberta" (assembleia/movimento para o público)
+        'GET ao-vivo/{transmissao}',
     ];
 
     // Telas do eleitor: associado logado OU sessão aberta com CPF + código (middleware VotanteAutenticado)

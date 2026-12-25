@@ -84,4 +84,12 @@ return [
         'timeout' => (int) env('RUK_SIGN_TIMEOUT', 60),
     ],
 
+    // Videoatendimento (WebRTC). STUN público por padrão; para associados em 4G/CGNAT, configure um TURN (ex.: coturn no Easypanel)
+    'video' => [
+        'stun' => env('VIDEO_STUN', 'stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478'),
+        'turn_url' => env('VIDEO_TURN_URL'),
+        'turn_usuario' => env('VIDEO_TURN_USUARIO'),
+        'turn_senha' => env('VIDEO_TURN_SENHA'),
+    ],
+
 ];

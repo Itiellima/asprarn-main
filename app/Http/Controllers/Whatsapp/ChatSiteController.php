@@ -84,9 +84,10 @@ class ChatSiteController extends Controller
         return [
             'numero' => $c->numero,
             'status' => $c->status,
+            'na_frente' => $c->status === 'fila' ? $this->atendimento->posicaoNaFila($c) : null,
             'situacao' => match ($c->status) {
                 'robo' => 'Atendimento automático (sistema)',
-                'fila' => 'Aguardando uma pessoa do setor ' . ($c->fila?->nome ?? ''),
+                'fila' => 'Aguardando o setor ' . ($c->fila?->nome ?? '') . ' · ' . $this->atendimento->textoDaFila($c),
                 'atendimento' => 'Em atendimento com ' . ($c->atendente?->name ?? 'a equipe') . ($c->fila ? ' – ' . $c->fila->nome : ''),
                 default => 'Atendimento encerrado',
             },

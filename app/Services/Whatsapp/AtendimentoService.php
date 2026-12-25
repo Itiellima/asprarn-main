@@ -159,12 +159,33 @@ class AtendimentoService
 
     private function porNaFila(Conversa $conversa, Fila $fila): void
     {
-        $conversa->update(['fila_id' => $fila->id, 'status' => 'fila']);
-        $texto = "Pronto! Seu atendimento nº *{$conversa->numero}* está na fila do setor *{$fila->nome}*. Em breve uma pessoa da equipe vai falar com você por aqui.";
+        $conversa->update(['fila_id' => $fila->id, 'status' => 'fila', 'na_fila_desde' => now()]);
+        $texto = "Pronto! Seu atendimento nº *{$conversa->numero}* está na fila do setor *{$fila->nome}*. " . $this->textoDaFila($conversa)
+            . ' Em breve uma pessoa da equipe vai falar com você por aqui.';
         if (!$conversa->canal->noHorario()) {
             $texto .= "\n\n" . ($conversa->canal->fora_do_horario ?: $this->foraDoHorarioPadrao($conversa->canal));
         }
         $this->falarComoRobo($conversa, $texto);
+    }
+
+    /** Quantas pessoas estão na frente nesta fila (sala de espera) */
+    public function posicaoNaFila(Conversa $c): int
+    {
+        if ($c->status !== 'fila' || !$c->fila_id) {
+            return 0;
+        }
+
+        return Conversa::where('fila_id', $c->fila_id)->where('status', 'fila')->whereKeyNot($c->id)
+            ->where(fn ($q) => $q->where('na_fila_desde', '<', $c->na_fila_desde ?? now())
+                ->orWhere(fn ($w) => $w->where('na_fila_desde', $c->na_fila_desde)->where('id', '<', $c->id)))
+            ->count();
+    }
+
+    public function textoDaFila(Conversa $c): string
+    {
+        $n = $this->posicaoNaFila($c);
+
+        return $n === 0 ? 'Você é o(a) próximo(a) a ser atendido(a).' : ($n === 1 ? 'Há 1 pessoa na sua frente.' : "Há {$n} pessoas na sua frente.");
     }
 
     /**
@@ -350,9 +371,9 @@ class AtendimentoService
         $this->exigirAberta($c);
         $this->exigirPodeMexer($u, $c);
         $de = $c->fila?->nome;
-        $c->update(['fila_id' => $fila->id, 'atendente_id' => null, 'status' => 'fila']);
+        $c->update(['fila_id' => $fila->id, 'atendente_id' => null, 'status' => 'fila', 'na_fila_desde' => now()]);
         $this->registro($c, "{$u->name} transferiu de " . ($de ?? '—') . " para {$fila->nome}" . ($motivo ? ": {$motivo}" : '.'), $u);
-        $this->falarComoRobo($c, "Seu atendimento foi transferido para o setor *{$fila->nome}*. Em breve uma pessoa de lá vai falar com você.");
+        $this->falarComoRobo($c, "Seu atendimento foi transferido para o setor *{$fila->nome}*. " . $this->textoDaFila($c->fresh()) . ' Em breve uma pessoa de lá vai falar com você.');
     }
 
     public function transferirParaAtendente(User $u, Conversa $c, User $para, ?string $motivo = null): void

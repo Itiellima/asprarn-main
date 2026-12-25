@@ -80,3 +80,39 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro|m
     Route::post('/vendas/{venda}/cancelar', [\App\Http\Controllers\Loja\LojaController::class, 'cancelar'])->name('cancelar');
     Route::post('/vendas/{venda}/entregar', [\App\Http\Controllers\Loja\LojaController::class, 'entregar'])->name('entregar');
 });
+
+// Videoatendimento (sala de espera com posição na fila) e transmissões ao vivo
+Route::middleware(['auth', 'role:associado'])->prefix('minha-area')->group(function () {
+    Route::get('/video', [\App\Http\Controllers\Video\VideoController::class, 'minhaArea'])->name('minha-area.video');
+    Route::post('/video', [\App\Http\Controllers\Video\VideoController::class, 'entrar'])->middleware('throttle:10,1')->name('minha-area.video.entrar');
+    Route::post('/video/{sala}/consentimento', [\App\Http\Controllers\Video\VideoController::class, 'consentimento'])->name('video.consentimento');
+    Route::get('/transmissoes', [\App\Http\Controllers\Video\TransmissaoController::class, 'lista'])->name('minha-area.transmissoes');
+    Route::get('/transmissoes/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'assistir'])->name('minha-area.transmissao');
+    Route::post('/transmissoes/{transmissao}/presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'presenca'])->middleware('throttle:10,1')->name('minha-area.transmissao.presenca');
+});
+$equipeVideo = 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica|moderador|membro_setor';
+Route::middleware(['auth', $equipeVideo])->prefix('videoatendimento')->name('video.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Video\VideoController::class, 'painel'])->name('painel');
+    Route::get('/fila', [\App\Http\Controllers\Video\VideoController::class, 'filaJson'])->name('fila');
+    Route::post('/convidar', [\App\Http\Controllers\Video\VideoController::class, 'convidar'])->name('convidar');
+    Route::post('/{sala}/atender', [\App\Http\Controllers\Video\VideoController::class, 'atender'])->name('atender');
+    Route::post('/{sala}/anotacoes', [\App\Http\Controllers\Video\VideoController::class, 'anotacoes'])->name('anotacoes');
+    Route::post('/{sala}/gravar', [\App\Http\Controllers\Video\VideoController::class, 'pedirGravacao'])->name('gravar');
+    Route::post('/{sala}/gravacao', [\App\Http\Controllers\Video\VideoController::class, 'pedaco'])->name('pedaco');
+    Route::post('/{sala}/parar-gravacao', [\App\Http\Controllers\Video\VideoController::class, 'pararGravacao'])->name('parar');
+});
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|membro_setor'])->prefix('transmissoes')->name('transmissoes.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Video\TransmissaoController::class, 'index'])->name('index');
+    Route::post('/', [\App\Http\Controllers\Video\TransmissaoController::class, 'salvar'])->name('store');
+    Route::put('/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'salvar'])->name('update');
+    Route::post('/{transmissao}/avisar', [\App\Http\Controllers\Video\TransmissaoController::class, 'avisar'])->middleware('throttle:5,1')->name('avisar');
+    Route::get('/{transmissao}/presencas', [\App\Http\Controllers\Video\TransmissaoController::class, 'presencas'])->name('presencas');
+});
+// A sala da chamada: associado e atendente (o controlador confere quem é quem)
+Route::middleware(['auth', 'role:associado|' . substr($equipeVideo, 5)])->prefix('video')->name('video.')->group(function () {
+    Route::get('/{sala}', [\App\Http\Controllers\Video\VideoController::class, 'sala'])->name('sala');
+    Route::get('/{sala}/estado', [\App\Http\Controllers\Video\VideoController::class, 'estado'])->middleware('throttle:120,1')->name('estado');
+    Route::post('/{sala}/sinal', [\App\Http\Controllers\Video\VideoController::class, 'sinal'])->middleware('throttle:300,1')->name('sinal');
+    Route::post('/{sala}/sair', [\App\Http\Controllers\Video\VideoController::class, 'sair'])->name('sair');
+    Route::get('/{sala}/gravacao', [\App\Http\Controllers\Video\VideoController::class, 'gravacao'])->name('gravacao');
+});
