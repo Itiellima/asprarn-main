@@ -28,7 +28,7 @@ class AtualizarProcessosCnj extends Command
         $novos = 0;
         foreach ($casos as $c) {
             try {
-                $novos += $datajud->atualizar($c);
+                $novos += $datajud->atualizar($c, tentativas: 2);
             } catch (Throwable $e) {
                 $this->line("{$c->numero}: {$e->getMessage()}");
             }

@@ -13,6 +13,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 /** Processos na área do associado com dados públicos (CNJ/DataJud) e opção de esconder arquivados (25/12/2026) */
@@ -83,6 +84,30 @@ class MeusProcessosTest extends TestCase
         $this->actingAs($this->ua)->get(route('meus-processos.index'))->assertOk()
             ->assertSee('5ª Vara da Fazenda Pública de Natal')->assertSee('Dr. Juiz de Direito')->assertSee('Procedência')->assertSee('Decisões')->assertSee('Ativo');
         $this->actingAs($this->ua)->get('/dashboard')->assertOk()->assertSee('Última movimentação');
+    }
+
+    public function test_cnj_lento_a_madrugada_tenta_de_novo_e_o_botao_nao(): void
+    {
+        Sleep::fake();
+        config(['services.datajud.key' => 'chave-publica']);
+        $caso = $this->caso(['numero_processo' => '0838522-63.2023.8.20.5001']);
+        $achou = ['hits' => ['hits' => [['_source' => ['grau' => 'G1', 'movimentos' => [['codigo' => 26, 'nome' => 'Distribuição', 'dataHora' => '2023-08-01T10:00:00.000Z']]]]]]];
+        Http::fakeSequence('api-publica.datajud.cnj.jus.br/*')
+            ->pushFailedConnection()->push($achou)  // madrugada: não respondeu, na segunda respondeu
+            ->pushStatus(503)                       // botão: uma tentativa só
+            ->pushStatus(401);                      // madrugada: chave recusada não adianta repetir
+
+        $this->artisan('juridico:atualizar-processos')->assertSuccessful();
+        Http::assertSentCount(2);
+        $this->assertSame(1, Movimento::where('caso_id', $caso->id)->count());
+        $this->assertNull($caso->fresh()->datajud_erro);
+
+        $this->actingAs($this->adv)->post(route('juridico.casos.cnj', $caso))->assertSessionHas('error', 'O CNJ não respondeu (erro 503).');
+        Http::assertSentCount(3);
+
+        $this->artisan('juridico:atualizar-processos')->assertSuccessful();
+        $this->assertStringContainsString('401', $caso->fresh()->datajud_erro);
+        Http::assertSentCount(4);
     }
 
     public function test_associado_esconde_arquivados_e_nao_ve_processo_dos_outros(): void

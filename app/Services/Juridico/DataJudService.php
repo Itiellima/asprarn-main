@@ -5,6 +5,8 @@ namespace App\Services\Juridico;
 use App\Models\Juridico\Caso;
 use App\Models\Juridico\Movimento;
 use DomainException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -54,8 +56,14 @@ class DataJudService
         };
     }
 
-    /** Atualiza o caso com o que o CNJ tem. Devolve quantos movimentos novos entraram. */
-    public function atualizar(Caso $caso): int
+    /** O CNJ costuma levar de 20 a 30 segundos para responder (o nginx espera até 120) */
+    private const ESPERA = 60;
+
+    /**
+     * Atualiza o caso com o que o CNJ tem. Devolve quantos movimentos novos entraram.
+     * $tentativas: só repete quando o CNJ não responde ou está fora do ar (na tela é uma só, para a pessoa não esperar demais).
+     */
+    public function atualizar(Caso $caso, int $tentativas = 1): int
     {
         if (!$this->disponivel()) {
             throw new DomainException('A consulta ao CNJ não está configurada (DATAJUD_API_KEY no servidor).');
@@ -64,7 +72,10 @@ class DataJudService
             throw new DomainException('Número do processo ausente ou de tribunal que a consulta pública não cobre.');
         }
         try {
-            $r = Http::timeout(30)->withHeaders(['Authorization' => 'APIKey ' . config('services.datajud.key')])
+            $r = Http::timeout(self::ESPERA)->connectTimeout(10)
+                ->retry($tentativas, 2000, fn (Throwable $e) => $e instanceof ConnectionException
+                    || ($e instanceof RequestException && $e->response->serverError()), throw: false)
+                ->withHeaders(['Authorization' => 'APIKey ' . config('services.datajud.key')])
                 ->post("https://api-publica.datajud.cnj.jus.br/api_publica_{$tribunal}/_search", [
                     'query' => ['match' => ['numeroProcesso' => preg_replace('/\D/', '', $caso->numero_processo)]], 'size' => 10,
                 ]);
