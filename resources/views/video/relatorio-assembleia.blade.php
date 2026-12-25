@@ -17,7 +17,7 @@
 <body>
     <div class="nao-imprimir" style="text-align:right;margin-bottom:8px"><button onclick="window.print()">Imprimir / salvar em PDF</button></div>
     <div class="topo">
-        <img src="{{ asset('img/ASPRA.png') }}" alt="" onerror="this.style.display='none'">
+        <img src="{{ asset('img/Aspra.png') }}" alt="" onerror="this.style.display='none'">
         <div><h1>Relatório de presença e votações</h1>
             <div>ASPRA PM/RN – {{ \App\Models\Video\Transmissao::TIPOS[$t->tipo] }}: <b>{{ $t->titulo }}</b></div>
             <div>Data: {{ $t->inicio_previsto->format('d/m/Y \à\s H:i') }} · Transmissão por vídeo</div></div>

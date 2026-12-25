@@ -49,7 +49,7 @@
         @if ($t->descricao)<div class="card mt-3"><div class="card-body small"><b>Pauta:</b> {{ $t->descricao }}</div></div>@endif
         @if (!$publica && ($presenca ?? null))
             <div class="alert alert-light border small mt-2 mb-2 d-flex flex-wrap justify-content-between gap-2">
-                <span><i class="bi bi-check-circle text-success"></i> Sua presença foi registrada às <b>{{ $presenca->entrou_em->format('H:i') }}</b>@if ($t->status === 'ao_vivo') e continua sendo contada enquanto você assiste @endif.</span>
+                <span><i class="bi bi-check-circle text-success"></i> Sua presença foi registrada às <b>{{ $presenca->entrou_em->format('H:i') }}</b>{{ $t->status === 'ao_vivo' ? ' e continua sendo contada enquanto você assiste' : '' }}.</span>
                 <span>Código: <b class="font-monospace">{{ $presenca->codigo }}</b> · <a href="{{ route('transmissao.conferir', ['codigo' => $presenca->codigo]) }}" target="_blank">conferir</a></span>
             </div>
             <div id="votacoes"></div>
