@@ -131,7 +131,7 @@ class UsuariosController extends Controller
     public function updateConselhoCargo(Request $request, $id)
     {
         $dados = $request->validate([
-            'conselho_cargo' => ['nullable', Rule::in(array_keys(User::CARGOS_CONSELHO))],
+            'conselho_cargo' => ['nullable', Rule::in(array_keys(\App\Support\Opcoes::de('cargo_conselho')))],
         ]);
 
         $user = User::findOrFail($id);
@@ -147,7 +147,7 @@ class UsuariosController extends Controller
         }
 
         // Define quem vota a prestação de contas: passa pela autorização do presidente, como os perfis
-        $nome = $cargo ? User::CARGOS_CONSELHO[$cargo] : 'sem cargo';
+        $nome = $cargo ? \App\Support\Opcoes::rotulo('cargo_conselho', $cargo) : 'sem cargo';
 
         return $this->executarOuSolicitar(
             'usuario_conselho_cargo',

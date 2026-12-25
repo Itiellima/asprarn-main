@@ -60,7 +60,7 @@ class SituacaoController extends Controller
 
         $dados = $request->validate([
             'desfiliacao_data' => ['required', 'date', 'before_or_equal:today'],
-            'desfiliacao_motivo' => ['required', 'string', Rule::in(MovimentacaoAssociado::MOTIVOS_DESFILIACAO)],
+            'desfiliacao_motivo' => ['required', 'string', Rule::in(\App\Support\Opcoes::rotulos('motivo_desfiliacao'))],
             'desfiliacao_observacao' => ['nullable', 'string', 'max:500'],
         ], [
             'desfiliacao_data.required' => 'Informe a data da desfiliação.',
@@ -132,7 +132,7 @@ class SituacaoController extends Controller
     public function militar(Request $request, $associadoId)
     {
         $associado = Associado::findOrFail($associadoId);
-        $dados = $request->validate(['situacao_militar' => ['nullable', Rule::in(array_keys(Associado::SITUACOES_MILITARES))]]);
+        $dados = $request->validate(['situacao_militar' => ['nullable', Rule::in(array_keys(\App\Support\Opcoes::de('situacao_militar')))]]);
         $associado->forceFill(['situacao_militar' => $dados['situacao_militar'] ?? null])->save(); // Auditavel registra
 
         return redirect()->back()->with('success', 'Situação militar atualizada.');

@@ -34,7 +34,7 @@
                             <tr>
                                 <td>
                                     <a href="{{ route('associado.show', $a->id) }}" target="_blank">{{ $a->nome }}</a>
-                                    <div class="small text-muted">CPF {{ $a->cpf }} @if ($a->situacao_militar)· {{ \App\Models\Associado::SITUACOES_MILITARES[$a->situacao_militar] }}@endif</div>
+                                    <div class="small text-muted">CPF {{ $a->cpf }} @if ($a->situacao_militar)· {{ \App\Support\Opcoes::rotulo('situacao_militar', $a->situacao_militar) }}@endif</div>
                                 </td>
                                 <td class="small">{{ $a->situacoes->pluck('nome')->join(', ') ?: '—' }}</td>
                                 <td class="small">{{ $m->data?->format('d/m/Y') }}</td>
@@ -44,7 +44,7 @@
                                             @csrf
                                             <select name="situacao_militar" class="form-select form-select-sm w-auto">
                                                 <option value="">Situação militar…</option>
-                                                @foreach (\App\Models\Associado::SITUACOES_MILITARES as $k => $v)
+                                                @foreach (\App\Support\Opcoes::de('situacao_militar') as $k => $v)
                                                     <option value="{{ $k }}" @selected($k === 'reserva' && !$a->situacao_militar)>{{ $v }}</option>
                                                 @endforeach
                                             </select>
@@ -55,7 +55,7 @@
                                             @csrf
                                             <select name="motivo" class="form-select form-select-sm w-auto">
                                                 <option value="">Motivo (se souber)</option>
-                                                @foreach (\App\Models\MovimentacaoAssociado::MOTIVOS_DESFILIACAO as $motivo)
+                                                @foreach (\App\Support\Opcoes::rotulos('motivo_desfiliacao') as $motivo)
                                                     <option>{{ $motivo }}</option>
                                                 @endforeach
                                             </select>

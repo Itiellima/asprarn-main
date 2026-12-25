@@ -149,7 +149,7 @@ class AssociadoController extends Controller
             }
 
             // Categoria (Estatuto, arts. 50 a 52): define quem vota. Fora do fillable para o cadastro público não mexer.
-            if ($request->filled('categoria') && array_key_exists($request->input('categoria'), Associado::CATEGORIAS)) {
+            if ($request->filled('categoria') && array_key_exists($request->input('categoria'), \App\Support\Opcoes::de('categoria_associado'))) {
                 $associado->forceFill(['categoria' => $request->input('categoria')])->save();
             }
 

@@ -249,7 +249,7 @@ class Associado extends Model
 
     public function categoriaDescricao(): string
     {
-        return self::CATEGORIAS[$this->categoria ?? 'efetivo'] ?? (string) $this->categoria;
+        return \App\Support\Opcoes::rotulo('categoria_associado', $this->categoria ?? 'efetivo') ?? (string) $this->categoria;
     }
 
     /** Linhas da folha de votação (Votação ASPRA) em que o associado aparece */

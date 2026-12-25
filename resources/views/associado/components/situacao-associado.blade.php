@@ -48,7 +48,7 @@
                 <label class="small fw-semibold mb-0">Situação militar</label>
                 <select name="situacao_militar" class="form-select form-select-sm w-auto">
                     <option value="">Não informada</option>
-                    @foreach (\App\Models\Associado::SITUACOES_MILITARES as $chave => $nome)
+                    @foreach (\App\Support\Opcoes::de('situacao_militar') as $chave => $nome)
                         <option value="{{ $chave }}" @selected($associado->situacao_militar === $chave)>{{ $nome }}</option>
                     @endforeach
                 </select>
@@ -137,7 +137,7 @@
                                 <select name="desfiliacao_motivo" id="desfiliacao_motivo"
                                     class="form-select form-select-sm @error('desfiliacao_motivo') is-invalid @enderror">
                                     <option value="">Selecione</option>
-                                    @foreach (\App\Models\MovimentacaoAssociado::MOTIVOS_DESFILIACAO as $motivo)
+                                    @foreach (\App\Support\Opcoes::rotulos('motivo_desfiliacao') as $motivo)
                                         <option value="{{ $motivo }}" @selected(old('desfiliacao_motivo') === $motivo)>{{ $motivo }}</option>
                                     @endforeach
                                 </select>

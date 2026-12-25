@@ -340,7 +340,7 @@ class AprovacaoService
                 $user = $this->usuario($dados);
                 $cargo = $dados['conselho_cargo'] ?? null;
 
-                if ($cargo !== null && !array_key_exists($cargo, User::CARGOS_CONSELHO)) {
+                if ($cargo !== null && !array_key_exists($cargo, \App\Support\Opcoes::de('cargo_conselho'))) {
                     throw new AprovacaoException('Cargo inválido.');
                 }
 

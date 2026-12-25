@@ -74,7 +74,7 @@ class MovimentacaoAssociadoService
     public function manterNoQuadro(MovimentacaoAssociado $mov, ?string $situacaoMilitar, User $usuario): void
     {
         $this->exigirAConferir($mov);
-        if ($situacaoMilitar !== null && !array_key_exists($situacaoMilitar, Associado::SITUACOES_MILITARES)) {
+        if ($situacaoMilitar !== null && !array_key_exists($situacaoMilitar, \App\Support\Opcoes::de('situacao_militar'))) {
             throw new \DomainException('Situação militar inválida.');
         }
 
@@ -96,7 +96,7 @@ class MovimentacaoAssociadoService
         app(\App\Services\AuditoriaService::class)->registrar('desfiliacao_conferida', [
             'recurso_tipo' => 'Associado', 'recurso_id' => $associado->id,
             'recurso_descricao' => "Não era desfiliado (carga inicial desfeita): {$associado->nome}"
-                . ($situacaoMilitar ? ' · ' . Associado::SITUACOES_MILITARES[$situacaoMilitar] : ''),
+                . ($situacaoMilitar ? ' · ' . \App\Support\Opcoes::rotulo('situacao_militar', $situacaoMilitar) : ''),
             'antes' => ['desfiliacao' => $copia],
         ], $usuario);
     }

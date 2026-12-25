@@ -40,7 +40,7 @@ class ConferenciaDesfiliacaoController extends Controller
     public function confirmar(Request $request, MovimentacaoAssociado $movimentacao)
     {
         $this->exigirPermissao($request);
-        $d = $request->validate(['motivo' => ['nullable', Rule::in(MovimentacaoAssociado::MOTIVOS_DESFILIACAO)]]);
+        $d = $request->validate(['motivo' => ['nullable', Rule::in(\App\Support\Opcoes::rotulos('motivo_desfiliacao'))]]);
 
         return $this->executar(fn () => $this->movimentacoes->confirmarDesfiliacao($movimentacao, $request->user(), $d['motivo'] ?? null),
             'Desfiliação confirmada.');
@@ -49,7 +49,7 @@ class ConferenciaDesfiliacaoController extends Controller
     public function manter(Request $request, MovimentacaoAssociado $movimentacao)
     {
         $this->exigirPermissao($request);
-        $d = $request->validate(['situacao_militar' => ['nullable', Rule::in(array_keys(Associado::SITUACOES_MILITARES))]]);
+        $d = $request->validate(['situacao_militar' => ['nullable', Rule::in(array_keys(\App\Support\Opcoes::de('situacao_militar')))]]);
 
         return $this->executar(fn () => $this->movimentacoes->manterNoQuadro($movimentacao, $d['situacao_militar'] ?? null, $request->user()),
             'Mantido no quadro de associados.');

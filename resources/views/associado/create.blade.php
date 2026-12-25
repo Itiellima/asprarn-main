@@ -428,7 +428,7 @@
                                 <div class="mb-3 col-md-4 col-sm-6">
                                     <label for="categoria" class="form-label">Categoria:</label>
                                     <select class="form-select" name="categoria" id="categoria">
-                                        @foreach (\App\Models\Associado::CATEGORIAS as $valor => $nome)
+                                        @foreach (\App\Support\Opcoes::de('categoria_associado') as $valor => $nome)
                                             <option value="{{ $valor }}" @selected(old('categoria', $associado->categoria ?? 'efetivo') === $valor)>{{ $nome }}</option>
                                         @endforeach
                                     </select>

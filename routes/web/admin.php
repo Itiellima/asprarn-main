@@ -208,3 +208,9 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
     Route::post('/usuarios/{user}/role', [UsuariosController::class, 'updateRole'])->name('usuarios.updateRole');
     Route::delete('/usuarios/{user}', [UsuariosController::class, 'destroy'])->name('usuarios.destroy');
 });
+
+// Cadastros do sistema: listas editáveis (situação militar, motivos de desfiliação, categorias, cargos...)
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
+    Route::get('/cadastros-do-sistema', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'index'])->name('cadastros.index');
+    Route::post('/cadastros-do-sistema/{lista}', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvar'])->name('cadastros.salvar');
+});

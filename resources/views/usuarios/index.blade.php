@@ -268,7 +268,7 @@
                                                     <label class="small text-muted">Cargo no Conselho Fiscal</label>
                                                     <select name="conselho_cargo" class="form-select form-select-sm">
                                                         <option value="">Não definido</option>
-                                                        @foreach (\App\Models\User::CARGOS_CONSELHO as $chave => $nome)
+                                                        @foreach (\App\Support\Opcoes::de('cargo_conselho') as $chave => $nome)
                                                             <option value="{{ $chave }}" @selected($user->conselho_cargo === $chave)>{{ $nome }}</option>
                                                         @endforeach
                                                     </select>
@@ -346,5 +346,5 @@
 
     </div>
 
-    <datalist id="cargos-regional">@foreach (\App\Models\User::CARGOS_REGIONAL as $c)<option value="{{ $c }}">@endforeach</datalist>
+    <datalist id="cargos-regional">@foreach (\App\Support\Opcoes::rotulos('cargo_regional') as $c)<option value="{{ $c }}">@endforeach</datalist>
 @endsection

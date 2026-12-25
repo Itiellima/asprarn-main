@@ -153,7 +153,7 @@ class VotacaoService
                 ->chunk(1000, function ($lote) use ($p, $cedulas, $porRegional, $quites, &$fora, &$linhas) {
                     foreach ($lote as $a) {
                         if ($a->desfiliado_em) { $fora['desfiliado']++; continue; }
-                        if (!in_array($a->categoria ?? 'efetivo', Associado::CATEGORIAS_VOTAM, true)) { $fora['nao_efetivo']++; continue; }
+                        if (!in_array($a->categoria ?? 'efetivo', \App\Support\Opcoes::comMarca('categoria_associado', 'vota'), true)) { $fora['nao_efetivo']++; continue; }
                         if ($quites !== null && !isset($quites[$a->id])) { $fora['nao_quite']++; continue; }
                         $cedula = $p->tipo === 'regional' ? $porRegional->get($a->regional_id) : $cedulas->first();
                         if (!$cedula) { $fora['sem_regional']++; continue; }

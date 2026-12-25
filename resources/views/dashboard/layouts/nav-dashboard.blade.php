@@ -213,6 +213,7 @@
                         <li><a href="{{ route('automacoes.index') }}" class="dropdown-item">Mensagens WhatsApp</a></li>
                         @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><a href="{{ route('usuarios.index') }}" class="dropdown-item">Controle de Acesso</a></li>
+                            <li><a href="{{ route('cadastros.index') }}" class="dropdown-item">Cadastros do sistema</a></li>
                         @endhasanyrole
                         <li><a href="{{ route('posts.index') }}" class="dropdown-item">Comunicação</a></li>
                         <li><a href="{{ route('banner.create') }}" class="dropdown-item">Banner</a></li>
