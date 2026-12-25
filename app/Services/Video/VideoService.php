@@ -37,8 +37,8 @@ class VideoService
 
         return match ($area) {
             'juridico' => $u->hasAnyRole(['advogado', 'estagiario', 'secretaria_juridica']),
-            'administrativo' => $u->hasRole('moderador') || $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DADM', 'ASSADM'])->exists(),
-            'convenios' => $u->unidadesProtocolo()->where('sigla', 'DSOC')->exists(),
+            'administrativo' => $u->hasRole('moderador') || ($u->hasRole('membro_setor') && $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DADM', 'ASSADM'])->exists()),
+            'convenios' => $u->hasRole('membro_setor') && $u->unidadesProtocolo()->where('sigla', 'DSOC')->exists(),
             default => false,
         };
     }

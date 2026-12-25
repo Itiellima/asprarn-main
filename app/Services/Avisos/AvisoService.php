@@ -32,7 +32,7 @@ class AvisoService
             return true;
         }
 
-        return $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DRP', 'ASSIMP', 'DSOC'])->exists();
+        return $u->hasRole('membro_setor') && $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DRP', 'ASSIMP', 'DSOC'])->exists();
     }
 
     /** O que vale para este aviso, já com as preferências do associado */

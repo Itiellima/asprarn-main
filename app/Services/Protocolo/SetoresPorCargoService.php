@@ -60,9 +60,10 @@ class SetoresPorCargoService
                 $mudancas++;
             }
 
-            // Perfil que abre o Protocolo para quem é só de setor (diretor, secretário, assessor)
+            // Perfil de quem é de setor (diretor, secretário, assessor). Vai também para quem já tem outro perfil
+            // (ex.: moderador), porque as telas do setor (loja, avisos, vídeo...) conferem este perfil.
             $temSetor = DB::table('protocolo_unidade_user')->where('user_id', $user->id)->exists();
-            if ($temSetor && !$user->hasRole('membro_setor') && !$user->hasAnyRole(ProtocoloService::PERFIS_EQUIPE)) {
+            if ($temSetor && !$user->hasRole('membro_setor')) {
                 $user->assignRole('membro_setor');
             } elseif (!$temSetor && $user->hasRole('membro_setor')) {
                 $user->removeRole('membro_setor');

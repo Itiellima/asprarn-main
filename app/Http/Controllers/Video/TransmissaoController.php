@@ -21,7 +21,7 @@ class TransmissaoController extends Controller
     public function podeGerir(User $u): bool
     {
         return $u->hasAnyRole(['presidente', 'presidente_deliberativo', 'moderador'])
-            || $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DRP', 'ASSIMP'])->exists();
+            || ($u->hasRole('membro_setor') && $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DRP', 'ASSIMP'])->exists());
     }
 
     // ---------------------------------------------------------------- equipe

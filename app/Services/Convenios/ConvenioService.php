@@ -83,7 +83,7 @@ class ConvenioService
 
     public function podeAutorizar(User $u): bool
     {
-        return $u->autorizaSozinho() || $u->unidadesProtocolo()->where('sigla', 'DSOC')->exists();
+        return $u->autorizaSozinho() || ($u->hasAnyRole(['membro_setor', 'moderador', 'financeiro']) && $u->unidadesProtocolo()->where('sigla', 'DSOC')->exists());
     }
 
     public function decidir(User $u, ConvenioGuia $g, bool $autoriza, ?string $motivo): void

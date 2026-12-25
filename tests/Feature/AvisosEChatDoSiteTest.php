@@ -156,4 +156,19 @@ class AvisosEChatDoSiteTest extends TestCase
         $pres->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
         $this->actingAs($pres)->get(route('avisos.index'))->assertOk()->assertDontSee('Fale com a ASPRA');
     }
+
+    public function test_botao_da_equipe_so_aparece_para_quem_a_tela_deixa_entrar(): void
+    {
+        // Conta de associado que está num setor, mas sem o perfil de setor: nem botão, nem "acesso negado"
+        $this->ua->assignRole('admin');
+        \App\Models\ProtocoloUnidade::where('sigla', 'DRP')->firstOrFail()->usuarios()->attach($this->ua->id);
+        \App\Models\ProtocoloUnidade::where('sigla', 'FIN')->firstOrFail()->usuarios()->attach($this->ua->id);
+        $this->actingAs($this->ua)->get('/dashboard')->assertOk()->assertDontSee('Avisos aos associados')->assertDontSee(route('loja.index') . '"', false);
+
+        // Com o perfil de setor (dado pelo cargo na Diretoria ou pela tela de setores), botão e tela batem
+        $this->ua->assignRole('membro_setor');
+        $this->actingAs($this->ua)->get('/dashboard')->assertSee('Avisos aos associados');
+        $this->actingAs($this->ua)->get(route('avisos.index'))->assertOk();
+        $this->actingAs($this->ua)->get(route('loja.index'))->assertOk();
+    }
 }

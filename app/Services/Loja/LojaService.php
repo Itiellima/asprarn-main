@@ -30,7 +30,7 @@ class LojaService
             return true;
         }
 
-        return $u->unidadesProtocolo()->whereIn('sigla', ['FIN', 'DADM'])->exists();
+        return $u->hasRole('membro_setor') && $u->unidadesProtocolo()->whereIn('sigla', ['FIN', 'DADM'])->exists();
     }
 
     /** Formas oferecidas ao associado na Minha Página (cartão só se houver banco/provedor que gere o link) */

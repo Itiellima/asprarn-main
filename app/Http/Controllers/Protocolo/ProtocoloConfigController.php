@@ -173,6 +173,13 @@ class ProtocoloConfigController extends Controller
 
                 $pessoa->unidadesProtocolo()->attach($entrar->all());
                 $pessoa->unidadesProtocolo()->detach($sair->all());
+                // Quem está em setor recebe o perfil de setor (as telas do setor conferem este perfil); quem saiu de todos perde
+                $temSetor = $pessoa->unidadesProtocolo()->exists();
+                if ($temSetor && !$pessoa->hasRole('membro_setor')) {
+                    $pessoa->assignRole('membro_setor');
+                } elseif (!$temSetor && $pessoa->hasRole('membro_setor')) {
+                    $pessoa->removeRole('membro_setor');
+                }
 
                 foreach ([['setor_incluido', $entrar, 'incluído no'], ['setor_removido', $sair, 'retirado do']] as [$evento, $ids, $texto]) {
                     foreach ($ids as $id) {
