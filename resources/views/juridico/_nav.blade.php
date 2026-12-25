@@ -26,6 +26,9 @@
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.modelos.*') ? 'active' : '' }}" href="{{ route('juridico.modelos.index') }}">Modelos de peças</a></li>
         @endif
         <li class="nav-item"><a class="nav-link {{ request()->routeIs('advogados.*') ? 'active' : '' }}" href="{{ route('advogados.index') }}">Advogados da agenda</a></li>
+        @if (auth()->user()->coordenaJuridico() && !auth()->user()->hasAnyRole(['presidente', 'admin']))
+            <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.equipe.*') ? 'active' : '' }}" href="{{ route('juridico.equipe.index') }}"><i class="bi bi-people"></i> Equipe</a></li>
+        @endif
         @hasanyrole('presidente|admin')
             <li class="nav-item dropdown">
                 <a class="nav-link dropdown-toggle {{ request()->routeIs('juridico.tipos.*', 'juridico.equipe.*') ? 'active' : '' }}" href="#" data-bs-toggle="dropdown">Configurar</a>

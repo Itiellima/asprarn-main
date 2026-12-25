@@ -27,6 +27,24 @@
         </div>
     </div></div>
 
+    @if ($coordenacao)
+        <div class="card mb-3 border-primary"><div class="card-header fw-semibold text-white" style="background:#0a499c">
+            <i class="bi bi-diagram-3"></i> Coordenação: casos sem responsável ({{ $semResponsavel->count() }})
+            <a href="{{ route('juridico.equipe.index') }}" class="btn btn-sm btn-light float-end py-0"><i class="bi bi-people"></i> Equipe</a></div>
+            <ul class="list-group list-group-flush">
+                @forelse ($semResponsavel as $c)
+                    <a class="list-group-item list-group-item-action" href="{{ route('juridico.casos.show', $c) }}#distribuir">
+                        <span class="btn btn-sm btn-outline-primary float-end py-0">Distribuir</span>
+                        <div class="fw-semibold">{{ $c->numero }} · {{ $c->titulo }}</div>
+                        <div class="small text-muted">{{ $c->tipo?->nome }}{{ $c->sigiloso ? ' · sigiloso' : '' }}</div>
+                    </a>
+                @empty
+                    <li class="list-group-item text-muted">Todos os casos em andamento têm responsável.</li>
+                @endforelse
+            </ul>
+        </div>
+    @endif
+
     <div class="row g-3">
         <div class="col-lg-6">
             <div class="card h-100"><div class="card-header fw-semibold">Meus casos</div>

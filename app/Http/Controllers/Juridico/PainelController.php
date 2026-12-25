@@ -26,6 +26,9 @@ class PainelController extends Controller
             'triagensRespondidas' => Triagem::with('caso:id,numero,titulo', 'associado:id,nome')
                 ->where('status', 'respondida')->whereHas('caso', fn ($q) => $q->where('etapa', 'triagem')->whereIn('id', (clone $visiveis)->select('id')))
                 ->latest('respondida_em')->limit(10)->get(),
+            'semResponsavel' => $user->gestorDoSetorJuridico()
+                ? (clone $abertos)->whereDoesntHave('responsaveis')->with('tipo')->latest()->limit(15)->get() : collect(),
+            'coordenacao' => $user->gestorDoSetorJuridico(),
             'pecasAguardando' => \App\Models\Juridico\Documento::with('caso:id,numero,titulo')->where('status', 'rascunho')
                 ->whereIn('caso_id', (clone $abertos)->select('id'))->latest()->limit(10)->get(),
         ]);

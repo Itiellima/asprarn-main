@@ -27,7 +27,7 @@ use ZipArchive;
  *
  * Acesso:
  *  - a equipe (presidente, admin, advogados, estagiários, secretaria jurídica) vê os casos;
- *  - caso sigiloso: só os responsáveis pelo caso, o presidente e o admin;
+ *  - caso sigiloso: só os responsáveis pelo caso, as Presidências e o(a) Coordenador(a) Jurídico(a);
  *  - agem no caso: os responsáveis, a secretaria, o presidente e o admin.
  * Assinatura das peças: o estagiário assina, mas a peça só fica "assinada" com a assinatura de um advogado.
  */
@@ -70,13 +70,13 @@ class CasoService
             return false;
         }
 
-        return !$c->sigiloso || $u->gestorJuridico() || $c->responsaveis()->whereKey($u->id)->exists();
+        return !$c->sigiloso || $u->gestorDoSetorJuridico() || $c->responsaveis()->whereKey($u->id)->exists();
     }
 
     public function podeAgir(User $u, Caso $c): bool
     {
         return $this->podeVer($u, $c)
-            && ($u->gestorJuridico() || $u->hasRole('secretaria_juridica') || $c->responsaveis()->whereKey($u->id)->exists());
+            && ($u->gestorDoSetorJuridico() || $u->hasRole('secretaria_juridica') || $c->responsaveis()->whereKey($u->id)->exists());
     }
 
     public function exigirAgir(User $u, Caso $c): void
@@ -92,7 +92,7 @@ class CasoService
     /** Casos que o usuário pode ver */
     public function visiveis(User $u): Builder
     {
-        return Caso::query()->when(!$u->gestorJuridico(), fn ($q) => $q->where(fn ($q) => $q
+        return Caso::query()->when(!$u->gestorDoSetorJuridico(), fn ($q) => $q->where(fn ($q) => $q
             ->where('sigiloso', false)
             ->orWhereHas('responsaveis', fn ($r) => $r->whereKey($u->id))));
     }
@@ -155,6 +155,30 @@ class CasoService
             $sync[$user->id] = ['papel' => $papel];
         }
         $caso->responsaveis()->sync($sync);
+    }
+
+    /**
+     * Distribuição do caso pela coordenação (Coordenador(a) Jurídico(a) ou Presidências): troca os responsáveis,
+     * mesmo em caso encerrado ou sigiloso. Fica no histórico interno do caso e na auditoria.
+     * @param array<int, int> $ids
+     */
+    public function distribuir(User $u, Caso $caso, array $ids): void
+    {
+        if (!$u->gestorDoSetorJuridico()) {
+            throw new DomainException('Só o(a) Coordenador(a) Jurídico(a) e as Presidências distribuem os casos.');
+        }
+        $antes = $caso->responsaveis()->pluck('name')->implode(', ') ?: 'ninguém';
+        $this->definirResponsaveis($caso, collect($ids)->mapWithKeys(fn ($id) => [(int) $id => null])->all());
+        $depois = $caso->responsaveis()->pluck('name')->implode(', ') ?: 'ninguém';
+        if ($antes === $depois) {
+            return;
+        }
+        $this->andamento($caso, 'distribuicao', "Distribuição por {$u->name}: {$antes} → {$depois}.", $u);
+        $this->auditoria->registrar('juridico_caso_distribuido', [
+            'recurso_tipo' => 'Caso', 'recurso_id' => $caso->id,
+            'recurso_descricao' => "Caso {$caso->numero} distribuído",
+            'antes' => ['responsaveis' => $antes], 'depois' => ['responsaveis' => $depois],
+        ], $u);
     }
 
     public function atualizar(User $u, Caso $caso, array $dados): void

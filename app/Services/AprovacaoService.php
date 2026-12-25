@@ -320,6 +320,10 @@ class AprovacaoService
                     throw new AprovacaoException('Você não pode remover o seu próprio perfil de administrador.');
                 }
 
+                if (in_array('coordenador_juridico', $novos, true) && !in_array('advogado', $novos, true)) {
+                    throw new AprovacaoException('Coordenador(a) Jurídico(a) precisa ter também o perfil de Advogado (com a OAB).');
+                }
+
                 if (in_array('conselho_fiscal', $novos, true) && !$this->ehSede($user->regional_id)) {
                     throw new AprovacaoException('O Conselho Fiscal é só da sede estadual: este usuário está ligado a uma regional.');
                 }

@@ -349,6 +349,15 @@
             <div class="card mb-3"><div class="card-body small">
                 <div class="fw-semibold mb-1">Responsáveis</div>
                 @forelse ($caso->responsaveis as $u)<div>{{ $u->name }} <span class="text-muted">· {{ $u->pivot->papel }}{{ $u->oab ? ' · ' . $u->oabFormatada() : '' }}</span></div>@empty<div class="text-muted">Nenhum.</div>@endforelse
+                @if ($podeDistribuir ?? false)
+                    <details class="acao mt-2" id="distribuir"><summary><i class="bi bi-people"></i> Distribuir o caso (coordenação)</summary>
+                        <form method="POST" action="{{ route('juridico.casos.distribuir', $caso) }}">@csrf
+                            <select name="responsaveis[]" multiple size="5" class="form-select form-select-sm mb-1">@foreach ($equipe as $u)<option value="{{ $u->id }}" @selected($caso->responsaveis->contains($u))>{{ $u->name }}</option>@endforeach</select>
+                            <div class="text-muted mb-1">Segure Ctrl para marcar mais de um. Fica no histórico do caso.</div>
+                            <button class="btn btn-sm btn-primary">Salvar distribuição</button>
+                        </form>
+                    </details>
+                @endif
                 @if ($caso->resumo)<div class="fw-semibold mt-2 mb-1">Resumo</div><div style="white-space:pre-line">{{ $caso->resumo }}</div>@endif
                 @if ($caso->execucoes->isNotEmpty())
                     <div class="fw-semibold mt-2 mb-1">Execuções individuais ({{ $caso->execucoes->count() }})</div>

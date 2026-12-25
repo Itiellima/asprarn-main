@@ -210,9 +210,25 @@ class User extends Authenticatable
      * - advogado: conduz os casos e assina as peças;
      * - estagiario: trabalha nos casos, mas só assina junto com um advogado;
      * - secretaria_juridica: atendimento, triagem e documentos;
+     * - coordenador_juridico: advogado(a) que coordena o setor (vê todos os casos, distribui e cuida da equipe);
      * - presidente / admin: gestão (veem também os casos sigilosos).
      */
-    public const EQUIPE_JURIDICA = ['presidente', 'presidente_deliberativo', 'advogado', 'estagiario', 'secretaria_juridica'];
+    public const EQUIPE_JURIDICA = ['presidente', 'presidente_deliberativo', 'coordenador_juridico', 'advogado', 'estagiario', 'secretaria_juridica'];
+
+    /** Perfis da equipe que o(a) Coordenador(a) Jurídico(a) pode dar e tirar */
+    public const PERFIS_EQUIPE_JURIDICA = ['advogado' => 'Advogado(a)', 'estagiario' => 'Estagiário(a)', 'secretaria_juridica' => 'Secretaria jurídica'];
+
+    /** Coordenador(a) Jurídico(a): só vale junto com o perfil de advogado (precisa da OAB) */
+    public function coordenaJuridico(): bool
+    {
+        return $this->hasRole('coordenador_juridico') && $this->hasRole('advogado');
+    }
+
+    /** Gestão do setor Jurídico: as duas Presidências e o(a) Coordenador(a) Jurídico(a) */
+    public function gestorDoSetorJuridico(): bool
+    {
+        return $this->gestorJuridico() || $this->coordenaJuridico();
+    }
 
     public function ehEquipeJuridica(): bool
     {

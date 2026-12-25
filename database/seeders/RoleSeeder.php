@@ -24,6 +24,8 @@ class RoleSeeder extends Seeder
         Role::firstOrCreate(['name' => 'advogado']);
         Role::firstOrCreate(['name' => 'estagiario']);
         Role::firstOrCreate(['name' => 'secretaria_juridica']);
+        // Coordenador(a) Jurídico(a): advogado que coordena o setor (casos, equipe, liberação de dados à IA)
+        Role::firstOrCreate(['name' => 'coordenador_juridico']);
         Role::firstOrCreate(['name' => 'comissao_eleitoral']);
         // Designado em processo (sindicância/PAD) que não é da equipe: entra no Protocolo só para os processos dele
         Role::firstOrCreate(['name' => 'comissao']);

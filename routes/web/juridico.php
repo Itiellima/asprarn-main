@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 
 // Jurídico ASPRA – Etapa J1: casos, triagem pelo link, documentos, modelos de peças e pasta para protocolo.
 // O perfil abre a porta; o CasoService decide o que cada um vê (casos sigilosos) e faz (responsáveis).
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|coordenador_juridico|advogado|estagiario|secretaria_juridica'])->prefix('juridico')->name('juridico.')->group(function () {
     Route::get('/', PainelController::class)->name('painel');
 
     Route::get('/casos', [CasoController::class, 'index'])->name('casos.index');
@@ -30,6 +30,8 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|advogado|est
     Route::post('/casos/{caso}/nota', [CasoController::class, 'nota'])->name('casos.nota');
     Route::post('/casos/{caso}/associados', [CasoController::class, 'vincular'])->name('casos.vincular');
     Route::delete('/casos/{caso}/associados/{associado}', [CasoController::class, 'desvincular'])->name('casos.desvincular');
+    // Distribuição pela coordenação (Coordenador(a) Jurídico(a) e Presidências; o CasoService confere)
+    Route::post('/casos/{caso}/distribuir', [CasoController::class, 'distribuir'])->name('casos.distribuir');
     Route::post('/casos/{caso}/triagem', [CasoController::class, 'triagem'])->name('casos.triagem');
 
     Route::post('/casos/{caso}/documentos', [DocumentoController::class, 'store'])->name('documentos.store');
@@ -61,8 +63,16 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|advogado|est
         Route::get('/tipos', [TipoCasoController::class, 'index'])->name('tipos.index');
         Route::post('/tipos', [TipoCasoController::class, 'store'])->name('tipos.store');
         Route::put('/tipos/{tipo}', [TipoCasoController::class, 'update'])->name('tipos.update');
+    });
+
+    // Equipe e OAB: a coordenação (Coordenador(a) Jurídico(a) e Presidências) dá e tira os perfis da equipe
+    Route::middleware('role:presidente|presidente_deliberativo|admin|coordenador_juridico')->prefix('configurar')->group(function () {
         Route::get('/equipe', [EquipeController::class, 'index'])->name('equipe.index');
         Route::put('/equipe/{usuario}', [EquipeController::class, 'update'])->name('equipe.update');
+    });
+    Route::middleware('role:presidente|presidente_deliberativo|coordenador_juridico')->prefix('configurar')->group(function () {
+        Route::post('/equipe/incluir', [EquipeController::class, 'incluir'])->name('equipe.incluir');
+        Route::delete('/equipe/{usuario}/{perfil}', [EquipeController::class, 'retirar'])->name('equipe.retirar');
     });
 });
 

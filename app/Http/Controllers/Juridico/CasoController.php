@@ -107,6 +107,7 @@ class CasoController extends Controller
         return view('juridico.casos.show', [
             'caso' => $caso,
             'podeAgir' => $this->servico->podeAgir($request->user(), $caso),
+            'podeDistribuir' => $request->user()->gestorDoSetorJuridico(),
             'checklist' => $this->servico->checklist($caso),
             'pasta' => $this->servico->pastaProtocolo($caso),
             'modelos' => Modelo::where('ativo', true)->where(fn ($q) => $q->whereNull('tipo_id')->orWhere('tipo_id', $caso->tipo_id))->orderBy('nome')->get(),
@@ -210,6 +211,15 @@ class CasoController extends Controller
         return back()->with('success', 'Link de triagem criado. Copie e envie ao associado.')
             ->with('link_triagem', ['url' => route('juridico.triagem.inicio', $r['token']), 'associado' => $a->nome,
                 'celular' => preg_replace('/\D/', '', (string) $a->contato?->tel_celular), 'expira' => $r['triagem']->expira_em->format('d/m/Y')]);
+    }
+
+    /** Distribuição do caso pela coordenação */
+    public function distribuir(Request $request, Caso $caso)
+    {
+        abort_unless($this->servico->podeVer($request->user(), $caso), 403, 'Você não tem acesso a este caso.');
+        $d = $request->validate(['responsaveis' => ['nullable', 'array'], 'responsaveis.*' => ['integer', 'exists:users,id']]);
+
+        return $this->executar(fn () => $this->servico->distribuir($request->user(), $caso, $d['responsaveis'] ?? []), 'Responsáveis do caso definidos.');
     }
 
     private function executar(callable $acao, string $sucesso)
