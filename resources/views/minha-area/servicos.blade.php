@@ -15,6 +15,7 @@
                 ['meus-protocolos.create', 'bi-folder-plus', 'Fazer um requerimento', 'Pedidos e autorizações à Diretoria, com número de protocolo.'],
                 ['minhas-cobrancas.index', 'bi-cash-coin', 'Pagar mensalidade', 'Boleto, Pix, cartão ou transferência.'],
                 ['meus-processos.index', 'bi-bank2', 'Meus processos', 'Acompanhe os processos que a ASPRA cuida para você.'],
+                ['minha-area.loja', 'bi-bag-heart', 'Loja da ASPRA', 'Brindes e artigos, com pagamento em Pix, boleto ou cartão parcelado.'],
                 ['minha-area.avisos', 'bi-bell', 'Meus avisos', 'Escolha receber pelo WhatsApp, e-mail ou só aqui no sistema.'],
             ] as [$rota, $icone, $titulo, $texto])
                 @if (\Illuminate\Support\Facades\Route::has($rota))

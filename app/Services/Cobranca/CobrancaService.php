@@ -74,6 +74,7 @@ class CobrancaService
                 'descricao' => mb_substr(trim($dados['descricao'] ?? '') ?: $tipo->nome . ($competencia ? ' ' . $competencia->format('m/Y') : ''), 0, 300),
                 'valor' => $valor, 'vencimento' => $vencimento->toDateString(), 'competencia' => $competencia?->toDateString(),
                 'status' => 'pendente', 'provedor' => $cfg->provedor, 'criado_por' => $u->id,
+                'parcelas' => max(1, min(12, (int) ($dados['parcelas'] ?? 1))), 'venda_id' => $dados['venda_id'] ?? null,
             ]);
         });
 
@@ -151,7 +152,8 @@ class CobrancaService
             $tipoPag = $c->tipo?->gera_mensalidade ? 'mensalidade' : Str::limit(Str::slug($c->tipo?->nome ?? 'cobranca', '_'), 40, '');
             $mes = ($c->competencia ?? $c->vencimento)->copy()->startOfMonth();
             $pagamento = null;
-            $existente = Pagamento::where('associado_id', $c->associado_id)->where('tipo', $tipoPag)->whereDate('mes_referencia', $mes->toDateString())->first();
+            // Venda da loja: cada venda é um pagamento próprio (pode haver várias no mesmo mês)
+            $existente = $c->venda_id ? null : Pagamento::where('associado_id', $c->associado_id)->where('tipo', $tipoPag)->whereDate('mes_referencia', $mes->toDateString())->first();
             if (!$existente) {
                 $pagamento = Pagamento::create([
                     'associado_id' => $c->associado_id, 'associado_nome' => $c->associado?->nome, 'associado_cpf' => $c->associado?->cpf,
@@ -163,6 +165,9 @@ class CobrancaService
             $c->update(['status' => 'paga', 'pago_em' => $pagoEm->toDateString(), 'valor_pago' => $valor, 'forma_pagamento' => $forma,
                 'baixa_origem' => $origem, 'baixado_por' => $u?->id, 'pagamento_id' => $pagamento?->id ?? $existente?->id,
                 'observacao' => $existente ? trim(($c->observacao ?? '') . ' Já havia pagamento registrado deste mês; confira se houve pagamento em dobro.') : $c->observacao]);
+            if ($c->venda_id) {
+                \App\Models\Loja\Venda::whereKey($c->venda_id)->where('status', 'pendente')->update(['status' => 'paga', 'paga_em' => now()]);
+            }
             Notificacao::create(['associado_id' => $c->associado_id, 'titulo' => 'Pagamento recebido',
                 'mensagem' => "Recebemos o pagamento de \"{$c->descricao}\" (R$ " . number_format($valor, 2, ',', '.') . "). Obrigado!", 'lida' => false]);
         });

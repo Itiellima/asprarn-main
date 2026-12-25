@@ -49,7 +49,8 @@ class AsaasProvedor implements Provedor
     public function registrar(Cobranca $c): array
     {
         $tipo = $c->tipo;
-        $formas = $tipo?->formas ?? [];
+        // Venda da loja: só a forma que o comprador escolheu
+        $formas = $c->venda_id && $c->venda ? [$c->venda->forma] : ($tipo?->formas ?? []);
         $billing = count(array_intersect($formas, ['pix', 'boleto', 'cartao'])) === 1
             ? ['pix' => 'PIX', 'boleto' => 'BOLETO', 'cartao' => 'CREDIT_CARD'][array_values(array_intersect($formas, ['pix', 'boleto', 'cartao']))[0]]
             : 'UNDEFINED';
@@ -58,6 +59,13 @@ class AsaasProvedor implements Provedor
             'dueDate' => $c->vencimento->toDateString(), 'description' => Str::limit($c->descricao, 480, ''),
             'externalReference' => 'cobranca-' . $c->id,
         ];
+        // Cartão parcelado: o Asaas divide o total nas parcelas
+        if ((int) $c->parcelas > 1) {
+            unset($corpo['value']);
+            $corpo['billingType'] = 'CREDIT_CARD';
+            $corpo['installmentCount'] = (int) $c->parcelas;
+            $corpo['totalValue'] = (float) $c->valor;
+        }
         if ((float) $tipo?->multa_percentual > 0) {
             $corpo['fine'] = ['value' => (float) $tipo->multa_percentual, 'type' => 'PERCENTAGE'];
         }

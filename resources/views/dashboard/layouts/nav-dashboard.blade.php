@@ -84,6 +84,12 @@
             @endhasanyrole
         @endif
 
+        {{-- Loja da ASPRA (Presidência, Financeiro e setores Financeiro/Administrativo) --}}
+        @if (\Illuminate\Support\Facades\Schema::hasTable('loja_vendas') && app(\App\Services\Loja\LojaService::class)->podeVender(auth()->user()))
+            @php $lojaEntregar = \App\Models\Loja\Venda::where('status', 'paga')->whereNull('entregue_em')->count(); @endphp
+            <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('loja.index') }}" class="btn btn-primary w-100"><i class="bi bi-bag me-1"></i> Loja @if ($lojaEntregar)<span class="badge bg-warning text-dark" title="pagas a entregar">{{ $lojaEntregar }}</span>@endif</a></div>
+        @endif
+
         {{-- Avisos e divulgações aos associados (Presidência, Secretaria, Relações Públicas, Imprensa, Social) --}}
         @if (\Illuminate\Support\Facades\Schema::hasColumn('notificacoes', 'tipo') && app(\App\Services\Avisos\AvisoService::class)->podeGerir(auth()->user()))
             <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('avisos.index') }}" class="btn btn-primary w-100"><i class="bi bi-megaphone me-1"></i> Avisos aos associados</a></div>

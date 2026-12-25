@@ -51,4 +51,10 @@ class Cobranca extends Model
     {
         return "Cobrança {$this->numero} ({$this->descricao})";
     }
+
+    /** Venda da loja que gerou esta cobrança (se houver) */
+    public function venda()
+    {
+        return $this->belongsTo(\App\Models\Loja\Venda::class, 'venda_id');
+    }
 }

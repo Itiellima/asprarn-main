@@ -9,6 +9,7 @@
         <a href="{{ route('minhas-cobrancas.index') }}" class="small">← Minhas cobranças</a>
         <h3 class="mt-2 mb-1">{{ $c->descricao }}</h3>
         <div class="mb-3">Nº {{ $c->numero }} · vencimento {{ $c->vencimento->format('d/m/Y') }} · <strong>R$ {{ number_format($c->valor, 2, ',', '.') }}</strong> <span class="badge bg-{{ $c->cor() }}">{{ $c->situacao() }}</span></div>
+        @if ((int) $c->parcelas > 1)<div class="alert alert-info py-2"><i class="bi bi-credit-card"></i> Parcelado em <b>{{ $c->parcelas }}x</b> de R$ {{ number_format($c->valor / $c->parcelas, 2, ',', '.') }} no cartão de crédito.</div>@endif
 
         @if ($c->status === 'paga')
             <div class="alert alert-success">Pagamento recebido em {{ $c->pago_em?->format('d/m/Y') }}. Obrigado!</div>

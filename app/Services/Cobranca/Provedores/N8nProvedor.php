@@ -23,7 +23,8 @@ class N8nProvedor implements Provedor
         $a->loadMissing(['contato', 'endereco']);
         $r = Http::timeout(60)->withHeaders(['x-api-key' => (string) config('services.n8n.token')])->post($url, [
             'acao' => 'registrar', 'numero' => $c->numero, 'valor' => (float) $c->valor, 'vencimento' => $c->vencimento->toDateString(),
-            'descricao' => $c->descricao, 'formas' => $c->tipo?->formas ?? [],
+            'descricao' => $c->descricao, 'formas' => $c->venda_id && $c->venda ? [$c->venda->forma] : ($c->tipo?->formas ?? []),
+            'parcelas' => (int) ($c->parcelas ?: 1),
             'multa_percentual' => (float) $c->tipo?->multa_percentual, 'juros_mes_percentual' => (float) $c->tipo?->juros_mes_percentual,
             'pagador' => ['nome' => $a->nome, 'cpf' => preg_replace('/\D/', '', (string) $a->cpf), 'email' => $a->contato?->email,
                 'celular' => $a->contato?->tel_celular, 'endereco' => $a->enderecoCompleto(), 'cep' => $a->endereco?->cep],

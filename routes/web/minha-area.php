@@ -62,3 +62,21 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|me
     Route::post('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'enviar'])->middleware('throttle:10,1')->name('enviar');
     Route::put('/associado/{associado}', [\App\Http\Controllers\Avisos\AvisosController::class, 'preferenciasDoAssociado'])->name('preferencias');
 });
+
+// Loja da ASPRA: brindes e artigos (associado compra na Minha Página; equipe vende no balcão e cuida do estoque)
+Route::middleware(['auth', 'role:associado'])->prefix('minha-area/loja')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'index'])->name('minha-area.loja');
+    Route::post('/{produto}', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'comprar'])->middleware('throttle:10,1')->name('minha-area.loja.comprar');
+    Route::post('/pedidos/{venda}/cancelar', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'cancelar'])->name('minha-area.loja.cancelar');
+});
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro|membro_setor'])->prefix('loja')->name('loja.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Loja\LojaController::class, 'index'])->name('index');
+    Route::get('/produtos', [\App\Http\Controllers\Loja\LojaController::class, 'produtos'])->name('produtos');
+    Route::post('/produtos', [\App\Http\Controllers\Loja\LojaController::class, 'salvarProduto'])->name('produtos.store');
+    Route::put('/produtos/{produto}', [\App\Http\Controllers\Loja\LojaController::class, 'salvarProduto'])->name('produtos.update');
+    Route::get('/vender', [\App\Http\Controllers\Loja\LojaController::class, 'nova'])->name('nova');
+    Route::post('/vender', [\App\Http\Controllers\Loja\LojaController::class, 'vender'])->name('vender');
+    Route::get('/vendas/{venda}', [\App\Http\Controllers\Loja\LojaController::class, 'show'])->name('show');
+    Route::post('/vendas/{venda}/cancelar', [\App\Http\Controllers\Loja\LojaController::class, 'cancelar'])->name('cancelar');
+    Route::post('/vendas/{venda}/entregar', [\App\Http\Controllers\Loja\LojaController::class, 'entregar'])->name('entregar');
+});
