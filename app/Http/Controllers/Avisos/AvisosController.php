@@ -26,13 +26,15 @@ class AvisosController extends Controller
             'a' => $a,
             'telefone' => app(\App\Services\AutomacaoService::class)->telefone($a),
             'recentes' => Notificacao::where('associado_id', $a->id)->latest('id')->limit(15)->get(),
+            'aparelhos' => \App\Models\PushInscricao::where('user_id', $r->user()->id)->count(),
+            'chaveApp' => config('services.webpush.publica'),
         ]);
     }
 
     public function salvarMeus(Request $r)
     {
         $a = Associado::withoutGlobalScopes()->findOrFail($r->user()->associado_id);
-        $this->avisos->salvarPreferencias($a, $r->only(['aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes']), $r->user());
+        $this->avisos->salvarPreferencias($a, $r->only(['aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes', 'aviso_app']), $r->user());
 
         return back()->with('success', 'Pronto! Suas preferências de avisos foram salvas.');
     }
@@ -42,7 +44,7 @@ class AvisosController extends Controller
     public function preferenciasDoAssociado(Request $r, Associado $associado)
     {
         abort_unless($this->avisos->podeGerir($r->user()), 403);
-        $this->avisos->salvarPreferencias($associado, $r->only(['aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes']), $r->user());
+        $this->avisos->salvarPreferencias($associado, $r->only(['aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes', 'aviso_app']), $r->user());
 
         return back()->with('success', 'Preferências de avisos do associado salvas.');
     }

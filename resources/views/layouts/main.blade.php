@@ -68,6 +68,13 @@
 
     {{-- manifest pwa --}}
     <link rel="manifest" href="/manifest.json">
+    {{-- App no iPhone/iPad (Adicionar à Tela de Início) e cor da barra no Android --}}
+    <meta name="theme-color" content="#0a499c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="ASPRA">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
 
     {{-- selecet2 --}}
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />

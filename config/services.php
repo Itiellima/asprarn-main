@@ -92,4 +92,11 @@ return [
         'turn_senha' => env('VIDEO_TURN_SENHA'),
     ],
 
+    // Notificação no celular (Web Push). Gere com: php artisan aspra:gerar-chaves-app
+    'webpush' => [
+        'publica' => env('VAPID_PUBLIC_KEY'),
+        'privada' => env('VAPID_PRIVATE_KEY'),
+        'assunto' => env('VAPID_SUBJECT', 'mailto:contato@asprarn.com.br'),
+    ],
+
 ];

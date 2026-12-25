@@ -116,3 +116,10 @@ Route::middleware(['auth', 'role:associado|' . substr($equipeVideo, 5)])->prefix
     Route::post('/{sala}/sair', [\App\Http\Controllers\Video\VideoController::class, 'sair'])->name('sair');
     Route::get('/{sala}/gravacao', [\App\Http\Controllers\Video\VideoController::class, 'gravacao'])->name('gravacao');
 });
+
+// App no celular: notificações neste aparelho (na Minha Página do associado)
+Route::middleware(['auth', 'role:associado', 'throttle:20,1'])->prefix('app/notificacoes')->name('app.notificacoes.')->group(function () {
+    Route::post('/', [\App\Http\Controllers\AppCelularController::class, 'inscrever'])->name('inscrever');
+    Route::post('/sair', [\App\Http\Controllers\AppCelularController::class, 'desinscrever'])->name('sair');
+    Route::post('/testar', [\App\Http\Controllers\AppCelularController::class, 'testar'])->name('testar');
+});

@@ -203,6 +203,19 @@ class UsuariosController extends Controller
      * (celular trocado, linha apagada ou confundida com a da instância de teste). A senha não muda.
      * No próximo login o sistema pede para configurar de novo, com QR Code novo. Fica na auditoria.
      */
+    /** Liga/desliga: os acessos do cargo na Diretoria ficam em outra conta (a da equipe), não nesta conta pessoal */
+    public function cargoEmOutraConta(Request $request, User $user, \App\Services\AuditoriaService $auditoria)
+    {
+        $user->forceFill(['cargo_em_outra_conta' => !$user->cargo_em_outra_conta])->save();
+        $n = app(\App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar($user);
+        $auditoria->registrar('alterado', ['recurso_tipo' => 'User', 'recurso_id' => $user->id,
+            'recurso_descricao' => $user->cargo_em_outra_conta ? "Acessos do cargo de {$user->name} passam a ficar só na conta da equipe" : "Acessos do cargo voltam para a conta {$user->email}"]);
+
+        return back()->with('success', $user->cargo_em_outra_conta
+            ? "Pronto: a conta {$user->email} fica só com o que é de associado ({$n} setor(es) retirado(s)). Setores marcados à mão pela Presidência continuam."
+            : "Pronto: o cargo na Diretoria volta a dar acesso na conta {$user->email}.");
+    }
+
     public function zerarDuasEtapas(Request $request, User $user, \App\Services\AuditoriaService $auditoria)
     {
         $request->validate(['motivo' => ['required', 'string', 'min:5', 'max:300']], ['motivo.required' => 'Informe o motivo.', 'motivo.min' => 'Informe o motivo.']);

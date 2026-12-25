@@ -48,6 +48,7 @@ class Associado extends Model
         'aviso_whatsapp' => 'boolean',
         'aviso_email' => 'boolean',
         'aviso_divulgacoes' => 'boolean',
+        'aviso_app' => 'boolean',
         'avisos_alterados_em' => 'datetime',
     ];
 

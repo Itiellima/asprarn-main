@@ -40,11 +40,16 @@ class SetoresPorCargoService
 
         $usuarios = $so ? collect([$so]) : User::query()->whereNotNull('associado_id')
             ->where(fn ($q) => $q->whereIn('associado_id', $ativos->keys())->orWhereIn('id', DB::table('protocolo_unidade_user')->where('por_cargo', true)->pluck('user_id')))->get();
+        if (Schema::hasColumn('users', 'cargo_em_outra_conta') === false) {
+            $usuarios->each(fn ($u) => $u->setAttribute('cargo_em_outra_conta', false));
+        }
         $siglas = ProtocoloUnidade::pluck('sigla', 'id');
         $mudancas = 0;
 
         foreach ($usuarios as $user) {
-            $devidos = collect($ativos->get($user->associado_id, collect()))->flatMap(fn ($m) => $setoresPorCargo[(int) $m->diretoria_funcoes_id] ?? [])->unique()->values();
+            // Conta pessoal de quem tem outra conta para o cargo (ex.: presidente): o cargo não dá setor aqui
+            $devidos = $user->cargo_em_outra_conta ? collect()
+                : collect($ativos->get($user->associado_id, collect()))->flatMap(fn ($m) => $setoresPorCargo[(int) $m->diretoria_funcoes_id] ?? [])->unique()->values();
             $atuais = DB::table('protocolo_unidade_user')->where('user_id', $user->id)->get(['unidade_id', 'por_cargo']);
             $porCargo = $atuais->where('por_cargo', true)->pluck('unidade_id');
             $manuais = $atuais->where('por_cargo', false)->pluck('unidade_id');

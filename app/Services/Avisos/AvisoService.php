@@ -45,13 +45,15 @@ class AvisoService
         return array_values(array_filter([
             $a->aviso_whatsapp ? 'whatsapp' : null,
             $a->aviso_email ? 'email' : null,
+            ($a->aviso_app ?? true) ? 'app' : null,
         ]));
     }
 
     public function salvarPreferencias(Associado $a, array $dados, User $quem): void
     {
-        $antes = $a->only(['aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes']);
+        $antes = $a->only(['aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes', 'aviso_app']);
         $a->forceFill([
+            'aviso_app' => (bool) ($dados['aviso_app'] ?? false),
             'aviso_whatsapp' => (bool) ($dados['aviso_whatsapp'] ?? false),
             'aviso_email' => (bool) ($dados['aviso_email'] ?? false),
             'aviso_divulgacoes' => (bool) ($dados['aviso_divulgacoes'] ?? false),
@@ -88,7 +90,7 @@ class AvisoService
         Notificacao::$enviarPorFora = false;
         try {
             $this->destinatarios($d['alcance'] ?? 'todos', $d['regional_id'] ?? null, $d['associado_id'] ?? null)
-                ->select(['id', 'aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes'])->orderBy('id')
+                ->select(['id', 'aviso_whatsapp', 'aviso_email', 'aviso_divulgacoes', 'aviso_app'])->orderBy('id')
                 ->chunkById(500, function ($lote) use ($quem, $d, $tipo, &$total, &$atraso) {
                     foreach ($lote as $a) {
                         $n = Notificacao::create(['associado_id' => $a->id, 'titulo' => mb_substr($d['titulo'], 0, 250), 'mensagem' => $d['mensagem'],
@@ -117,6 +119,17 @@ class AvisoService
             return;
         }
         $canais = $this->canais($a, $n->tipo ?? 'expediente');
+        if (!$canais) {
+            return;
+        }
+        // Notificação no celular (app instalado ou navegador): não depende do n8n
+        if (in_array('app', $canais, true) && !$n->app_em) {
+            $quem = \App\Models\User::where('associado_id', $a->id)->first();
+            if ($quem && app(\App\Services\App\NotificacaoCelular::class)->enviar($quem, $n->titulo, trim(strip_tags((string) $n->mensagem)), $n->link) > 0) {
+                $n->forceFill(['app_em' => now()])->saveQuietly();
+            }
+        }
+        $canais = array_values(array_diff($canais, ['app']));
         if (!$canais) {
             return;
         }

@@ -76,6 +76,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'trocar_senha' => 'boolean',
             'acesso_expira_em' => 'date',
+            'cargo_em_outra_conta' => 'boolean',
         ];
     }
 

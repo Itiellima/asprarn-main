@@ -61,7 +61,7 @@ class AvisosEChatDoSiteTest extends TestCase
     public function test_equipe_marca_preferencias_na_ficha_e_envia_aviso_em_massa(): void
     {
         Queue::fake();
-        $outro = Associado::forceCreate(['nome' => 'SOLDADO SEM WPP', 'cpf' => '11144477735', 'aviso_whatsapp' => false, 'aviso_email' => false]);
+        $outro = Associado::forceCreate(['nome' => 'SOLDADO SEM WPP', 'cpf' => '11144477735', 'aviso_whatsapp' => false, 'aviso_email' => false, 'aviso_app' => false]);
         $sec = User::factory()->create();
         $sec->assignRole('moderador');
 

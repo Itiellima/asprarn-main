@@ -301,6 +301,15 @@
                                                             </button>
                                                         </form>
                                                     @endif
+                                                    @if ($user->associado_id && \Illuminate\Support\Facades\Schema::hasColumn('users', 'cargo_em_outra_conta'))
+                                                        <form action="{{ route('usuarios.cargoEmOutraConta', $user->id) }}" method="POST"
+                                                            onsubmit="return confirm('{{ $user->cargo_em_outra_conta ? 'Voltar a dar nesta conta os acessos do cargo na Diretoria?' : 'Esta é a conta pessoal de associado de quem tem outra conta para o cargo? Os setores dados pelo cargo saem desta conta (os marcados à mão continuam).' }}')">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm {{ $user->cargo_em_outra_conta ? 'btn-secondary' : 'btn-outline-secondary' }} w-100" title="Para quem tem duas contas: a da equipe (cargo) e a pessoal de associado">
+                                                                <i class="bi bi-person-badge me-1"></i> {{ $user->cargo_em_outra_conta ? 'Só associado (cargo na outra conta)' : 'Cargo na outra conta' }}
+                                                            </button>
+                                                        </form>
+                                                    @endif
                                                     @if ($user->two_factor_confirmed_at)
                                                         <form action="{{ route('usuarios.zerarDuasEtapas', $user->id) }}" method="POST"
                                                             onsubmit="const m = prompt('Zerar a verificação em duas etapas de {{ addslashes($user->name) }}? A senha não muda; no próximo login ele configura de novo com um QR Code novo. Fica registrado na auditoria.\n\nMotivo:'); if (!m) return false; this.motivo.value = m; return true;">

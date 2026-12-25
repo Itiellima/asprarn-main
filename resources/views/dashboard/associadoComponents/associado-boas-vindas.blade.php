@@ -34,3 +34,30 @@
     </div>
 </div>
 <style>.boas-card{transition:transform .15s, box-shadow .15s}.boas-card:hover{transform:translateY(-3px);box-shadow:0 .5rem 1rem rgba(10,73,156,.15)!important}</style>
+{{-- Convite para instalar o app da ASPRA (some quando já está instalado ou quando o associado dispensa) --}}
+<div class="alert shadow-sm d-none mt-2 mb-3" id="instalar-app" style="background:#0a499c;color:#fff">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+        <img src="/icons/icon-192.png" alt="" width="48" height="48" class="rounded">
+        <div class="flex-grow-1"><b>Tenha a ASPRA no seu celular</b>
+            <div class="small" id="instalar-texto">Instale o app: abre direto na sua Minha Página e avisa você das novidades.</div></div>
+        <button class="btn btn-light btn-sm d-none" id="instalar-botao"><i class="bi bi-download"></i> Instalar o app</button>
+        <button class="btn btn-sm btn-outline-light" id="instalar-fechar" aria-label="Agora não">Agora não</button>
+    </div>
+</div>
+<script>
+(function () {
+    const box = document.getElementById('instalar-app');
+    const instalado = window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches || navigator.standalone || document.referrer.startsWith('android-app://');
+    let dispensado = false; try { dispensado = localStorage.getItem('aspraAppDispensado') === '1'; } catch (e) {}
+    if (instalado || dispensado) return;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios) {
+        document.getElementById('instalar-texto').innerHTML = 'No iPhone: abra no <b>Safari</b>, toque em <b>Compartilhar</b> <i class="bi bi-box-arrow-up"></i> e depois em <b>Adicionar à Tela de Início</b>.';
+        box.classList.remove('d-none');
+    }
+    let pedido = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); pedido = e; box.classList.remove('d-none'); document.getElementById('instalar-botao').classList.remove('d-none'); });
+    document.getElementById('instalar-botao').onclick = async () => { if (!pedido) return; pedido.prompt(); await pedido.userChoice; pedido = null; box.classList.add('d-none'); };
+    document.getElementById('instalar-fechar').onclick = () => { box.classList.add('d-none'); try { localStorage.setItem('aspraAppDispensado', '1'); } catch (e) {} };
+})();
+</script>
