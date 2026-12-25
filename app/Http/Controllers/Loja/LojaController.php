@@ -9,6 +9,7 @@ use App\Models\Loja\Venda;
 use App\Services\Loja\LojaService;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /** Loja da ASPRA (equipe): produtos e estoque, venda no balcão, cobranças e entregas */
@@ -69,12 +70,18 @@ class LojaController extends Controller
         foreach (['na_loja', 'sob_encomenda', 'ativo'] as $b) {
             $d[$b] = $r->boolean($b);
         }
+        $fotoAntiga = null;
         if ($r->hasFile('foto')) {
-            $d['foto'] = $r->file('foto')->store('loja', 'public');
+            $d['foto'] = $r->file('foto')->store('loja', Produto::DISCO_FOTO);
+            $fotoAntiga = $produto?->foto;
         } else {
             unset($d['foto']);
         }
         $produto && $produto->exists ? $produto->update($d) : Produto::create($d);
+        // Só depois de gravar a nova, para o produto nunca ficar sem foto
+        if ($fotoAntiga) {
+            Storage::disk(Produto::DISCO_FOTO)->delete($fotoAntiga);
+        }
 
         return back()->with('success', 'Produto salvo.');
     }

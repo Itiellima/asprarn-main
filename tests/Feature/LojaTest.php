@@ -11,7 +11,9 @@ use App\Models\User;
 use App\Services\Cobranca\CobrancaService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** Loja da ASPRA: brindes e artigos, estoque, balcão, Minha Página e cartão parcelado (25/12/2026) */
@@ -36,6 +38,26 @@ class LojaTest extends TestCase
         $this->fin->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
         $this->faca = Produto::create(['nome' => 'Faca personalizada ASPRA', 'categoria' => 'Cutelaria', 'preco' => 300, 'preco_publico' => 360,
             'estoque' => 5, 'parcelas_max' => 6, 'parcela_minima' => 50, 'na_loja' => true, 'ativo' => true]);
+    }
+
+    public function test_foto_do_produto_vai_para_o_bucket_de_midia_e_a_antiga_e_apagada_na_troca(): void
+    {
+        Storage::fake('midia');
+        Storage::fake('public');
+        $dados = ['nome' => 'Caneca', 'preco' => 30, 'parcelas_max' => 1, 'na_loja' => 1, 'ativo' => 1];
+
+        $this->actingAs($this->fin)->post(route('loja.produtos.store'), $dados + ['foto' => UploadedFile::fake()->image('a.jpg')])->assertSessionHasNoErrors();
+        $p = Produto::where('nome', 'Caneca')->firstOrFail();
+        $antiga = $p->foto;
+        Storage::disk('midia')->assertExists($antiga);
+        $this->assertSame([], Storage::disk('public')->allFiles());
+        $this->get($p->fotoUrl())->assertOk();
+
+        // Salvar sem foto mantém a atual; com foto nova, troca e apaga a antiga
+        $this->put(route('loja.produtos.update', $p), $dados)->assertSessionHasNoErrors();
+        $this->assertSame($antiga, $p->fresh()->foto);
+        $this->put(route('loja.produtos.update', $p), $dados + ['foto' => UploadedFile::fake()->image('b.jpg')])->assertSessionHasNoErrors();
+        Storage::disk('midia')->assertMissing($antiga)->assertExists($p->fresh()->foto);
     }
 
     public function test_balcao_dinheiro_baixa_estoque_e_ja_entra_paga_e_nao_associado_paga_preco_publico(): void

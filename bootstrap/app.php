@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             // Fora do grupo "web": servir uma imagem não abre sessão nem passa pelo login
             Route::get('/midia/{path}', [MidiaController::class, 'show'])
-                ->where('path', '(img|picture_profiles)/[A-Za-z0-9._-]+')
+                ->where('path', '(img|picture_profiles|loja)/[A-Za-z0-9._-]+')
                 ->name('midia');
         },
     )

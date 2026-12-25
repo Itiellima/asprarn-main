@@ -10,6 +10,9 @@ class Produto extends Model
 
     protected $guarded = ['id'];
 
+    /** Bucket privado do SeaweedFS: a foto é entregue pela rota "midia", como banners e posts */
+    public const DISCO_FOTO = 'midia';
+
     protected $casts = ['preco' => 'decimal:2', 'preco_publico' => 'decimal:2', 'parcela_minima' => 'decimal:2', 'na_loja' => 'boolean', 'sob_encomenda' => 'boolean', 'ativo' => 'boolean'];
 
     public function disponivel(int $quantidade = 1): bool
@@ -35,6 +38,6 @@ class Produto extends Model
 
     public function fotoUrl(): ?string
     {
-        return $this->foto ? asset('storage/' . $this->foto) : null;
+        return $this->foto ? route('midia', ['path' => $this->foto]) : null;
     }
 }
