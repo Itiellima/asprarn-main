@@ -14,7 +14,12 @@ class Presenca extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['entrou_em' => 'datetime', 'visto_em' => 'datetime'];
+    protected $casts = ['entrou_em' => 'datetime', 'visto_em' => 'datetime', 'ciente_em' => 'datetime'];
+
+    public function transmissao()
+    {
+        return $this->belongsTo(Transmissao::class, 'transmissao_id');
+    }
 
     public function user()
     {

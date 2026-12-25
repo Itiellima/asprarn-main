@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Video\Presenca;
 use App\Models\Video\Transmissao;
 use App\Services\AuditoriaService;
+use App\Services\Video\AssembleiaService;
 use App\Services\Avisos\AvisoService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -74,9 +75,9 @@ class TransmissaoController extends Controller
     public function presencas(Request $r, Transmissao $transmissao)
     {
         abort_unless($this->podeGerir($r->user()), 403);
-        $linhas = $transmissao->presencas()->with(['associado', 'user'])->orderBy('entrou_em')->get();
-        $csv = "Nome;Matrícula;Entrou;Última vez visto\n" . $linhas->map(fn ($p) => implode(';', [
-            str_replace(';', ',', $p->associado?->nome ?? $p->user?->name), $p->associado?->matricula, $p->entrou_em->format('d/m/Y H:i'), $p->visto_em->format('d/m/Y H:i'),
+        $linhas = $transmissao->presencas()->whereNotNull('ciente_em')->with(['associado', 'user'])->orderBy('entrou_em')->get();
+        $csv = "Nome;Matrícula;Entrou;Última vez visto;Minutos;Código\n" . $linhas->map(fn ($p) => implode(';', [
+            str_replace(';', ',', $p->associado?->nome ?? $p->user?->name), $p->associado?->matricula, $p->entrou_em->format('d/m/Y H:i'), $p->visto_em->format('d/m/Y H:i'), $p->minutos, $p->codigo,
         ]))->join("\n");
 
         return response("\xEF\xBB\xBF" . $csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8',
@@ -91,32 +92,131 @@ class TransmissaoController extends Controller
             ->orderByRaw("case status when 'ao_vivo' then 0 when 'agendada' then 1 else 2 end")->orderByDesc('inicio_previsto')->limit(30)->get()]);
     }
 
-    public function assistir(Request $r, Transmissao $transmissao)
+    public function assistir(Request $r, Transmissao $transmissao, AssembleiaService $assembleia)
     {
         abort_if($transmissao->status === 'cancelada', 404);
-        $this->marcarPresenca($r, $transmissao);
+        $presenca = $assembleia->presenca($r->user(), $transmissao);
 
-        return view('video.assistir', ['t' => $transmissao, 'publica' => false]);
+        return view('video.assistir', [
+            't' => $transmissao, 'publica' => false, 'presenca' => $presenca,
+            // Com lista de presença ao vivo, o associado vê o aviso e só entra depois de aceitar
+            'precisaAceitar' => $transmissao->lista_presenca && $transmissao->status === 'ao_vivo' && !$presenca,
+            'meusVotos' => \App\Models\Video\Voto::whereIn('votacao_id', $transmissao->votacoes()->select('id'))->where('user_id', $r->user()->id)->with('votacao')->get(),
+        ]);
     }
 
-    public function presenca(Request $r, Transmissao $transmissao)
+    /** O associado leu o aviso ("sua presença será registrada") e pediu para entrar */
+    public function entrar(Request $r, Transmissao $transmissao, AssembleiaService $assembleia)
     {
-        $this->marcarPresenca($r, $transmissao);
+        $r->validate(['ciente' => 'accepted'], ['ciente.accepted' => 'Marque que está ciente do registro da presença para entrar.']);
+        try {
+            $p = $assembleia->entrar($r->user(), $transmissao, $r->ip());
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
-        return response()->json(['ok' => true, 'status' => $transmissao->fresh()->status]);
+        return redirect()->route('minha-area.transmissao', $transmissao)->with('success', "Presença registrada às {$p->entrou_em->format('H:i')}. Seu código de conferência: {$p->codigo}.");
     }
 
-    private function marcarPresenca(Request $r, Transmissao $t): void
+    /** A página avisa a cada minuto que o associado continua assistindo e busca a votação aberta */
+    public function presenca(Request $r, Transmissao $transmissao, AssembleiaService $assembleia)
     {
-        if (!$t->lista_presenca || $t->status !== 'ao_vivo') {
-            return;
+        $assembleia->continuar($r->user(), $transmissao);
+        $votou = \App\Models\Video\Voto::where('user_id', $r->user()->id)->pluck('votacao_id')->all();
+        $abertas = $transmissao->votacoes()->where('status', 'aberta')->get()
+            ->map(fn ($v) => ['id' => $v->id, 'pergunta' => $v->pergunta, 'opcoes' => $v->opcoes, 'modo' => $v->modo, 'votou' => in_array($v->id, $votou, true),
+                'url' => route('minha-area.transmissao.votar', [$transmissao, $v])]);
+
+        return response()->json(['ok' => true, 'status' => $transmissao->fresh()->status, 'votacoes' => $abertas]);
+    }
+
+    public function votar(Request $r, Transmissao $transmissao, \App\Models\Video\Votacao $votacao, AssembleiaService $assembleia)
+    {
+        abort_unless($votacao->transmissao_id === $transmissao->id, 404);
+        $d = $r->validate(['opcao' => 'required|string|max:200']);
+        try {
+            $voto = $assembleia->votar($r->user(), $votacao, $d['opcao']);
+        } catch (\DomainException $e) {
+            return $r->expectsJson() ? response()->json(['erro' => $e->getMessage()], 422) : back()->with('error', $e->getMessage());
         }
-        $p = Presenca::firstOrNew(['transmissao_id' => $t->id, 'user_id' => $r->user()->id]);
-        if (!$p->exists) {
-            $p->fill(['associado_id' => $r->user()->associado_id, 'entrou_em' => now()]);
+        $msg = "Voto registrado às {$voto->votado_em->format('H:i')}. Código de conferência: {$voto->codigo}.";
+
+        return $r->expectsJson() ? response()->json(['ok' => true, 'mensagem' => $msg, 'codigo' => $voto->codigo]) : back()->with('success', $msg);
+    }
+
+    // ---------------------------------------------------------------- painel ao vivo e relatório (equipe)
+
+    public function painel(Request $r, Transmissao $transmissao)
+    {
+        abort_unless($this->podeGerir($r->user()), 403);
+        $transmissao->load(['votacoes' => fn ($q) => $q->withCount('votos')->orderBy('id')]);
+
+        return view('video.painel-assembleia', [
+            't' => $transmissao,
+            'presentes' => $transmissao->presencas()->whereNotNull('ciente_em')->with(['associado', 'user'])->orderBy('entrou_em')->get(),
+        ]);
+    }
+
+    public function criarVotacao(Request $r, Transmissao $transmissao, AssembleiaService $assembleia)
+    {
+        abort_unless($this->podeGerir($r->user()), 403);
+        $d = $r->validate(['pergunta' => 'required|string|max:500', 'opcoes' => 'required|string|max:2000', 'modo' => ['required', Rule::in(array_keys(\App\Models\Video\Votacao::MODOS))]]);
+        try {
+            $assembleia->criarVotacao($r->user(), $transmissao, $d['pergunta'], preg_split('/\r?\n/', $d['opcoes']), $d['modo']);
+        } catch (\DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
         }
-        $p->visto_em = now();
-        $p->save();
+
+        return back()->with('success', 'Votação criada. Abra quando chegar a hora de votar.');
+    }
+
+    public function mudarVotacao(Request $r, Transmissao $transmissao, \App\Models\Video\Votacao $votacao, AssembleiaService $assembleia)
+    {
+        abort_unless($this->podeGerir($r->user()) && $votacao->transmissao_id === $transmissao->id, 403);
+        $acao = $r->validate(['acao' => 'required|in:abrir,encerrar'])['acao'];
+        try {
+            $acao === 'abrir' ? $assembleia->abrir($r->user(), $votacao) : $assembleia->encerrar($r->user(), $votacao);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', $acao === 'abrir' ? 'Votação aberta: aparece agora na tela dos associados presentes.' : 'Votação encerrada.');
+    }
+
+    /** Relatório final de presença e votações, para imprimir ou salvar em PDF, com código de conferência */
+    public function relatorio(Request $r, Transmissao $transmissao, AssembleiaService $assembleia)
+    {
+        abort_unless($this->podeGerir($r->user()), 403);
+        $assembleia->emitirRelatorio($r->user(), $transmissao);
+        $transmissao->refresh()->load(['votacoes' => fn ($q) => $q->orderBy('id'), 'votacoes.votos.associado', 'votacoes.votos.user']);
+
+        return view('video.relatorio-assembleia', [
+            't' => $transmissao,
+            'presentes' => $transmissao->presencas()->whereNotNull('ciente_em')->with(['associado', 'user'])->orderBy('entrou_em')->get(),
+            'emissor' => \App\Models\User::find($transmissao->relatorio_por),
+        ]);
+    }
+
+    // ---------------------------------------------------------------- conferência pública dos códigos
+
+    public function conferir(Request $r)
+    {
+        $codigo = strtoupper(trim((string) $r->query('codigo', '')));
+        $achado = null;
+        if ($codigo !== '') {
+            $codigo = preg_replace('/^([A-Z0-9]{4})([A-Z0-9]{4})$/', '$1-$2', str_replace(' ', '', $codigo));
+            if ($p = Presenca::where('codigo', $codigo)->with(['transmissao', 'associado', 'user'])->first()) {
+                $achado = ['tipo' => 'presenca', 'p' => $p];
+            } elseif ($v = \App\Models\Video\Voto::where('codigo', $codigo)->with(['votacao.transmissao', 'associado', 'user'])->first()) {
+                $achado = ['tipo' => 'voto', 'v' => $v];
+            } elseif ($t = Transmissao::where('codigo_relatorio', $codigo)->withCount(['presencas' => fn ($q) => $q->whereNotNull('ciente_em')])->first()) {
+                $achado = ['tipo' => 'relatorio', 't' => $t];
+            } else {
+                $achado = ['tipo' => 'nada'];
+            }
+        }
+
+        return view('video.conferir', ['codigo' => $codigo, 'achado' => $achado]);
     }
 
     public function publica(Transmissao $transmissao)

@@ -140,7 +140,11 @@ class VideoETransmissoesTest extends TestCase
 
         $u = $this->associado('SGT ASSISTE', '52998224725');
         $this->actingAs($u)->get(route('minha-area.transmissoes'))->assertOk()->assertSee('Assembleia Geral Ordinária');
-        $this->actingAs($u)->get(route('minha-area.transmissao', $t))->assertOk()->assertSee('youtube-nocookie.com/embed/abcdefghijk')->assertSee('presença');
+        // Primeiro o aviso: a presença só é registrada depois que o associado confirma que está ciente
+        $this->actingAs($u)->get(route('minha-area.transmissao', $t))->assertOk()->assertSee('a sua presença será registrada pelo sistema', false)->assertDontSee('youtube-nocookie.com/embed/abcdefghijk');
+        $this->assertDatabaseMissing('transmissao_presencas', ['transmissao_id' => $t->id, 'user_id' => $u->id]);
+        $this->actingAs($u)->post(route('minha-area.transmissao.entrar', $t), ['ciente' => '1'])->assertRedirect();
+        $this->actingAs($u)->get(route('minha-area.transmissao', $t))->assertOk()->assertSee('youtube-nocookie.com/embed/abcdefghijk')->assertSee('Código');
         $this->assertDatabaseHas('transmissao_presencas', ['transmissao_id' => $t->id, 'user_id' => $u->id]);
         $this->actingAs($pres)->get(route('transmissoes.presencas', $t))->assertOk()->assertSee('SGT ASSISTE');
         $this->actingAs($pres)->post(route('transmissoes.avisar', $t))->assertSessionHas('success');

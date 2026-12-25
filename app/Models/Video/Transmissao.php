@@ -10,7 +10,24 @@ class Transmissao extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['inicio_previsto' => 'datetime', 'lista_presenca' => 'boolean'];
+    protected $casts = ['inicio_previsto' => 'datetime', 'lista_presenca' => 'boolean', 'relatorio_em' => 'datetime'];
+
+    public function votacoes()
+    {
+        return $this->hasMany(Votacao::class, 'transmissao_id');
+    }
+
+    /** Código curto e legível para conferência (sem letras que confundem: 0/O, 1/I) */
+    public static function novoCodigo(): string
+    {
+        $alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $c = '';
+        for ($i = 0; $i < 8; $i++) {
+            $c .= $alfabeto[random_int(0, strlen($alfabeto) - 1)];
+        }
+
+        return substr($c, 0, 4) . '-' . substr($c, 4);
+    }
 
     public const TIPOS = ['assembleia' => 'Assembleia', 'reuniao' => 'Reunião', 'movimento' => 'Movimento / ato', 'outro' => 'Outro'];
 

@@ -28,12 +28,14 @@
                     <div class="col-md-5"><label class="form-label small">Link da gravação (se for outro)</label><input name="link_gravacao" type="url" class="form-control form-control-sm" value="{{ $t->link_gravacao }}"></div>
                     @if ($t->exists)<div class="col-md-2"><label class="form-label small">Situação</label><select name="status" class="form-select form-select-sm">@foreach (\App\Models\Video\Transmissao::STATUS as $k => [$n])<option value="{{ $k }}" @selected($t->status === $k)>{{ $n }}</option>@endforeach</select></div>@endif
                     <div class="col-12"><input name="descricao" class="form-control form-control-sm" maxlength="3000" value="{{ $t->descricao }}" placeholder="Pauta / descrição (opcional)"></div>
-                    <div class="col-12 small"><label><input type="checkbox" name="lista_presenca" value="1" @checked($t->lista_presenca)> Registrar lista de presença dos associados que assistirem ao vivo</label></div>
+                    <div class="col-12 small"><label><input type="checkbox" name="lista_presenca" value="1" @checked($t->lista_presenca)> Registrar lista de presença (o associado é avisado antes de entrar e recebe um código) e permitir votações</label></div>
                 </div>
                 <div class="card-footer d-flex flex-wrap gap-2 justify-content-end">
                     @if ($t->exists)
                         @if ($t->publico === 'aberto')<span class="small text-muted me-auto">Link público: {{ route('transmissao.publica', $t) }}</span>@endif
-                        <a href="{{ route('transmissoes.presencas', $t) }}" class="btn btn-sm btn-outline-secondary">Lista de presença (planilha)</a>
+                        <a href="{{ route('transmissoes.painel', $t) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-check2-square"></i> Painel ao vivo e votações</a>
+                        <a href="{{ route('transmissoes.relatorio', $t) }}" target="_blank" class="btn btn-sm btn-outline-secondary">Relatório final</a>
+                        <a href="{{ route('transmissoes.presencas', $t) }}" class="btn btn-sm btn-outline-secondary">Planilha</a>
                         <button form="avisar-{{ $t->id }}" class="btn btn-sm btn-outline-primary">Avisar os associados</button>
                     @endif
                     <button class="btn btn-sm btn-primary">{{ $t->exists ? 'Salvar' : 'Criar transmissão' }}</button>

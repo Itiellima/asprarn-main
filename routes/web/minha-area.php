@@ -88,7 +88,9 @@ Route::middleware(['auth', 'role:associado'])->prefix('minha-area')->group(funct
     Route::post('/video/{sala}/consentimento', [\App\Http\Controllers\Video\VideoController::class, 'consentimento'])->name('video.consentimento');
     Route::get('/transmissoes', [\App\Http\Controllers\Video\TransmissaoController::class, 'lista'])->name('minha-area.transmissoes');
     Route::get('/transmissoes/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'assistir'])->name('minha-area.transmissao');
-    Route::post('/transmissoes/{transmissao}/presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'presenca'])->middleware('throttle:10,1')->name('minha-area.transmissao.presenca');
+    Route::post('/transmissoes/{transmissao}/presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'presenca'])->middleware('throttle:20,1')->name('minha-area.transmissao.presenca');
+    Route::post('/transmissoes/{transmissao}/entrar', [\App\Http\Controllers\Video\TransmissaoController::class, 'entrar'])->middleware('throttle:10,1')->name('minha-area.transmissao.entrar');
+    Route::post('/transmissoes/{transmissao}/votacoes/{votacao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'votar'])->middleware('throttle:20,1')->name('minha-area.transmissao.votar');
 });
 $equipeVideo = 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica|moderador|membro_setor';
 Route::middleware(['auth', $equipeVideo])->prefix('videoatendimento')->name('video.')->group(function () {
@@ -107,6 +109,10 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|me
     Route::put('/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'salvar'])->name('update');
     Route::post('/{transmissao}/avisar', [\App\Http\Controllers\Video\TransmissaoController::class, 'avisar'])->middleware('throttle:5,1')->name('avisar');
     Route::get('/{transmissao}/presencas', [\App\Http\Controllers\Video\TransmissaoController::class, 'presencas'])->name('presencas');
+    Route::get('/{transmissao}/painel', [\App\Http\Controllers\Video\TransmissaoController::class, 'painel'])->name('painel');
+    Route::post('/{transmissao}/votacoes', [\App\Http\Controllers\Video\TransmissaoController::class, 'criarVotacao'])->name('votacoes.store');
+    Route::post('/{transmissao}/votacoes/{votacao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'mudarVotacao'])->name('votacoes.mudar');
+    Route::get('/{transmissao}/relatorio', [\App\Http\Controllers\Video\TransmissaoController::class, 'relatorio'])->name('relatorio');
 });
 // A sala da chamada: associado e atendente (o controlador confere quem é quem)
 Route::middleware(['auth', 'role:associado|' . substr($equipeVideo, 5)])->prefix('video')->name('video.')->group(function () {
