@@ -87,6 +87,8 @@ Route::middleware(['auth', 'role:associado'])->prefix('minha-area')->group(funct
     Route::post('/video', [\App\Http\Controllers\Video\VideoController::class, 'entrar'])->middleware('throttle:10,1')->name('minha-area.video.entrar');
     Route::post('/video/{sala}/consentimento', [\App\Http\Controllers\Video\VideoController::class, 'consentimento'])->name('video.consentimento');
     Route::get('/transmissoes', [\App\Http\Controllers\Video\TransmissaoController::class, 'lista'])->name('minha-area.transmissoes');
+    Route::get('/juridico-informa', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'lista'])->name('minha-area.juridico-informa');
+    Route::get('/juridico-informa/{publicacao}', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'mostrar'])->name('minha-area.juridico-informa.show');
     Route::get('/transmissoes/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'assistir'])->name('minha-area.transmissao');
     Route::post('/transmissoes/{transmissao}/presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'presenca'])->middleware('throttle:20,1')->name('minha-area.transmissao.presenca');
     Route::post('/transmissoes/{transmissao}/entrar', [\App\Http\Controllers\Video\TransmissaoController::class, 'entrar'])->middleware('throttle:10,1')->name('minha-area.transmissao.entrar');

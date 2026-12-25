@@ -79,9 +79,10 @@ class AvisoService
     }
 
     /** Envio pela equipe: grava o aviso na área de cada um e põe na fila o WhatsApp/e-mail, espaçado */
-    public function enviar(User $quem, array $d): int
+    /** $jaAutorizado: o envio já foi autorizado por outra regra (ex.: Coordenador(a) Jurídico(a) ao publicar no "Jurídico informa") */
+    public function enviar(User $quem, array $d, bool $jaAutorizado = false): int
     {
-        if (!$this->podeGerir($quem)) {
+        if (!$jaAutorizado && !$this->podeGerir($quem)) {
             throw new DomainException('Você não está autorizado a enviar avisos aos associados.');
         }
         $tipo = array_key_exists($d['tipo'] ?? '', Notificacao::TIPOS) ? $d['tipo'] : 'expediente';

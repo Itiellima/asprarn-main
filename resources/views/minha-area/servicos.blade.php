@@ -16,6 +16,7 @@
                 ['minhas-cobrancas.index', 'bi-cash-coin', 'Pagar mensalidade', 'Boleto, Pix, cartão ou transferência.'],
                 ['meus-processos.index', 'bi-bank2', 'Meus processos', 'Acompanhe os processos que a ASPRA cuida para você.'],
                 ['minha-area.video', 'bi-camera-video', 'Atendimento por vídeo', 'Fale com o jurídico, o administrativo ou os convênios por vídeo, sem sair da sua cidade.'],
+                ['minha-area.juridico-informa', 'bi-megaphone', 'Jurídico informa', 'Vídeos, avisos, orientações e os trabalhos do Jurídico da ASPRA.'],
                 ['minha-area.transmissoes', 'bi-broadcast', 'Transmissões ao vivo', 'Assembleias, reuniões e movimentos, ao vivo e gravados.'],
                 ['minha-area.loja', 'bi-bag-heart', 'Loja da ASPRA', 'Brindes e artigos, com pagamento em Pix, boleto ou cartão parcelado.'],
                 ['minha-area.avisos', 'bi-bell', 'Meus avisos', 'Escolha receber pelo WhatsApp, e-mail ou só aqui no sistema.'],

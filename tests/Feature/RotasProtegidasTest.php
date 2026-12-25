@@ -55,6 +55,8 @@ class RotasProtegidasTest extends TestCase
         // Transmissão marcada como "aberta" (assembleia/movimento para o público)
         'GET ao-vivo/{transmissao}',
         'GET conferir-presenca',
+        'GET juridico-informa',
+        'GET juridico-informa/{publicacao}',
         // Primeiro acesso pelo CPF (visitante ainda sem conta; confere a data de nascimento da ficha)
         'GET primeiro-acesso',
         'POST primeiro-acesso',

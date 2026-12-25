@@ -49,6 +49,12 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|coordenador_
     Route::get('/associados', [AssociadoController::class, 'index'])->name('associados.index');
     Route::get('/associados/{associado}', [AssociadoController::class, 'show'])->name('associados.show');
 
+    // "Jurídico informa": a equipe escreve; o(a) Coordenador(a) Jurídico(a) ou a Presidência publica (o serviço confere)
+    Route::get('/publicacoes', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'index'])->name('publicacoes.index');
+    Route::post('/publicacoes', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'salvar'])->name('publicacoes.store');
+    Route::put('/publicacoes/{publicacao}', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'salvar'])->name('publicacoes.update');
+    Route::post('/publicacoes/{publicacao}/decidir', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'decidir'])->name('publicacoes.decidir');
+
     Route::get('/modelos', [ModeloController::class, 'index'])->name('modelos.index');
     Route::get('/modelos/texto/novo', [ModeloController::class, 'novoTexto'])->name('modelos.texto.novo');
     Route::post('/modelos/texto', [ModeloController::class, 'salvarTexto'])->name('modelos.texto.store');

@@ -49,6 +49,10 @@ Route::prefix('chat')->name('chat.')->group(function () {
 });
 
 // Transmissão aberta ao público (assembleia/movimento marcado como "aberto")
+// "Jurídico informa" no site: só as publicações marcadas como abertas
+Route::get('/juridico-informa', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'listaPublica'])->name('juridico-informa.publico');
+Route::get('/juridico-informa/{publicacao}', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'mostrarPublica'])->name('juridico-informa.publico.show');
+
 // Conferência dos códigos de presença, de voto e do relatório das assembleias e reuniões por vídeo
 Route::get('/conferir-presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'conferir'])->middleware('throttle:30,1')->name('transmissao.conferir');
 Route::get('/ao-vivo/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'publica'])->name('transmissao.publica');
