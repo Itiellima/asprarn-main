@@ -112,12 +112,14 @@ class InteligenciaArtificialTest extends TestCase
         $this->actingAs($this->presidente)->get(route('ia.config'))->assertOk()->assertSee('configurada');
         $this->actingAs($this->presidente)->withSession(['auth.password_confirmed_at' => time()])->post(route('ia.config.salvar'), [
             'ativo' => 1, 'conector_ativo' => 0, 'provedor' => 'openai', 'modelo' => 'gpt-x', 'perfis' => ['presidente', 'associado'],
-            'funcoes' => ['assistente'], 'limite_mensal' => 50, 'mascarar_dados' => 1, 'conector_validade_dias' => 30,
+            'funcoes' => ['assistente'], 'limite_mensal' => 50, 'mascarar_dados' => 1, 'conector_validade_dias' => 30, 'nivel_dados' => 2, 'perfis_liberam_dados' => ['presidente', 'estagiario'],
         ])->assertRedirect();
         $c = IaConfiguracao::atual();
         $this->assertSame('openai', $c->provedor);
         $this->assertSame(['presidente'], $c->perfis); // associado é retirado
         $this->assertFalse($c->conector_ativo);
+        $this->assertSame(2, $c->nivel());
+        $this->assertSame(['presidente'], $c->perfis_liberam_dados); // estagiário não libera dados
 
         // Moderador não configura
         $this->actingAs($this->atendente)->get(route('ia.config'))->assertRedirect();

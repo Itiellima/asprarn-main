@@ -35,6 +35,7 @@ class IaController extends Controller
                 ->selectRaw('user_id, provedor, count(*) as n, sum(tokens_entrada) as entrada, sum(tokens_saida) as saida, sum(case when sucesso then 0 else 1 end) as falhas')
                 ->groupBy('user_id', 'provedor')->get(),
             'tokens' => IaConectorToken::with('user')->whereNull('revogado_em')->latest()->get(),
+            'liberacoes' => \App\Models\Auditoria::where('evento', 'ia_dados_liberados')->latest('id')->limit(20)->get(),
         ]);
     }
 
@@ -51,16 +52,19 @@ class IaController extends Controller
             'mascarar_dados' => ['nullable', 'boolean'],
             'conector_validade_dias' => ['required', 'integer', 'min:0', 'max:365'],
             'instrucoes' => ['nullable', 'string', 'max:4000'],
+            'nivel_dados' => ['required', Rule::in(array_keys(IaConfiguracao::NIVEIS))],
+            'perfis_liberam_dados' => ['array'], 'perfis_liberam_dados.*' => ['string', 'exists:roles,name'],
         ]);
         $c = $this->ia->config();
-        $antes = $c->only(['ativo', 'conector_ativo', 'provedor', 'modelo', 'limite_mensal', 'mascarar_dados']);
+        $antes = $c->only(['ativo', 'conector_ativo', 'provedor', 'modelo', 'limite_mensal', 'mascarar_dados', 'nivel_dados', 'perfis_liberam_dados']);
         $c->update([
             'ativo' => (bool) ($d['ativo'] ?? false), 'conector_ativo' => (bool) ($d['conector_ativo'] ?? false),
             'provedor' => $d['provedor'], 'modelo' => $d['modelo'],
             'perfis' => array_values(array_diff($d['perfis'] ?? [], ['associado', 'user'])), // associado nunca usa
             'funcoes' => $d['funcoes'] ?? [], 'limite_mensal' => $d['limite_mensal'],
             'mascarar_dados' => (bool) ($d['mascarar_dados'] ?? false), 'conector_validade_dias' => $d['conector_validade_dias'],
-            'instrucoes' => $d['instrucoes'] ?? null,
+            'instrucoes' => $d['instrucoes'] ?? null, 'nivel_dados' => (int) $d['nivel_dados'],
+            'perfis_liberam_dados' => array_values(array_diff($d['perfis_liberam_dados'] ?? [], ['associado', 'user', 'estagiario'])),
         ]);
         $auditoria->registrar('configuracao_alterada', ['recurso_tipo' => 'IaConfiguracao', 'recurso_id' => $c->id,
             'recurso_descricao' => 'Inteligência artificial: ' . json_encode(['antes' => $antes, 'depois' => $c->only(array_keys($antes))], JSON_UNESCAPED_UNICODE)]);
@@ -95,6 +99,8 @@ class IaController extends Controller
             'texto' => ['nullable', 'string', 'max:60000'],
             'contexto_tipo' => ['nullable', Rule::in(['protocolo_processo', 'whatsapp_conversa', 'juridico_caso'])],
             'contexto_id' => ['nullable', 'integer'],
+            'liberar_dados' => ['nullable', 'boolean'],
+            'motivo_liberacao' => ['nullable', 'string', 'max:500'],
         ]);
         try {
             $r = $this->ia->gerar($request->user(), $d['funcao'], $d);

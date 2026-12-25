@@ -62,6 +62,21 @@
                             <div class="text-muted">0 = não vence. Recomendado: 90.</div>
                         </div>
                     </div>
+                    <div class="card shadow-sm mb-4 border-danger-subtle">
+                        <div class="card-header bg-danger-subtle"><strong><i class="bi bi-shield-lock"></i> Segurança dos dados dos associados</strong></div>
+                        <div class="card-body small">
+                            @foreach (\App\Models\IaConfiguracao::NIVEIS as $n => [$nome, $explica])
+                                <div class="form-check mb-2"><input class="form-check-input" type="radio" name="nivel_dados" value="{{ $n }}" id="niv{{ $n }}" @checked($c->nivel() === $n)>
+                                    <label class="form-check-label" for="niv{{ $n }}"><strong>{{ $nome }}</strong><br><span class="text-muted">{{ $explica }}</span></label></div>
+                            @endforeach
+                            <div class="fw-semibold mt-3">Quem pode liberar os dados pessoais de um associado para a IA, caso a caso</div>
+                            <div class="text-muted mb-1">A pessoa marca "Liberar os dados pessoais" e escreve o motivo; a liberação vale só para aquele pedido e fica na auditoria com o nome de quem liberou.</div>
+                            @foreach ($perfis->reject(fn ($p) => $p === 'estagiario') as $p)
+                                <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="perfis_liberam_dados[]" value="{{ $p }}" id="lib_{{ $p }}" @checked(in_array($p, $c->perfis_liberam_dados ?? []))>
+                                    <label class="form-check-label" for="lib_{{ $p }}">{{ ucfirst(str_replace('_', ' ', $p)) }}</label></div>
+                            @endforeach
+                        </div>
+                    </div>
                     <div class="card shadow-sm">
                         <div class="card-header"><strong>Quem pode usar (assistente e conector)</strong></div>
                         <div class="card-body small">
@@ -99,6 +114,14 @@
                     </tbody></table>
                 </div>
             </div>
+        </div>
+        <div class="card shadow-sm mt-4">
+            <div class="card-header"><strong><i class="bi bi-shield-exclamation"></i> Últimas liberações de dados pessoais para a IA</strong> <a class="small ms-2" href="{{ route('auditoria.index', ['evento' => 'ia_dados_liberados']) }}">ver todas na auditoria</a></div>
+            <table class="table table-sm small mb-0"><thead class="table-light"><tr><th>Quando</th><th>Quem liberou</th><th>O quê e por quê</th></tr></thead><tbody>
+                @forelse ($liberacoes as $l)
+                    <tr><td class="text-nowrap">{{ $l->created_at?->format('d/m/Y H:i') }}</td><td>{{ $l->user_nome }}</td><td>{{ $l->recurso_descricao }}</td></tr>
+                @empty<tr><td colspan="3" class="text-muted">Nenhuma liberação.</td></tr>@endforelse
+            </tbody></table>
         </div>
     </div>
 @endsection

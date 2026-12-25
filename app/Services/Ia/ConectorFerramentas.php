@@ -14,6 +14,7 @@ use App\Services\Documentos\DocumentoAssociadoService;
 use App\Services\Juridico\CasoService;
 use App\Services\Protocolo\ProtocoloService;
 use App\Support\Opcoes;
+use App\Services\Ia\IaService;
 use DomainException;
 use Illuminate\Support\Str;
 
@@ -41,7 +42,11 @@ class ConectorFerramentas
             ['name' => 'quem_sou_eu', 'description' => 'Mostra quem está usando o conector, os perfis e os setores do Protocolo dessa pessoa no sistema da ASPRA PM/RN.', 'inputSchema' => $obj()],
             ['name' => 'resumo_da_associacao', 'description' => 'Números gerais da ASPRA: associados no quadro, desfiliados, por situação militar e por regional.', 'inputSchema' => $obj()],
             ['name' => 'buscar_associados', 'description' => 'Procura associados por nome, matrícula ou CPF (mostra no máximo 20). Só para quem vê a tela de Associados.', 'inputSchema' => $obj(['texto' => $txt('Nome, parte do nome, matrícula ou CPF')], ['texto'])],
-            ['name' => 'ver_associado', 'description' => 'Ficha resumida de um associado: dados, situação, protocolos, casos jurídicos que a pessoa pode ver e pedidos de documentos.', 'inputSchema' => $obj(['id' => ['type' => 'integer', 'description' => 'Número (id) do associado, vindo de buscar_associados']], ['id'])],
+            ['name' => 'ver_associado', 'description' => 'Ficha resumida de um associado: dados funcionais, situação, protocolos, casos jurídicos que a pessoa pode ver e pedidos de documentos. Dados pessoais (CPF completo, RG, endereço, contatos, filiação) só vêm se a pessoa LIBERAR, dizendo o motivo (fica na auditoria com o nome dela). Só peça a liberação quando a pessoa pedir.', 'inputSchema' => $obj([
+                'id' => ['type' => 'integer', 'description' => 'Número (id) do associado, vindo de buscar_associados'],
+                'liberar_dados_pessoais' => ['type' => 'boolean', 'description' => 'true só quando a pessoa pedir expressamente os dados pessoais'],
+                'motivo' => $txt('Motivo da liberação dito pela pessoa (obrigatório para liberar)'),
+            ], ['id'])],
             ['name' => 'minhas_pendencias', 'description' => 'O que está esperando a pessoa: processos do Protocolo nos setores dela, autorizações e pedidos de documentos para decidir.', 'inputSchema' => $obj()],
             ['name' => 'buscar_processos', 'description' => 'Procura processos do Protocolo ASPRA que a pessoa pode ver, por número, assunto ou interessado.', 'inputSchema' => $obj(['texto' => $txt('Número (ex.: 000012/2026), assunto ou nome do interessado')], ['texto'])],
             ['name' => 'ver_processo', 'description' => 'Dados, andamentos e documentos de um processo do Protocolo (não sigiloso).', 'inputSchema' => $obj(['numero' => $txt('Número do processo, ex.: 000012/2026')], ['numero'])],
@@ -61,7 +66,7 @@ class ConectorFerramentas
             'quem_sou_eu' => $this->quemSouEu($user),
             'resumo_da_associacao' => $this->resumo(),
             'buscar_associados' => $this->buscarAssociados($user, (string) ($args['texto'] ?? '')),
-            'ver_associado' => $this->verAssociado($user, (int) ($args['id'] ?? 0)),
+            'ver_associado' => $this->verAssociado($user, (int) ($args['id'] ?? 0), !empty($args['liberar_dados_pessoais']), (string) ($args['motivo'] ?? '')),
             'minhas_pendencias' => $this->pendencias($user),
             'buscar_processos' => $this->buscarProcessos($user, (string) ($args['texto'] ?? '')),
             'ver_processo' => $this->verProcesso($user, (string) ($args['numero'] ?? '')),
@@ -121,30 +126,48 @@ class ConectorFerramentas
             throw new DomainException('Digite pelo menos 3 letras ou números.');
         }
         $digitos = preg_replace('/\D/', '', $texto);
+        $nivel2 = app(IaService::class)->config()->nivel() === 2;
 
         // Escopo da regional vale aqui (quem é de uma regional só vê a sua)
         return Associado::query()->with('regional')
             ->where(fn ($q) => $q->where('nome', 'like', "%{$texto}%")->orWhere('matricula', 'like', "%{$texto}%")
                 ->when(strlen($digitos) >= 6, fn ($q) => $q->orWhere('cpf', 'like', "%{$digitos}%")))
             ->orderBy('nome')->limit(20)->get()
-            ->map(fn ($a) => ['id' => $a->id, 'nome' => $a->nome, 'cpf' => $this->cpf($a->cpf), 'matricula' => $a->matricula, 'graduacao' => $a->graduacao,
+            ->map(fn ($a) => ['id' => $a->id, 'nome' => $a->nome, 'cpf' => $nivel2 ? $this->cpf($a->cpf) : null, 'matricula' => $nivel2 ? $a->matricula : null, 'graduacao' => $a->graduacao,
                 'situacao_militar' => Opcoes::rotulo('situacao_militar', $a->situacao_militar), 'regional' => $a->regional?->nome ?? 'Sede',
                 'no_quadro' => !$a->desfiliado_em, 'link' => $this->link('associado.show', $a->id)])->all();
     }
 
-    private function verAssociado(User $u, int $id): array
+    private function verAssociado(User $u, int $id, bool $liberar = false, string $motivo = ''): array
     {
         $this->exigirVerAssociados($u);
         $a = Associado::query()->with('regional')->find($id);
         if (!$a) {
             throw new DomainException('Associado não encontrado (ou de outra regional).');
         }
+        $ia = app(IaService::class);
+        $config = $ia->config();
+        $liberado = $ia->liberacao($u, $config, $liberar, $motivo);
+        $nivel2 = $config->nivel() === 2;
         $casos = Caso::query()->whereHas('associados', fn ($q) => $q->where('associados.id', $a->id))->latest('id')->limit(20)->get()
             ->filter(fn ($c) => !$c->sigiloso && app(CasoService::class)->podeVer($u, $c));
 
+        $pessoais = null;
+        if ($liberado) {
+            $ia->registrarLiberacao($u, 'ver_associado', null, null, $a, $motivo, 'conector');
+            $a->loadMissing(['endereco', 'contato']);
+            $pessoais = ['cpf' => $a->cpfFormatado(), 'rg' => trim(($a->rg ?? '') . ' ' . ($a->org_expedidor ?? '')), 'nascimento' => $a->dt_nasc?->format('d/m/Y'),
+                'estado_civil' => $a->estado_civil, 'mae' => $a->nome_mae, 'pai' => $a->nome_pai, 'endereco' => $a->enderecoCompleto(),
+                'celular' => $a->contato?->tel_celular, 'email' => $a->contato?->email,
+                'aviso' => "Dados liberados por {$u->name}; a liberação ficou registrada na auditoria."];
+        }
+
         return [
-            'id' => $a->id, 'nome' => $a->nome, 'cpf' => $this->cpf($a->cpf), 'matricula' => $a->matricula, 'graduacao' => $a->graduacao,
-            'nome_de_guerra' => $a->nome_guerra, 'opm' => $a->opm, 'situacao_militar' => Opcoes::rotulo('situacao_militar', $a->situacao_militar),
+            'id' => $a->id, 'nome' => $a->nome, 'graduacao' => $a->graduacao,
+            'cpf' => ($nivel2 || $liberado) ? $this->cpf($a->cpf) : null,
+            'matricula' => ($nivel2 || $liberado) ? $a->matricula : null, 'nome_de_guerra' => ($nivel2 || $liberado) ? $a->nome_guerra : null,
+            'opm' => ($nivel2 || $liberado) ? $a->opm : null, 'situacao_militar' => Opcoes::rotulo('situacao_militar', $a->situacao_militar),
+            'dados_pessoais' => $pessoais ?? 'não liberados (nível de segurança ' . $config->nivel() . '). Para ver, a pessoa precisa pedir e dizer o motivo.',
             'categoria' => $a->categoriaDescricao(), 'filiado_em' => $a->dt_inclusao?->format('d/m/Y'),
             'desfiliado_em' => $a->desfiliado_em ? $a->desfiliado_em->format('d/m/Y') : null,
             'regional' => $a->regional?->nome ?? 'Sede',

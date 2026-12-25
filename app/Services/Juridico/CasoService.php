@@ -248,6 +248,17 @@ class CasoService
     public function gerarPeca(User $u, Caso $caso, Modelo $modelo, ?Associado $associado, ?User $advogado, string $versao = 'word'): array
     {
         $this->exigirAgir($u, $caso);
+        // Modelo em texto (escrito no sistema): preenche os campos e monta o Word no padrão de peça
+        if (!$modelo->arquivo_word && filled($modelo->conteudo_html)) {
+            if ($versao === 'visual_law') {
+                throw new DomainException('Este modelo não tem versão Visual Law.');
+            }
+            $faltando = [];
+            $html = $this->preencherHtml($modelo->conteudo_html, $this->gerador->valores($caso, $associado, $advogado, now()), $faltando);
+            $doc = $this->salvarPecaHtml($u, $caso, $html, $modelo->nome . ($associado && $caso->associados()->count() > 1 ? " – {$associado->nome}" : ''), null, 'modelo', $modelo);
+
+            return ['documento' => $doc, 'faltando' => $faltando, 'desconhecidos' => []];
+        }
         $arquivoModelo = $versao === 'visual_law' ? $modelo->arquivo_visual_law : $modelo->arquivo_word;
         if (!$arquivoModelo || !Storage::disk(self::DISCO)->exists($arquivoModelo)) {
             throw new DomainException($versao === 'visual_law' ? 'Este modelo não tem versão Visual Law.' : 'Arquivo do modelo não encontrado.');
@@ -286,6 +297,72 @@ class CasoService
         $this->auditoria->registrar('gerou_peca', ['recurso_tipo' => 'Documento', 'recurso_id' => $doc->id, 'recurso_descricao' => $doc->descricaoAuditoria()], $u);
 
         return ['documento' => $doc, 'faltando' => $r['faltando'], 'desconhecidos' => $r['desconhecidos']];
+    }
+
+    /** Troca ${campo} no HTML pelos dados (escapados). Campo sem dado vira ________. */
+    public function preencherHtml(string $html, array $valores, array &$faltando = []): string
+    {
+        $html = $this->gerador->juntarCampos(\App\Support\HtmlSeguro::limpar($html));
+
+        return preg_replace_callback('/\$\{([a-z_.]+)\}/i', function ($m) use ($valores, &$faltando) {
+            $k = strtolower($m[1]);
+            if (!array_key_exists($k, $valores)) {
+                return $m[0];
+            }
+            if ($valores[$k] === null || $valores[$k] === '') {
+                $faltando[] = $k;
+
+                return '________';
+            }
+
+            return e($valores[$k]);
+        }, $html);
+    }
+
+    /**
+     * Guarda no caso, como rascunho de peça em Word, o texto do editor (redigido com IA ou a partir de modelo em texto).
+     * $timbre: modelo em Word cujo arquivo tem ${corpo} — o texto entra ali, com cabeçalho e rodapé do modelo.
+     */
+    public function salvarPecaHtml(User $u, Caso $caso, string $html, string $titulo, ?Modelo $timbre = null, string $origem = 'ia', ?Modelo $modeloBase = null): Documento
+    {
+        $this->exigirAgir($u, $caso);
+        if (trim(strip_tags($html)) === '') {
+            throw new DomainException('O texto da peça está vazio.');
+        }
+        $local = null;
+        if ($timbre?->arquivo_word && Storage::disk(self::DISCO)->exists($timbre->arquivo_word)) {
+            $local = $this->copiaLocal($timbre->arquivo_word);
+        }
+        try {
+            $conteudo = app(\App\Support\HtmlParaDocx::class)->gerar($html, $local && \App\Support\HtmlParaDocx::temCampoCorpo($local) ? $local : null);
+            if ($local) {
+                // Os outros campos do timbre (${advogado.nome}, ${data.local_extenso}...) também são preenchidos
+                $tmp = tempnam(sys_get_temp_dir(), 'peca');
+                file_put_contents($tmp, $conteudo);
+                $r = $this->gerador->gerar($tmp, $caso, $caso->associados()->first(), $caso->responsaveis()->wherePivot('papel', 'advogado')->first());
+                $conteudo = $r['conteudo'];
+                @unlink($tmp);
+            }
+        } finally {
+            if ($local) {
+                @unlink($local);
+            }
+        }
+
+        $titulo = mb_substr(trim($titulo) ?: 'Peça', 0, 180);
+        $caminho = self::PASTA . "/casos/{$caso->id}/" . Str::uuid() . '.docx';
+        Storage::disk(self::DISCO)->put($caminho, $conteudo);
+        $doc = $caso->documentos()->create([
+            'categoria' => 'peca', 'titulo' => $titulo . ($origem === 'ia' ? ' (redigida com IA)' : ''),
+            'arquivo' => $caminho, 'nome_original' => Str::slug($titulo) . '.docx',
+            'mime' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'tamanho' => strlen($conteudo), 'hash' => hash('sha256', $conteudo),
+            'origem' => $origem === 'ia' ? 'ia' : 'modelo', 'modelo_id' => $modeloBase?->id, 'enviado_por' => $u->id, 'status' => 'rascunho',
+        ]);
+        $this->andamento($caso, 'peca', $origem === 'ia' ? "Peça redigida com IA e guardada como rascunho: {$doc->titulo}. Revisar e assinar." : "Peça gerada a partir do modelo em texto \"{$modeloBase?->nome}\".", $u);
+        $this->auditoria->registrar('gerou_peca', ['recurso_tipo' => 'Documento', 'recurso_id' => $doc->id, 'recurso_descricao' => $doc->descricaoAuditoria()], $u);
+
+        return $doc;
     }
 
     /** Assinatura interna da peça. Estagiário assina, mas só vale com a de um advogado. */

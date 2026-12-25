@@ -22,6 +22,13 @@
                 <textarea class="form-control form-control-sm mb-2 ia-instrucao" rows="2" maxlength="4000"
                     placeholder="{{ $placeholder ?? 'Diga à IA o que você quer' }}"></textarea>
             @endif
+            @if (!empty($contextoTipo) && $ia->config()->podeLiberar(auth()->user()))
+                <div class="mb-2">
+                    <div class="form-check"><input class="form-check-input ia-liberar" type="checkbox" id="{{ $idIa }}_lib">
+                        <label class="form-check-label" for="{{ $idIa }}_lib"><i class="bi bi-unlock"></i> Liberar os dados pessoais do associado para a IA nesta vez</label></div>
+                    <input class="form-control form-control-sm mt-1 ia-motivo d-none" maxlength="500" placeholder="Motivo da liberação (fica na auditoria com o seu nome)">
+                </div>
+            @endif
             <div class="d-flex gap-2 align-items-center">
                 <button type="button" class="btn btn-sm btn-primary ia-pedir">Pedir</button>
                 <span class="text-muted ia-status"></span>
@@ -40,6 +47,8 @@
         (function () {
             const caixa = document.getElementById(@json($idIa));
             let ultimo = null;
+            const lib = caixa.querySelector('.ia-liberar'), mot = caixa.querySelector('.ia-motivo');
+            if (lib) lib.addEventListener('change', () => mot.classList.toggle('d-none', !lib.checked));
             caixa.querySelector('.ia-pedir').addEventListener('click', async function () {
                 const status = caixa.querySelector('.ia-status');
                 const instr = caixa.querySelector('.ia-instrucao');
@@ -52,7 +61,8 @@
                         method: 'POST',
                         headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token())},
                         body: JSON.stringify({funcao: @json($funcao), instrucao: instr ? instr.value : '', texto: texto,
-                            contexto_tipo: @json($contextoTipo ?? null), contexto_id: @json($contextoId ?? null)})
+                            contexto_tipo: @json($contextoTipo ?? null), contexto_id: @json($contextoId ?? null),
+                            liberar_dados: lib ? lib.checked : false, motivo_liberacao: mot ? mot.value : null})
                     });
                     const j = await r.json();
                     if (!r.ok) { status.textContent = j.erro || (j.message ?? 'Não foi possível.'); return; }

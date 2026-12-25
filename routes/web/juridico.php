@@ -33,6 +33,9 @@ Route::middleware(['auth', 'role:presidente|admin|advogado|estagiario|secretaria
 
     Route::post('/casos/{caso}/documentos', [DocumentoController::class, 'store'])->name('documentos.store');
     Route::post('/casos/{caso}/peca', [DocumentoController::class, 'gerarPeca'])->name('documentos.peca');
+    // Peça com IA: a IA redige sem ver os dados pessoais; o sistema preenche; o advogado revisa e guarda
+    Route::post('/casos/{caso}/peca-ia', [\App\Http\Controllers\Juridico\PecaIaController::class, 'gerar'])->middleware('throttle:10,1')->name('pecaia.gerar');
+    Route::post('/casos/{caso}/peca-ia/salvar', [\App\Http\Controllers\Juridico\PecaIaController::class, 'salvar'])->name('pecaia.salvar');
     Route::post('/casos/{caso}/protocolo', [DocumentoController::class, 'organizar'])->name('documentos.organizar');
     Route::get('/casos/{caso}/protocolo.zip', [DocumentoController::class, 'zip'])->name('documentos.zip');
     Route::get('/documentos/{documento}', [DocumentoController::class, 'baixar'])->name('documentos.baixar');
@@ -44,6 +47,10 @@ Route::middleware(['auth', 'role:presidente|admin|advogado|estagiario|secretaria
     Route::get('/associados/{associado}', [AssociadoController::class, 'show'])->name('associados.show');
 
     Route::get('/modelos', [ModeloController::class, 'index'])->name('modelos.index');
+    Route::get('/modelos/texto/novo', [ModeloController::class, 'novoTexto'])->name('modelos.texto.novo');
+    Route::post('/modelos/texto', [ModeloController::class, 'salvarTexto'])->name('modelos.texto.store');
+    Route::get('/modelos/{modelo}/texto', [ModeloController::class, 'editarTexto'])->name('modelos.texto.edit');
+    Route::put('/modelos/{modelo}/texto', [ModeloController::class, 'salvarTexto'])->name('modelos.texto.update');
     Route::post('/modelos', [ModeloController::class, 'store'])->name('modelos.store');
     Route::put('/modelos/{modelo}', [ModeloController::class, 'update'])->name('modelos.update');
     Route::get('/modelos/{modelo}/{versao}', [ModeloController::class, 'baixar'])->whereIn('versao', ['word', 'visual_law'])->name('modelos.baixar');

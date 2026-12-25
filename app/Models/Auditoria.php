@@ -39,6 +39,7 @@ class Auditoria extends Model
         'acesso_criado' => ['Criou o acesso de um associado', 'primary'],
         'configuracao_alterada' => ['Alterou configuração', 'warning'],
         'documento_pedido' => ['Pediu documento', 'secondary'],
+        'ia_dados_liberados' => ['Liberou dados pessoais para a IA', 'danger'],
         'documento_autorizado' => ['Autorizou documento', 'success'],
         'documento_recusado' => ['Recusou documento', 'danger'],
         'acesso_reenviado' => ['Reenviou o link de acesso', 'info'],

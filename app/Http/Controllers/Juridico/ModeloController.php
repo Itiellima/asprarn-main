@@ -59,6 +59,53 @@ class ModeloController extends Controller
         return back()->with('success', "Modelo \"{$modelo->nome}\" atualizado (versão {$modelo->versao}).")->with('aviso', $avisos ?: null);
     }
 
+    // ---------- Modelos em texto (escritos no sistema, no editor) ----------
+
+    public function novoTexto(Request $request)
+    {
+        abort_unless($this->podeCadastrar($request), 403);
+
+        return view('juridico.modelos.texto', ['m' => new Modelo(['ativo' => true]), 'tipos' => TipoCaso::orderBy('nome')->get()]);
+    }
+
+    public function editarTexto(Request $request, Modelo $modelo)
+    {
+        abort_unless($this->podeCadastrar($request), 403);
+
+        return view('juridico.modelos.texto', ['m' => $modelo, 'tipos' => TipoCaso::orderBy('nome')->get()]);
+    }
+
+    public function salvarTexto(Request $request, ?Modelo $modelo = null)
+    {
+        abort_unless($this->podeCadastrar($request), 403);
+        $d = $request->validate([
+            'nome' => ['required', 'string', 'max:200'],
+            'categoria' => ['required', Rule::in(array_keys(Modelo::CATEGORIAS))],
+            'tipo_id' => ['nullable', 'exists:jur_tipos_caso,id'],
+            'descricao' => ['nullable', 'string', 'max:2000'],
+            'instrucoes_ia' => ['nullable', 'string', 'max:6000'],
+            'conteudo_html' => ['nullable', 'string', 'max:400000'],
+        ]);
+        $html = \App\Support\HtmlSeguro::limpar($d['conteudo_html'] ?? '');
+        if (trim(strip_tags($html)) === '' && blank($d['instrucoes_ia'] ?? null)) {
+            return back()->withInput()->with('error', 'Escreva o texto do modelo ou, ao menos, as orientações para a IA.');
+        }
+        preg_match_all('/\$\{([a-z_.]+)\}/i', $this->gerador->juntarCampos($html), $m);
+        $dados = ['nome' => $d['nome'], 'categoria' => $d['categoria'], 'tipo_id' => $d['tipo_id'] ?? null, 'descricao' => $d['descricao'] ?? null,
+            'instrucoes_ia' => $d['instrucoes_ia'] ?? null, 'conteudo_html' => $html ?: null, 'campos' => array_values(array_unique($m[1])), 'ativo' => $request->boolean('ativo', true)];
+        if ($modelo?->exists) {
+            $modelo->fill($dados);
+            if ($modelo->isDirty('conteudo_html')) {
+                $modelo->versao++;
+            }
+            $modelo->save();
+        } else {
+            $modelo = Modelo::create($dados + ['versao' => 1, 'criado_por' => $request->user()->id]);
+        }
+
+        return redirect()->route('juridico.modelos.index')->with('success', "Modelo \"{$modelo->nome}\" salvo (versão {$modelo->versao}).");
+    }
+
     public function baixar(Request $request, Modelo $modelo, string $versao)
     {
         abort_unless($this->servico->ehEquipe($request->user()), 403);
@@ -83,6 +130,7 @@ class ModeloController extends Controller
             'ativo' => ['nullable', 'boolean'],
             'arquivo_word' => [$novo ? 'required' : 'nullable', 'file', 'max:20480'],
             'arquivo_visual_law' => ['nullable', 'file', 'max:20480'],
+            'instrucoes_ia' => ['nullable', 'string', 'max:6000'],
         ], ['arquivo_word.required' => 'Anexe o modelo em Word (.docx).']) + ['ativo' => $request->boolean('ativo', true)];
     }
 

@@ -198,6 +198,59 @@
                                 </form>
                             </details>
                         @endif
+                        @if (app(\App\Services\Ia\IaService::class)->pode(auth()->user(), 'redigir_peca') && !$caso->sigiloso)
+                            <details class="acao" id="peca-ia"><summary><i class="bi bi-stars"></i> Redigir peça com IA</summary>
+                                <div class="alert alert-info small py-2 mt-2"><i class="bi bi-shield-lock"></i> Os dados pessoais do associado <strong>não vão para a IA</strong>: ela escreve com os campos (${associado.nome}, ${associado.cpf}...) e o sistema da ASPRA troca pelos dados do cadastro aqui dentro. Confira tudo antes de assinar.</div>
+                                <div class="row g-2" id="pia-campos">
+                                    <div class="col-md-6"><label class="form-label small">Modelo de base (opcional)</label><select id="pia-modelo" class="form-select form-select-sm"><option value="">Sem modelo – a IA segue o pedido</option>@foreach ($modelos as $m)<option value="{{ $m->id }}">{{ $m->nome }}{{ $m->conteudo_html && !$m->arquivo_word ? ' (texto)' : '' }}</option>@endforeach</select></div>
+                                    <div class="col-md-6"><label class="form-label small">Dados de qual associado</label><select id="pia-associado" class="form-select form-select-sm">@foreach ($caso->associados as $a)<option value="{{ $a->id }}">{{ $a->nome }}</option>@endforeach</select></div>
+                                    <div class="col-md-6"><label class="form-label small">Advogado que assina</label><select id="pia-advogado" class="form-select form-select-sm"><option value="">Advogado responsável pelo caso</option>@foreach ($advogados as $u)<option value="{{ $u->id }}">{{ $u->name }} – {{ $u->oabFormatada() }}</option>@endforeach</select></div>
+                                    <div class="col-12"><label class="form-label small">Que peça a IA deve redigir</label><textarea id="pia-instrucao" rows="2" class="form-control form-control-sm" maxlength="6000" placeholder="Ex.: Cumprimento individual de sentença da ACP das promoções, pedindo a retroação das promoções a Cabo e 3º Sargento, com tutela de urgência."></textarea></div>
+                                    <div class="col-12"><label class="form-label small">Fatos e detalhes (opcional)</label><textarea id="pia-fatos" rows="3" class="form-control form-control-sm" maxlength="20000" placeholder="Datas, números de portaria, valores, o que aconteceu… (sem colocar CPF, RG ou endereço: o sistema já preenche)"></textarea></div>
+                                    @if (\App\Models\IaConfiguracao::atual()->podeLiberar(auth()->user()))
+                                        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="pia-liberar" onchange="document.getElementById('pia-motivo').classList.toggle('d-none', !this.checked)">
+                                            <label class="form-check-label small" for="pia-liberar"><i class="bi bi-unlock"></i> Liberar os dados pessoais deste associado para a IA nesta peça</label></div>
+                                            <input id="pia-motivo" class="form-control form-control-sm mt-1 d-none" maxlength="500" placeholder="Motivo da liberação (fica na auditoria com o seu nome)"></div>
+                                    @endif
+                                    <div class="col-12 d-flex gap-2 align-items-center"><button type="button" class="btn btn-primary btn-sm" id="pia-gerar"><i class="bi bi-stars"></i> Redigir</button><span class="small text-muted" id="pia-status"></span></div>
+                                </div>
+                                <form method="POST" action="{{ route('juridico.pecaia.salvar', $caso) }}" class="mt-3 d-none" id="pia-form">@csrf
+                                    <div class="alert alert-warning small py-1" id="pia-aviso"></div>
+                                    <div class="row g-2 mb-2">
+                                        <div class="col-md-6"><label class="form-label small">Título</label><input name="titulo" id="pia-titulo" class="form-control form-control-sm" required maxlength="180"></div>
+                                        <div class="col-md-6"><label class="form-label small">Papel timbrado (modelo Word com o campo ${corpo})</label><select name="timbre_id" class="form-select form-select-sm"><option value="">Sem timbre (Word padrão de peça)</option>@foreach ($modelos->filter(fn ($m) => $m->arquivo_word) as $m)<option value="{{ $m->id }}">{{ $m->nome }}</option>@endforeach</select></div>
+                                    </div>
+                                    @include('protocolo.partials.editor', ['nome' => 'conteudo', 'valor' => ''])
+                                    <div class="d-flex flex-wrap gap-2 mt-2 align-items-center">
+                                        <button name="acao" value="caso" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-word"></i> Guardar no caso (rascunho em Word)</button>
+                                        @hasanyrole('advogado|presidente|admin')
+                                            <select name="categoria" class="form-select form-select-sm w-auto">@foreach (\App\Models\Juridico\Modelo::CATEGORIAS as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select>
+                                            <button name="acao" value="modelo" class="btn btn-outline-primary btn-sm"><i class="bi bi-bookmark-plus"></i> Guardar como modelo</button>
+                                        @endhasanyrole
+                                    </div>
+                                    <div class="small text-muted mt-1">Ao guardar como modelo, os dados deste associado voltam a ser campos ${...}, para o modelo servir a outros casos.</div>
+                                </form>
+                                <script>
+                                    document.getElementById('pia-gerar').addEventListener('click', async function () {
+                                        const st = document.getElementById('pia-status'); this.disabled = true; st.textContent = 'A IA está redigindo… (pode levar até 2 minutos)';
+                                        try {
+                                            const r = await fetch(@json(route('juridico.pecaia.gerar', $caso)), {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token())},
+                                                body: JSON.stringify({modelo_id: document.getElementById('pia-modelo').value || null, associado_id: document.getElementById('pia-associado').value || null,
+                                                    advogado_id: document.getElementById('pia-advogado').value || null, instrucao: document.getElementById('pia-instrucao').value, fatos: document.getElementById('pia-fatos').value,
+                                                    liberar_dados: !!(document.getElementById('pia-liberar') && document.getElementById('pia-liberar').checked), motivo_liberacao: document.getElementById('pia-motivo') ? document.getElementById('pia-motivo').value : null})});
+                                            const j = await r.json();
+                                            if (!r.ok) { st.textContent = j.erro || j.message || 'Não foi possível.'; return; }
+                                            st.textContent = '';
+                                            document.getElementById('editor_conteudo').innerHTML = j.html;
+                                            const sel = document.getElementById('pia-modelo');
+                                            document.getElementById('pia-titulo').value = sel.value ? sel.options[sel.selectedIndex].text.replace(' (texto)', '') : 'Peça';
+                                            document.getElementById('pia-aviso').textContent = j.aviso + (j.faltando.length ? ' Sem dado no cadastro (saíram como ________): ' + j.faltando.join(', ') + '.' : '');
+                                            document.getElementById('pia-form').classList.remove('d-none');
+                                        } catch (e) { st.textContent = 'Sem resposta. Tente de novo.'; } finally { this.disabled = false; }
+                                    });
+                                </script>
+                            </details>
+                        @endif
                     </div>
                 @endif
             </div>
