@@ -17,7 +17,51 @@ class CadastrosController extends Controller
         return view('cadastros.index', [
             'catalogo' => Opcoes::catalogo(),
             'linhas' => DB::table('listas_opcoes')->orderBy('ordem')->orderBy('id')->get()->groupBy('lista'),
+            'documentos' => \App\Models\DocumentoAssociadoTipo::orderBy('ordem')->get(),
+            'cargosDiretoria' => \App\Models\DiretoriaFuncao::orderBy('nome')->get(['id', 'nome']),
+            'pessoasEquipe' => \App\Models\User::whereHas('roles', fn ($q) => $q->whereIn('name', [...\App\Services\Protocolo\ProtocoloService::PERFIS_EQUIPE, 'advogado', 'secretaria_juridica']))->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    /** Declarações que o associado baixa: disponível, exige autorização, quem autoriza (além da Presidência) e prazo */
+    public function salvarDocumentos(Request $request, AuditoriaService $auditoria)
+    {
+        $dados = $request->validate([
+            'docs' => ['array'],
+            'docs.*.nome' => ['required', 'string', 'max:150'],
+            'docs.*.descricao' => ['nullable', 'string', 'max:300'],
+            'docs.*.disponivel' => ['nullable', 'boolean'],
+            'docs.*.exige_autorizacao' => ['nullable', 'boolean'],
+            'docs.*.diretoria_funcao_id' => ['nullable', 'integer', 'exists:diretoria_funcoes,id'],
+            'docs.*.responsavel_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'docs.*.validade_dias' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'docs.*.ordem' => ['nullable', 'integer', 'min:0', 'max:9999'],
+        ]);
+        $mudancas = [];
+        foreach ($dados['docs'] ?? [] as $id => $d) {
+            $tipo = \App\Models\DocumentoAssociadoTipo::find((int) $id);
+            if (!$tipo) {
+                continue;
+            }
+            $tipo->fill([
+                'nome' => trim($d['nome']), 'descricao' => $d['descricao'] ?? null,
+                'disponivel' => (bool) ($d['disponivel'] ?? false), 'exige_autorizacao' => (bool) ($d['exige_autorizacao'] ?? false),
+                'diretoria_funcao_id' => $d['diretoria_funcao_id'] ?? null, 'responsavel_user_id' => $d['responsavel_user_id'] ?? null,
+                'validade_dias' => (int) ($d['validade_dias'] ?? 30), 'ordem' => (int) ($d['ordem'] ?? $tipo->ordem),
+            ]);
+            if ($tipo->isDirty()) {
+                $mudancas[] = $tipo->nome . ' (' . implode(', ', array_keys($tipo->getDirty())) . ')';
+                $tipo->save();
+            }
+        }
+        if ($mudancas) {
+            $auditoria->registrar('configuracao_alterada', [
+                'recurso_tipo' => 'DocumentoAssociadoTipo', 'recurso_id' => null,
+                'recurso_descricao' => 'Documentos do associado: ' . implode('; ', $mudancas),
+            ]);
+        }
+
+        return redirect()->route('cadastros.index')->withFragment('documentos')->with('success', $mudancas ? 'Documentos do associado salvos.' : 'Nada mudou.');
     }
 
     public function salvar(Request $request, AuditoriaService $auditoria, string $lista)

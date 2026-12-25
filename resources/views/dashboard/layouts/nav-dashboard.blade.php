@@ -42,6 +42,26 @@
                     @if ($comunicadosPendentes)<span class="badge bg-warning text-dark">{{ $comunicadosPendentes }}</span>@endif
                 </a>
             </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('meus-documentos.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-file-earmark-text me-1"></i> Meus documentos
+                </a>
+            </div>
+        @endif
+
+        {{-- Pedidos de documentos dos associados: só para quem autoriza algum (Presidência ou diretor responsável) --}}
+        @php
+            $docServico = app(\App\Services\Documentos\DocumentoAssociadoService::class);
+            $docAutoriza = \Illuminate\Support\Facades\Schema::hasTable('documentos_associado_tipos') && $docServico->tiposQueAutoriza(auth()->user())->isNotEmpty();
+        @endphp
+        @if ($docAutoriza)
+            @php $docPendentes = $docServico->pendentesPara(auth()->user()); @endphp
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('pedidos-documentos.index') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-file-earmark-check me-1"></i> Pedidos de documentos
+                    @if ($docPendentes)<span class="badge bg-warning text-dark">{{ $docPendentes }}</span>@endif
+                </a>
+            </div>
         @endif
 
         {{-- Protocolo ASPRA: a caixa mostra quantos processos chegaram aos setores do usuário e ainda não foram recebidos --}}

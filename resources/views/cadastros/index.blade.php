@@ -24,6 +24,7 @@
                 <a class="list-group-item list-group-item-action" href="{{ route('diretoria.funcoes.index') }}"><strong>Diretorias</strong> – cargos (funções) e membros com mandato</a>
                 <a class="list-group-item list-group-item-action" href="{{ route('configuracoes.index') }}"><strong>Configurações</strong> – situações (etiquetas) dos associados, regionais e demais itens</a>
                 <a class="list-group-item list-group-item-action" href="{{ route('usuarios.index') }}"><strong>Controle de Acesso</strong> – usuários, perfis, regionais e novos usuários da equipe</a>
+                <a class="list-group-item list-group-item-action" href="#documentos"><strong>Documentos do associado</strong> – quais declarações o associado baixa, quais precisam de autorização e quem autoriza (logo abaixo)</a>
                 <a class="list-group-item list-group-item-action" href="{{ route('aprovacoes.index') }}"><strong>Autorizações</strong> – delegação de poderes por tipo de ação</a>
             </div>
         </div>
@@ -66,6 +67,35 @@
                 </div>
             @endforeach
         </div>
+
+        {{-- Declarações que o associado baixa pela Minha Página --}}
+        <form method="POST" action="{{ route('cadastros.documentos') }}" class="card shadow-sm mt-4" id="documentos">
+            @csrf
+            <div class="card-header bg-primary text-white"><strong>Documentos que o associado baixa (Minha Página → Meus documentos)</strong>
+                <div class="small">Marque quais aparecem para o associado e quais só saem com autorização. A Presidência sempre autoriza; escolha também o diretor responsável (pelo cargo, segue o mandato) ou uma pessoa. Os pedidos chegam em "Pedidos de documentos".</div></div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0 small">
+                    <thead class="table-light"><tr><th>Documento</th><th>Disponível</th><th>Só com autorização</th><th>Diretor responsável (cargo)</th><th>ou pessoa</th><th style="width:90px">Prazo p/ baixar (dias)</th><th style="width:75px">Ordem</th></tr></thead>
+                    <tbody>
+                        @foreach ($documentos as $d)
+                            <tr>
+                                <td><input name="docs[{{ $d->id }}][nome]" class="form-control form-control-sm" value="{{ $d->nome }}" required maxlength="150">
+                                    <input name="docs[{{ $d->id }}][descricao]" class="form-control form-control-sm mt-1" value="{{ $d->descricao }}" maxlength="300" placeholder="Explicação para o associado (opcional)"></td>
+                                <td class="text-center"><input type="hidden" name="docs[{{ $d->id }}][disponivel]" value="0"><input type="checkbox" name="docs[{{ $d->id }}][disponivel]" value="1" @checked($d->disponivel)></td>
+                                <td class="text-center"><input type="hidden" name="docs[{{ $d->id }}][exige_autorizacao]" value="0"><input type="checkbox" name="docs[{{ $d->id }}][exige_autorizacao]" value="1" @checked($d->exige_autorizacao)></td>
+                                <td><select name="docs[{{ $d->id }}][diretoria_funcao_id]" class="form-select form-select-sm"><option value="">Só a Presidência</option>
+                                    @foreach ($cargosDiretoria as $c)<option value="{{ $c->id }}" @selected($d->diretoria_funcao_id == $c->id)>{{ $c->nome }}</option>@endforeach</select></td>
+                                <td><select name="docs[{{ $d->id }}][responsavel_user_id]" class="form-select form-select-sm"><option value="">—</option>
+                                    @foreach ($pessoasEquipe as $u)<option value="{{ $u->id }}" @selected($d->responsavel_user_id == $u->id)>{{ $u->name }}</option>@endforeach</select></td>
+                                <td><input type="number" name="docs[{{ $d->id }}][validade_dias]" class="form-control form-control-sm" value="{{ $d->validade_dias }}" min="1" max="365"></td>
+                                <td><input type="number" name="docs[{{ $d->id }}][ordem]" class="form-control form-control-sm" value="{{ $d->ordem }}" min="0"></td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salvar documentos</button></div>
+        </form>
         <p class="small text-muted mt-3">Opção desativada deixa de aparecer nas telas, mas o que já foi gravado com ela continua aparecendo com o nome dela.</p>
     </div>
 @endsection

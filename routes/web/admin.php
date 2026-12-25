@@ -212,5 +212,6 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
 // Cadastros do sistema: listas editáveis (situação militar, motivos de desfiliação, categorias, cargos...)
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
     Route::get('/cadastros-do-sistema', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'index'])->name('cadastros.index');
+    Route::post('/cadastros-do-sistema/documentos-do-associado', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvarDocumentos'])->name('cadastros.documentos');
     Route::post('/cadastros-do-sistema/{lista}', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvar'])->name('cadastros.salvar');
 });
