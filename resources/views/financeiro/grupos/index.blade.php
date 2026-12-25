@@ -49,7 +49,7 @@
             @forelse ($despesas as $cat)
                 <tr class="{{ $cat->grupo_id ? '' : 'table-warning' }}">
                     <td><input name="categorias[{{ $cat->id }}][codigo]" value="{{ $cat->codigo }}" class="form-control form-control-sm" maxlength="10"></td>
-                    <td><input name="categorias[{{ $cat->id }}][nome]" value="{{ $cat->nome }}" class="form-control form-control-sm" required maxlength="255"></td>
+                    <td><input name="categorias[{{ $cat->id }}][nome]" value="{{ $cat->nome }}" class="form-control form-control-sm" required maxlength="255" title="{{ $cat->descricao }}">@if ($cat->descricao && $cat->descricao !== 'Plano de contas da tesouraria')<div class="form-text">{{ $cat->descricao }}</div>@endif</td>
                     <td><select name="categorias[{{ $cat->id }}][grupo_id]" class="form-select form-select-sm">
                         <option value="">Sem grupo ("Outras despesas")</option>
                         @foreach ($grupos as $g)<option value="{{ $g->id }}" @selected($cat->grupo_id === $g->id)>{{ $g->nome }}{{ $g->beneficio_associado ? ' ★' : '' }}</option>@endforeach

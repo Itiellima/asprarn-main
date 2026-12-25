@@ -310,7 +310,9 @@ class FolhaConsignacaoService
             $retencaoNormal = $retencao !== null ? round($retencao - $atraso, 2) : null;
 
             if ($retencaoNormal !== null && $retencaoNormal > 0) {
-                $this->lancar($folha, 'despesa', $retencaoNormal, 'Retenção da folha (Governo do RN)', $data, $contaId,
+                // FUNDEB: taxa que o Governo do RN cobra para descontar as mensalidades e repassar à ASPRA (plano de contas 2.4)
+                $fundeb = FinanceiroCategoria::where('tipo', 'despesa')->where(fn ($q) => $q->where('codigo', '2.4')->orWhere('nome', 'FUNDEB'))->orderByRaw("CASE WHEN codigo = '2.4' THEN 0 ELSE 1 END")->value('nome') ?? 'FUNDEB';
+                $this->lancar($folha, 'despesa', $retencaoNormal, $fundeb, $data, $contaId,
                     "Retenção do governo sobre as consignações {$mes}");
             }
 

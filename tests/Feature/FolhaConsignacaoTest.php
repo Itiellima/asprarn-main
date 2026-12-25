@@ -184,7 +184,7 @@ class FolhaConsignacaoTest extends TestCase
         // Financeiro: CPFs sem cadastro numa receita e a retenção como despesa
         $semCadastro = FinanceiroLancamento::where('origem', 'folha_consignacao')->where('tipo', 'receita')->firstOrFail();
         $this->assertSame('86.30', (string) $semCadastro->valor);
-        $retencao = FinanceiroLancamento::where('categoria_nome', 'Retenção da folha (Governo do RN)')->firstOrFail();
+        $retencao = FinanceiroLancamento::where('categoria_nome', 'FUNDEB')->firstOrFail();
         $this->assertSame('8.28', (string) $retencao->valor);
         $this->assertSame('pago', $retencao->situacao);
         $this->assertTrue($retencao->veioDePagamento()); // não se edita pelo financeiro

@@ -63,7 +63,9 @@ return new class extends Migration
                     'grupo_id' => $existe->grupo_id ?: $grupo, 'updated_at' => $agora]));
             } else {
                 DB::table('financeiro_categorias')->insert(['codigo' => $codigo, 'nome' => $nome, 'tipo' => $tipo, 'grupo_id' => $grupo,
-                    'descricao' => 'Plano de contas da tesouraria', 'created_at' => $agora, 'updated_at' => $agora]);
+                    'descricao' => $nome === 'FUNDEB'
+                        ? 'Taxa que o Governo do RN cobra para descontar as mensalidades em folha e repassar à ASPRA (lançada sozinha ao confirmar a folha de consignações)'
+                        : 'Plano de contas da tesouraria', 'created_at' => $agora, 'updated_at' => $agora]);
             }
         };
         foreach ($receitas as $codigo => $nome) {
