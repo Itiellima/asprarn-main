@@ -51,3 +51,14 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/', [JogosController::class, 'salvarPergunta'])->name('jogos.perguntas.store');
     Route::put('/{pergunta}', [JogosController::class, 'salvarPergunta'])->name('jogos.perguntas.update');
 });
+
+// Avisos: o associado escolhe por onde recebe; a equipe também pode marcar e envia avisos e divulgações
+Route::middleware(['auth', 'role:associado'])->prefix('minha-area/avisos')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'meus'])->name('minha-area.avisos');
+    Route::put('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'salvarMeus'])->name('minha-area.avisos.salvar');
+});
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|membro_setor'])->prefix('avisos-aos-associados')->name('avisos.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'index'])->name('index');
+    Route::post('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'enviar'])->middleware('throttle:10,1')->name('enviar');
+    Route::put('/associado/{associado}', [\App\Http\Controllers\Avisos\AvisosController::class, 'preferenciasDoAssociado'])->name('preferencias');
+});

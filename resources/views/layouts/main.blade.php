@@ -123,6 +123,9 @@
         @include('layouts.footer')
     </footer>
 
+    {{-- Chat do site com a equipe (visitante ou associado logado) --}}
+    @include('chat._widget')
+
     <!-- Botão Flutuante WhatsApp HTML -->
     <a href="https://wa.me/message/ABFVUULB5HXIK1" class="whatsapp-btn" target="_blank">
         <img src="/img/whatsapp.png" alt="WhatsApp">

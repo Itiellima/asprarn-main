@@ -5,7 +5,7 @@ use App\Http\Controllers\Whatsapp\ConfiguracaoController;
 use Illuminate\Support\Facades\Route;
 
 // Atendimento por WhatsApp: equipe (o controller confere o setor de cada um)
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|advogado|estagiario|secretaria_juridica'])
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|advogado|estagiario|secretaria_juridica|membro_setor'])
     ->prefix('atendimento-whatsapp')->name('atendimento.')->group(function () {
         Route::get('/', [AtendimentoWhatsappController::class, 'index'])->name('index');
         Route::get('/conversas/{conversa}', [AtendimentoWhatsappController::class, 'show'])->name('show');

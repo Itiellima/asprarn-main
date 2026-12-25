@@ -70,6 +70,41 @@ class AtendimentoService
         });
     }
 
+    /**
+     * Chat do site: abre (sem conversa) ou continua a conversa do visitante e passa pelo mesmo robô/fila do WhatsApp.
+     * $dados: texto, nome, email, telefone, user (logado, opcional).
+     */
+    public function receberDoSite(Canal $canal, ?Conversa $conversa, array $dados): Conversa
+    {
+        return DB::transaction(function () use ($canal, $conversa, $dados) {
+            $nova = !$conversa;
+            if ($nova) {
+                $ano = (int) now()->year;
+                $seq = (int) Conversa::where('ano', $ano)->lockForUpdate()->max('sequencial') + 1;
+                $user = $dados['user'] ?? null;
+                $telefone = $this->telefone((string) ($dados['telefone'] ?? ''));
+                $conversa = Conversa::create([
+                    'ano' => $ano, 'sequencial' => $seq, 'numero' => sprintf('ATD-%06d/%d', $seq, $ano), 'canal_id' => $canal->id,
+                    'origem' => 'site', 'token' => \Illuminate\Support\Str::random(48), 'telefone' => $telefone ?: 'site',
+                    'nome_contato' => mb_substr((string) ($dados['nome'] ?? ($user?->name ?? 'Visitante')), 0, 120),
+                    'email_contato' => $dados['email'] ?? $user?->email, 'user_id' => $user?->id,
+                    'associado_id' => $user?->associado_id ?: ($telefone ? $this->associadoPeloTelefone($telefone)?->id : null),
+                    'status' => 'robo', 'ultima_mensagem_em' => now(),
+                ]);
+            }
+            $texto = trim((string) ($dados['texto'] ?? ''));
+            if ($texto !== '') {
+                $conversa->mensagens()->create(['direcao' => 'entrada', 'texto' => mb_substr($texto, 0, 2000), 'autor_nome' => $conversa->nome_contato]);
+            }
+            $conversa->update(['ultima_mensagem_em' => now()]);
+            if ($conversa->status === 'robo') {
+                $this->robo($conversa, $nova, $texto);
+            }
+
+            return $conversa;
+        });
+    }
+
     /** O robô: apresenta-se como sistema, mostra o menu e põe na fila do setor escolhido */
     private function robo(Conversa $conversa, bool $nova, string $texto): void
     {
@@ -251,7 +286,12 @@ class AtendimentoService
             'direcao' => 'saida', 'texto' => $texto, 'user_id' => $u?->id, 'autor_nome' => $autor, 'envio' => 'pendente',
         ]);
         $c->update(['ultima_mensagem_em' => now()]);
-        EnviarMensagemWhatsapp::dispatch($m->id, $paraEnviar);
+        if ($c->origem === 'site') {
+            // Chat do site: a mensagem fica aqui e o navegador do visitante busca; não passa pelo n8n
+            $m->forceFill(['envio' => 'enviada', 'enviada_em' => now()])->save();
+        } else {
+            EnviarMensagemWhatsapp::dispatch($m->id, $paraEnviar);
+        }
 
         return $m;
     }

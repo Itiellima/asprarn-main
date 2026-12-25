@@ -48,7 +48,9 @@ class EnviarComunicadoAssociado implements ShouldQueue
         $mensagem = "ASPRA PM/RN: publicamos \"{$pub->titulo}\"." . ($pub->exige_ciencia ? ' Leia e dê ciência' : ' Leia') . " em {$link}";
         $instancia = \App\Models\Whatsapp\Canal::where('padrao', true)->where('ativo', true)->value('instancia') ?? 'AspraAdm';
 
-        foreach ((array) $pub->canais as $canal) {
+        // O associado escolhe por onde recebe (Minha Página → Meus avisos); a área dele mostra sempre
+        $permitidos = app(\App\Services\Avisos\AvisoService::class)->canais($d->associado);
+        foreach (array_intersect((array) $pub->canais, $permitidos) as $canal) {
             if ($canal === 'email' && !$d->email_em && filled($d->associado->contato?->email)) {
                 $this->enviar($url, ['canal' => 'email', 'nome' => $d->associado->nome, 'email' => $d->associado->contato->email,
                     'titulo' => $pub->titulo, 'mensagem' => $mensagem, 'link' => $link]);

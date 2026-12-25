@@ -44,6 +44,11 @@ class Associado extends Model
         'dt_inclusao' => 'date',
         // Preenchido só pela desfiliação (MovimentacaoAssociadoService), nunca pelo formulário
         'desfiliado_em' => 'date',
+        // Por onde recebe os avisos (Minha Página → Meus avisos ou a equipe na ficha)
+        'aviso_whatsapp' => 'boolean',
+        'aviso_email' => 'boolean',
+        'aviso_divulgacoes' => 'boolean',
+        'avisos_alterados_em' => 'datetime',
     ];
 
     public function regional()

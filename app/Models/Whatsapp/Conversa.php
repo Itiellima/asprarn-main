@@ -71,6 +71,9 @@ class Conversa extends Model
 
     public function telefoneFormatado(): string
     {
+        if ($this->origem === 'site') {
+            return 'Chat do site' . ($this->email_contato ? ' · ' . $this->email_contato : '') . ($this->telefone !== 'site' ? ' · ' . $this->telefone : '');
+        }
         $t = preg_replace('/\D/', '', $this->telefone);
         if (strlen($t) === 13 && str_starts_with($t, '55')) {
             return '(' . substr($t, 2, 2) . ') ' . substr($t, 4, 5) . '-' . substr($t, 9);

@@ -84,6 +84,11 @@
             @endhasanyrole
         @endif
 
+        {{-- Avisos e divulgações aos associados (Presidência, Secretaria, Relações Públicas, Imprensa, Social) --}}
+        @if (\Illuminate\Support\Facades\Schema::hasColumn('notificacoes', 'tipo') && app(\App\Services\Avisos\AvisoService::class)->podeGerir(auth()->user()))
+            <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('avisos.index') }}" class="btn btn-primary w-100"><i class="bi bi-megaphone me-1"></i> Avisos aos associados</a></div>
+        @endif
+
         {{-- Pedidos de documentos dos associados: só para quem autoriza algum (Presidência ou diretor responsável) --}}
         @php
             $docServico = app(\App\Services\Documentos\DocumentoAssociadoService::class);

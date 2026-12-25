@@ -74,6 +74,17 @@
     </div>
 
 
+    {{-- Por onde o associado recebe os avisos (a equipe também pode marcar; fica na auditoria) --}}
+    @if (auth()->user() && app(\App\Services\Avisos\AvisoService::class)->podeGerir(auth()->user()))
+        <div class="container mb-3">
+            <form method="POST" action="{{ route('avisos.preferencias', $associado->id) }}" class="card shadow-sm border-0">@csrf @method('PUT')
+                <div class="card-header bg-primary text-white py-2 d-flex justify-content-between"><strong>Avisos ao associado</strong><span class="small">o associado também muda em Minha Página → Meus avisos</span></div>
+                <div class="card-body">@include('avisos._chaves', ['a' => $associado])</div>
+                <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salvar avisos</button></div>
+            </form>
+        </div>
+    @endif
+
     {{-- Atendimentos com advogado (do associado e dos dependentes) --}}
     <div class="container mb-3">
         <div class="card shadow-sm border-0">

@@ -48,6 +48,10 @@ class RotasProtegidasTest extends TestCase
         'GET votacao/entrar',
         'POST votacao/entrar',
         'POST votacao/sair',
+        // Chat do site: visitante sem login; o token (48 caracteres) da conversa identifica o visitante
+        'POST chat/iniciar',
+        'GET chat/{token}',
+        'POST chat/{token}',
     ];
 
     // Telas do eleitor: associado logado OU sessão aberta com CPF + código (middleware VotanteAutenticado)
