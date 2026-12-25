@@ -6,7 +6,8 @@
     $chatUser = auth()->user();
     $chatMostra = \Illuminate\Support\Facades\Schema::hasColumn('wpp_canais', 'tipo')
         && \App\Models\Whatsapp\Canal::where('tipo', 'site')->where('ativo', true)->exists()
-        && (!$chatUser || $chatUser->getRoleNames()->diff(['associado', 'user'])->isEmpty());
+        && (!$chatUser || $chatUser->getRoleNames()->diff(['associado', 'user'])->isEmpty())
+        && !request()->routeIs('video.*'); // na chamada de vídeo o botão atrapalha
 @endphp
 @if ($chatMostra)
 <div id="aspra-chat" data-logado="{{ $chatUser ? 1 : 0 }}" data-nome="{{ $chatUser?->name }}">
