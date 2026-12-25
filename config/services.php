@@ -46,6 +46,14 @@ return [
         'webhook_comunicado' => env('N8N_WEBHOOK_COMUNICADO'),
     ],
 
+    // Assistente de IA da equipe (Administração → Inteligência artificial). A chave fica só aqui, no .env.
+    // Claude: chave da API criada em console.anthropic.com. Outra IA: qualquer serviço compatível com a API da OpenAI.
+    'ia' => [
+        'anthropic_key' => env('IA_ANTHROPIC_KEY'),
+        'openai_key' => env('IA_OPENAI_KEY'),
+        'openai_url' => env('IA_OPENAI_URL', 'https://api.openai.com/v1'),
+    ],
+
     'instagram' => [
         'token' => env('INSTAGRAM_ACCESS_TOKEN'),
         'user_id' => env('INSTAGRAM_USER_ID'),

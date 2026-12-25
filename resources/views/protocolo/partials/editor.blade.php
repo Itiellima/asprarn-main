@@ -76,7 +76,7 @@
         });
         form.addEventListener('submit', e => {
             campo.value = area.innerHTML;
-            if (!area.innerText.trim()) { e.preventDefault(); alert('Escreva o texto do documento.'); }
+            if (!area.innerText.trim() && !@json($permiteVazio ?? false)) { e.preventDefault(); alert('Escreva o texto do documento.'); }
         });
     })();
 </script>

@@ -49,6 +49,20 @@
             </div>
         @endif
 
+        {{-- Assistente de IA e conector com o Claude: só para os perfis ligados em Administração → Inteligência artificial --}}
+        @php
+            $iaCfg = \Illuminate\Support\Facades\Schema::hasTable('ia_configuracao') ? \App\Models\IaConfiguracao::atual() : null;
+            $iaAssistente = $iaCfg && app(\App\Services\Ia\IaService::class)->pode(auth()->user(), 'assistente');
+            $iaConector = $iaCfg && $iaCfg->conector_ativo && auth()->user()->hasAnyRole($iaCfg->perfis ?? []);
+        @endphp
+        @if ($iaAssistente || $iaConector)
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ $iaAssistente ? route('ia.assistente') : route('ia.conector') }}" class="btn btn-primary w-100">
+                    <i class="bi bi-stars me-1"></i> {{ $iaAssistente ? 'Assistente de IA' : 'Conectar ao Claude' }}
+                </a>
+            </div>
+        @endif
+
         {{-- Pedidos de documentos dos associados: só para quem autoriza algum (Presidência ou diretor responsável) --}}
         @php
             $docServico = app(\App\Services\Documentos\DocumentoAssociadoService::class);
@@ -234,6 +248,7 @@
                         @hasanyrole('presidente|presidente_deliberativo|admin')
                             <li><a href="{{ route('usuarios.index') }}" class="dropdown-item">Controle de Acesso</a></li>
                             <li><a href="{{ route('cadastros.index') }}" class="dropdown-item">Cadastros do sistema</a></li>
+                            <li><a href="{{ route('ia.config') }}" class="dropdown-item">Inteligência artificial</a></li>
                         @endhasanyrole
                         <li><a href="{{ route('posts.index') }}" class="dropdown-item">Comunicação</a></li>
                         <li><a href="{{ route('banner.create') }}" class="dropdown-item">Banner</a></li>

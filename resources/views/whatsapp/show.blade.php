@@ -38,6 +38,8 @@
                                 <button class="btn btn-primary"><i class="bi bi-send"></i></button>
                             </form>
                             <div class="small text-muted mt-1">Sai como: <strong>{{ auth()->user()->name }}{{ $c->fila ? ' – ' . $c->fila->nome : '' }}</strong></div>
+                            <div class="mt-2">@include('ia._botao', ['funcao' => 'sugerir_resposta', 'rotulo' => 'Sugerir resposta com IA', 'contextoTipo' => 'whatsapp_conversa', 'contextoId' => $c->id,
+                                'alvo' => 'campo:form[action="' . route('atendimento.responder', $c) . '"] textarea[name=texto]', 'pedeInstrucao' => true, 'placeholder' => 'O que você quer dizer (opcional)'])</div>
                         </div>
                     @endif
                 </div>

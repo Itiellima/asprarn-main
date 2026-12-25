@@ -47,6 +47,10 @@
         </div>
     @endif
 
+    @unless ($caso->sigiloso)
+        <div class="mb-3">@include('ia._botao', ['funcao' => 'resumir_caso', 'rotulo' => 'Resumir o caso com IA', 'contextoTipo' => 'juridico_caso', 'contextoId' => $caso->id, 'pedeInstrucao' => true, 'placeholder' => 'Foco do resumo (opcional)'])</div>
+    @endunless
+
     <div class="row g-3">
         <div class="col-xl-8">
             {{-- Associados --}}

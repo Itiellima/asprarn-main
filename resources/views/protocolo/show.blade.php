@@ -18,6 +18,9 @@
             <div>
                 <h3 class="mb-1">Processo {{ $p->numero }}</h3>
                 <div class="text-muted">{{ $p->tipo->nome }} · {{ $p->assunto }}</div>
+                @if ($p->nivel_acesso !== 'sigiloso')
+                    <div class="mt-2">@include('ia._botao', ['funcao' => 'resumir_processo', 'rotulo' => 'Resumir com IA', 'contextoTipo' => 'protocolo_processo', 'contextoId' => $p->id, 'pedeInstrucao' => true, 'placeholder' => 'Foco do resumo (opcional)'])</div>
+                @endif
             </div>
             <div class="text-end">
                 <div class="d-flex gap-1 justify-content-end mb-1">

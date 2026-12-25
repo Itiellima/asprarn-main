@@ -31,3 +31,12 @@ Route::middleware(App\Http\Middleware\VerificarTokenN8n::class)->group(function 
     Route::get('/automacoes/test', [App\Http\Controllers\Admin\Gestao\AutomacaoController::class, 'test']);
     Route::post('/automacoes/test', [App\Http\Controllers\Admin\Gestao\AutomacaoController::class, 'test']);
 });
+
+// Conector MCP: usar o sistema de dentro do Claude (ou outra IA com MCP), com a chave pessoal de cada pessoa da equipe.
+// Endereço para o Claude: https://<site>/api/mcp/<chave>  (ou /api/mcp com "Authorization: Bearer <chave>")
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('/mcp', [App\Http\Controllers\Ia\McpController::class, 'get']);
+    Route::post('/mcp', [App\Http\Controllers\Ia\McpController::class, 'post']);
+    Route::get('/mcp/{chave}', [App\Http\Controllers\Ia\McpController::class, 'get']);
+    Route::post('/mcp/{chave}', [App\Http\Controllers\Ia\McpController::class, 'post']);
+});

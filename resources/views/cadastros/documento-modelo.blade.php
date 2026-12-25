@@ -28,7 +28,7 @@
                         <button type="button" class="btn btn-sm btn-outline-primary py-0 px-1 mb-1 inserir-campo" data-campo="{{ $campo }}" title="{{ $explica }}">{{ $campo }}</button>
                     @endforeach
                 </div>
-                @include('protocolo.partials.editor', ['nome' => 'modelo', 'valor' => \App\Support\HtmlSeguro::limpar(old('modelo', $tipo->modelo ?? ''))])
+                @include('protocolo.partials.editor', ['nome' => 'modelo', 'permiteVazio' => (bool) $tipo->do_sistema, 'valor' => \App\Support\HtmlSeguro::limpar(old('modelo', $tipo->modelo ?? ''))])
                 <div class="form-text">A assinatura da Presidência sai no fim, como nas declarações de hoje.</div>
                 @unless ($tipo->exists)
                     <div class="mt-3 small">O documento novo começa <strong>disponível</strong> e <strong>só com autorização</strong>; depois ajuste na tabela de Cadastros do sistema.</div>

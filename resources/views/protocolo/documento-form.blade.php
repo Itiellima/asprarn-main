@@ -20,6 +20,12 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Texto</label>
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        <div>@include('ia._botao', ['funcao' => 'redigir', 'rotulo' => 'Redigir com IA', 'pedeInstrucao' => true, 'alvo' => 'editor:editor_conteudo', 'lerDe' => 'editor:editor_conteudo',
+                            'contextoTipo' => 'protocolo_processo', 'contextoId' => $p->id ?? $doc?->processo_id,
+                            'placeholder' => 'Ex.: ofício ao Comando-Geral pedindo a publicação das promoções do interessado, citando o processo'])</div>
+                        <div>@include('ia._botao', ['funcao' => 'revisar', 'rotulo' => 'Revisar o texto com IA', 'alvo' => 'editor:editor_conteudo', 'lerDe' => 'editor:editor_conteudo'])</div>
+                    </div>
                     @include('protocolo.partials.editor', [
                         'nome' => 'conteudo',
                         // Rascunho antigo (texto simples) abre com as quebras de linha convertidas

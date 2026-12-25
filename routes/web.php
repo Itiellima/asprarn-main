@@ -14,6 +14,7 @@
 //   web/juridico.php   -> equipe do Jurídico; triagem pública pelo link
 //   web/votacao.php    -> gestão (Comissão Eleitoral, presidente, admin); eleitor (associado logado ou CPF + código)
 //   web/atendimento.php -> atendimento por WhatsApp (equipe; o setor define o acesso), configuração (presidentes/admin)
+//   web/ia.php         -> inteligência artificial: configuração (presidentes/admin), assistente e conector (equipe)
 //   web/documentos.php -> declarações do associado (pede e baixa) e caixa de autorização (Presidência e diretor responsável)
 //
 // O teste tests/Feature/RotasProtegidasTest.php falha se uma rota ficar sem proteção
@@ -29,5 +30,6 @@ require __DIR__ . '/web/assinaturas.php';
 require __DIR__ . '/web/protocolo.php';
 require __DIR__ . '/web/juridico.php';
 require __DIR__ . '/web/documentos.php';
+require __DIR__ . '/web/ia.php';
 require __DIR__ . '/web/votacao.php';
 require __DIR__ . '/web/atendimento.php';
