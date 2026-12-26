@@ -37,11 +37,12 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::redirectUserForTwoFactorAuthenticationUsing(RedirectIfTwoFactorAuthenticatable::class);
 
-        // Login padrão por e-mail; quem entra com a senha padrão (CPF) é obrigado a trocá-la
+        // Login por e-mail ou CPF. Associado sem senha entra com o CPF (usuário e senha) e a conta é criada na hora;
+        // quem entra com a senha padrão (CPF) é obrigado a trocá-la
         Fortify::authenticateUsing(function (Request $request) {
-            $user = User::where(Fortify::username(), $request->input(Fortify::username()))->first();
+            $user = app(\App\Services\Acesso\PrimeiroAcesso::class)->autenticar((string) $request->input(Fortify::username()), (string) $request->input('password'));
 
-            if (!$user || !Hash::check($request->input('password'), $user->password)) {
+            if (!$user) {
                 return null;
             }
 
@@ -53,7 +54,9 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $login = (string) $request->input(Fortify::username());
+            $login = \App\Services\Acesso\PrimeiroAcesso::ehCpf($login) ? preg_replace('/\D/', '', $login) : $login; // CPF com ou sem pontos conta junto
+            $throttleKey = Str::transliterate(Str::lower($login).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

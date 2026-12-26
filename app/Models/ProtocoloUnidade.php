@@ -15,7 +15,10 @@ class ProtocoloUnidade extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['ativa' => 'boolean', 'recebe_do_associado' => 'boolean'];
+    protected $casts = ['ativa' => 'boolean', 'recebe_do_associado' => 'boolean', 'cargos' => 'array'];
+
+    public const TIPOS = ['diretoria' => 'Diretoria', 'secretaria' => 'Secretaria', 'assessoria' => 'Assessoria', 'apoio' => 'Órgão de apoio',
+        'conselho' => 'Conselho / colegiado', 'regional' => 'Regional', 'setor' => 'Setor'];
 
     public function usuarios(): BelongsToMany
     {

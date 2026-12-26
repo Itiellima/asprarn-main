@@ -29,7 +29,19 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/carteira-associados1/{id}', [CarteirinhaController::class, 'vertical'])->name('carteira-associados-vertical');
 });
 
-// Transparência: números aprovados pelo Conselho Fiscal, para associados e equipe
-Route::middleware(['auth', 'role:associado|presidente|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
+// Transparência: números com a decisão final de aprovação (Conselho Fiscal, Conselho Deliberativo ou Assembleia Geral)
+Route::middleware(['auth', 'role:associado|presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
     Route::get('/transparencia', [\App\Http\Controllers\Associado\TransparenciaController::class, 'index'])->name('transparencia.index');
+    Route::get('/transparencia/atas/{decisao}', [\App\Http\Controllers\Associado\TransparenciaController::class, 'ata'])->name('transparencia.ata');
+});
+
+// Bastidores da Transparência: Presidências (períodos, decisões do Conselho Deliberativo e da Assembleia Geral, aval da divulgação)
+// e Tesoureiro (pede a divulgação). O controller confere cada ação.
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro', 'password.confirm'])->prefix('transparencia/configurar')->name('transparencia.config.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Financeiro\TransparenciaConfigController::class, 'index'])->name('index');
+    Route::post('/periodos', [\App\Http\Controllers\Financeiro\TransparenciaConfigController::class, 'periodicidades'])->name('periodos');
+    Route::post('/decisoes', [\App\Http\Controllers\Financeiro\TransparenciaConfigController::class, 'registrar'])->name('registrar');
+    Route::post('/divulgacoes', [\App\Http\Controllers\Financeiro\TransparenciaConfigController::class, 'pedirDivulgacao'])->name('divulgar');
+    Route::post('/divulgacoes/{publicacao}', [\App\Http\Controllers\Financeiro\TransparenciaConfigController::class, 'decidirDivulgacao'])->name('decidir');
+    Route::delete('/decisoes/{decisao}', [\App\Http\Controllers\Financeiro\TransparenciaConfigController::class, 'apagar'])->name('apagar');
 });

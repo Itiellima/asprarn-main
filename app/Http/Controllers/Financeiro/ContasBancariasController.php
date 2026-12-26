@@ -36,14 +36,15 @@ class ContasBancariasController extends Controller
 
         $validated = $request->validate([
             'nome' => ['required', 'string', 'max:255'],
-            'tipo' => ['required', 'string', 'max:255'],
-            'banco' => ['required', 'integer'],
-            'agencia' => ['required', 'string', 'max:20'],
-            'conta' => ['required', 'string', 'max:20'],
+            'tipo' => ['required', 'in:conta_bancaria,poupanca,aplicacao,caixa,cartao_credito'],
+            'banco' => ['nullable', 'required_unless:tipo,caixa', 'integer'],
+            'agencia' => ['nullable', 'required_unless:tipo,caixa', 'string', 'max:20'],
+            'conta' => ['nullable', 'required_unless:tipo,caixa', 'string', 'max:20'],
             'descricao' => ['nullable', 'string', 'max:255']
         ]);
 
         try {
+            $validated['banco'] = $validated['banco'] ?? '0'; // caixa (dinheiro) não tem banco
             FinanceiroContaBancaria::create($validated);
         } catch (Exception $e) {
             return redirect()->back()->with('error', '$e');
@@ -67,15 +68,16 @@ class ContasBancariasController extends Controller
     {
         $validated = $request->validate([
             'nome' => ['required', 'string', 'max:255'],
-            'tipo' => ['required', 'string', 'max:255'],
-            'banco' => ['required', 'integer'],
-            'agencia' => ['required', 'string', 'max:20'],
-            'conta' => ['required', 'string', 'max:20'],
+            'tipo' => ['required', 'in:conta_bancaria,poupanca,aplicacao,caixa,cartao_credito'],
+            'banco' => ['nullable', 'required_unless:tipo,caixa', 'integer'],
+            'agencia' => ['nullable', 'required_unless:tipo,caixa', 'string', 'max:20'],
+            'conta' => ['nullable', 'required_unless:tipo,caixa', 'string', 'max:20'],
             'descricao' => ['nullable', 'string', 'max:255']
         ]);
 
         try {
             $conta = FinanceiroContaBancaria::findOrFail($id);
+            $validated['banco'] = $validated['banco'] ?? '0';
             $conta->update($validated);
         } catch (Exception $e) {
             return redirect()->back()->with('error', '$e');

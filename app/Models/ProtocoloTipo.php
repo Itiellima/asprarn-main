@@ -25,4 +25,10 @@ class ProtocoloTipo extends Model
     {
         return "Tipo de processo {$this->nome}";
     }
+
+    /** Campos a mais deste tipo de processo (cadastrados em Protocolo → Configurar) */
+    public function campos()
+    {
+        return $this->hasMany(ProtocoloTipoCampo::class, 'tipo_id')->orderBy('ordem')->orderBy('id');
+    }
 }

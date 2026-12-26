@@ -17,3 +17,16 @@ Artisan::command('assinaturas:sincronizar', function () {
 })->purpose('Consulta a RUK e guarda os PDFs já assinados');
 
 Illuminate\Support\Facades\Schedule::command('assinaturas:sincronizar')->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
+
+// Níveis de acesso: todo dia, quem terminou o mandato sai do setor e quem assumiu entra (Protocolo → setores por cargo)
+Illuminate\Support\Facades\Schedule::call(fn () => app(App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar())
+    ->dailyAt('00:10')->name('setores-por-cargo')->withoutOverlapping()->onOneServer();
+
+// Jurídico: dados públicos dos processos pelo CNJ (DataJud), de madrugada
+Illuminate\Support\Facades\Schedule::command('juridico:atualizar-processos')->dailyAt('03:20')->withoutOverlapping()->onOneServer();
+
+// Acerta na hora os setores pelo cargo na Diretoria e o perfil de setor (a rotina diária faz isso às 00:10)
+Illuminate\Support\Facades\Artisan::command('aspra:sincronizar-setores', function () {
+    $n = app(App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar();
+    $this->info("Setores pelo cargo sincronizados ({$n} alteração(ões)).");
+})->purpose('Sincroniza os setores do Protocolo com os cargos da Diretoria');

@@ -25,7 +25,7 @@ class PagamentosTest extends TestCase
         $this->seed(RoleSeeder::class);
 
         $admin = User::factory()->create();
-        $admin->assignRole('admin');
+        $admin->assignRole('financeiro'); // Diretoria Financeira (o admin técnico não vê o financeiro)
         $this->actingAs($admin);
 
         $this->associado = Associado::forceCreate(['nome' => 'José da Silva', 'cpf' => '01234567890']);

@@ -3,52 +3,43 @@
 namespace App\Http\Controllers\Associado;
 
 use App\Http\Controllers\Controller;
-use App\Models\PrestacaoContas;
+use App\Models\Financeiro\DecisaoInstancia;
+use App\Models\Financeiro\TransparenciaConfig;
+use App\Services\Financeiro\TransparenciaService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * Transparência para o associado: só meses com a prestação aprovada pelo Conselho Fiscal,
+ * Transparência para o associado: só meses com a decisão final de aprovação
+ * (Conselho Fiscal, Conselho Deliberativo ou Assembleia Geral – vale a instância mais alta),
  * em percentuais e gráficos simples. Nada de lançamento individual nem nome de fornecedor.
+ * O associado escolhe o período entre os que a Presidência ligou (o anual, do Estatuto, está sempre ligado).
  */
 class TransparenciaController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, TransparenciaService $servico)
     {
-        $aprovadas = PrestacaoContas::whereIn('status', [PrestacaoContas::APROVADA, PrestacaoContas::APROVADA_RESSALVAS])
-            ->orderBy('competencia')
-            ->get();
+        $ligadas = TransparenciaConfig::atual()->ligadas();
+        $periodicidade = array_key_exists($request->input('periodicidade'), $ligadas) ? $request->input('periodicidade') : 'anual';
 
-        $anos = $aprovadas->map(fn ($p) => (int) $p->competencia->format('Y'))->unique()->sortDesc()->values();
-        $ano = (int) $request->input('ano', $anos->first() ?? now()->year);
-
-        $doAno = $aprovadas->filter(fn ($p) => (int) $p->competencia->format('Y') === $ano)->values();
-
-        // Despesas do ano por categoria (soma dos meses aprovados)
-        $despesas = [];
-        $receitas = [];
-        foreach ($doAno as $p) {
-            foreach ($p->resumo['despesas_por_categoria'] ?? [] as $categoria => $d) {
-                $despesas[$categoria] = ($despesas[$categoria] ?? 0) + (float) $d['valor'];
-            }
-            foreach ($p->resumo['receitas_por_categoria'] ?? [] as $categoria => $d) {
-                $receitas[$categoria] = ($receitas[$categoria] ?? 0) + (float) $d['valor'];
-            }
-        }
-        arsort($despesas);
-        arsort($receitas);
-
-        $totalDespesas = array_sum($despesas);
-        $totalReceitas = array_sum($receitas);
+        $aprovadas = $servico->aprovadas();
+        $periodos = $servico->periodos($periodicidade, $aprovadas);
+        $periodo = $periodos->firstWhere('chave', (string) $request->input('periodo')) ?? $periodos->first();
 
         return view('transparencia.index', [
-            'ano' => $ano,
-            'anos' => $anos,
-            'meses' => $doAno,
-            'despesas' => collect($despesas)->map(fn ($v) => ['valor' => $v, 'pct' => $totalDespesas > 0 ? round($v / $totalDespesas * 100, 1) : 0]),
-            'receitas' => collect($receitas)->map(fn ($v) => ['valor' => $v, 'pct' => $totalReceitas > 0 ? round($v / $totalReceitas * 100, 1) : 0]),
-            'totalDespesas' => $totalDespesas,
-            'totalReceitas' => $totalReceitas,
-            'saldoFinal' => $doAno->last()?->saldo_final,
-        ]);
+            'ligadas' => $ligadas,
+            'periodicidade' => $periodicidade,
+            'periodos' => $periodos,
+            'periodo' => $periodo,
+            'meses' => $periodo['meses'] ?? collect(),
+        ] + $servico->resumo($periodo['meses'] ?? collect()));
+    }
+
+    /** Ata da reunião ou da assembleia que decidiu sobre as contas */
+    public function ata(DecisaoInstancia $decisao)
+    {
+        abort_unless($decisao->ata_caminho && Storage::disk('documentos')->exists($decisao->ata_caminho), 404);
+
+        return Storage::disk('documentos')->download($decisao->ata_caminho, 'Ata - ' . \Illuminate\Support\Str::slug($decisao->descricao) . '.pdf');
     }
 }

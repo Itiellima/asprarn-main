@@ -17,7 +17,7 @@
             </button>
 
             <button id="btnMes" class="btn btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#collapseMes">
-                Ações em andamento
+                Jurídico, votações e WhatsApp
             </button>
         </div>
 
@@ -27,8 +27,8 @@
         </div>
 
         <div id="collapseMes" class="collapse" data-bs-parent="#dashboardCollapse">
-            {{-- acoes judiciais --}}
-            @include('associado.components.acao-judicial')
+            {{-- Sistema unificado: processos do Jurídico, votações e WhatsApp (as antigas "ações em andamento" viraram casos do Jurídico) --}}
+            @include('associado.components.integracao')
         </div>
 
     </div>
@@ -58,10 +58,32 @@
                         <i class="bi bi-cash-stack"></i> Pagamentos
                     </a>
                 @endhasanyrole
+
+                {{-- Associado sem login (ex.: veio da carga da planilha antiga): cria o acesso; depois os perfis são dados em Controle de Acesso --}}
+                @if (!$associado->user)
+                    <form action="{{ route('associado.criarAcesso', $associado->id) }}" method="POST"
+                        onsubmit="return confirm('Criar o acesso de {{ addslashes($associado->nome) }}? Login: {{ $associado->contato?->email ?: 'sem e-mail na ficha' }}; senha inicial: o CPF (só números), com troca no primeiro acesso.')">
+                        @csrf
+                        <button class="btn btn-sm btn-outline-primary"><i class="bi bi-person-check"></i> Criar acesso ao sistema</button>
+                    </form>
+                @else
+                    <span class="btn btn-sm btn-light border disabled"><i class="bi bi-person-check-fill text-success"></i> Tem acesso: {{ $associado->user->email }}</span>
+                @endif
             </div>
         </div>
     </div>
 
+
+    {{-- Por onde o associado recebe os avisos (a equipe também pode marcar; fica na auditoria) --}}
+    @if (auth()->user() && app(\App\Services\Avisos\AvisoService::class)->podeGerir(auth()->user()))
+        <div class="container mb-3">
+            <form method="POST" action="{{ route('avisos.preferencias', $associado->id) }}" class="card shadow-sm border-0">@csrf @method('PUT')
+                <div class="card-header bg-primary text-white py-2 d-flex justify-content-between"><strong>Avisos ao associado</strong><span class="small">o associado também muda em Minha Página → Meus avisos</span></div>
+                <div class="card-body">@include('avisos._chaves', ['a' => $associado])</div>
+                <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salvar avisos</button></div>
+            </form>
+        </div>
+    @endif
 
     {{-- Atendimentos com advogado (do associado e dos dependentes) --}}
     <div class="container mb-3">

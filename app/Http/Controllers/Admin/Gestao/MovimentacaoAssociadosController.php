@@ -46,7 +46,7 @@ class MovimentacaoAssociadosController extends Controller
             'motivo' => $motivo,
             'regionais' => $restrita ? Regional::whereKey($restrita)->get() : Regional::orderByDesc('matriz')->orderBy('nome')->get(),
             'restrita' => $restrita !== null,
-            'motivos' => MovimentacaoAssociado::MOTIVOS_DESFILIACAO,
+            'motivos' => \App\Support\Opcoes::rotulos('motivo_desfiliacao'),
             'quadro' => $servico->quadroAtual($regionalId),
         ]);
     }
@@ -113,7 +113,7 @@ class MovimentacaoAssociadosController extends Controller
         $restrita = $request->user()->regionalRestrita();
         $regionalId = $restrita ?? ($request->filled('regional') ? $request->integer('regional') : null);
 
-        $motivo = in_array($request->input('motivo'), MovimentacaoAssociado::MOTIVOS_DESFILIACAO, true) || $request->input('motivo') === 'Não informado'
+        $motivo = in_array($request->input('motivo'), \App\Support\Opcoes::rotulos('motivo_desfiliacao'), true) || $request->input('motivo') === 'Não informado'
             ? $request->input('motivo') : null;
 
         return [$de, $ate, $agrupar, $regionalId, $motivo];

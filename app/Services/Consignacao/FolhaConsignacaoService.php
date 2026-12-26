@@ -287,6 +287,13 @@ class FolhaConsignacaoService
                 $criados++;
             }
 
+            // Folha de antes do início do financeiro no sistema: registra só quem pagou, sem lançamentos
+            if (\App\Support\InicioFinanceiro::ehHistorico($folha->competencia)) {
+                $folha->forceFill(['data_credito' => $data, 'conta_id' => $contaId])->save();
+
+                return ['pagamentos' => $criados, 'ja_registrados' => $jaRegistrados, 'sem_cadastro' => 0, 'historico' => true];
+            }
+
             // Descontos de CPFs sem cadastro: o dinheiro entra do mesmo jeito, numa receita só
             $semCadastro = round((float) $folha->itens()->whereNull('associado_id')->sum('valor'), 2);
             if ($semCadastro > 0) {
@@ -303,7 +310,9 @@ class FolhaConsignacaoService
             $retencaoNormal = $retencao !== null ? round($retencao - $atraso, 2) : null;
 
             if ($retencaoNormal !== null && $retencaoNormal > 0) {
-                $this->lancar($folha, 'despesa', $retencaoNormal, 'Retenção da folha (Governo do RN)', $data, $contaId,
+                // FUNDEB: taxa que o Governo do RN cobra para descontar as mensalidades e repassar à ASPRA (plano de contas 2.4)
+                $fundeb = FinanceiroCategoria::where('tipo', 'despesa')->where(fn ($q) => $q->where('codigo', '2.4')->orWhere('nome', 'FUNDEB'))->orderByRaw("CASE WHEN codigo = '2.4' THEN 0 ELSE 1 END")->value('nome') ?? 'FUNDEB';
+                $this->lancar($folha, 'despesa', $retencaoNormal, $fundeb, $data, $contaId,
                     "Retenção do governo sobre as consignações {$mes}");
             }
 
@@ -324,7 +333,7 @@ class FolhaConsignacaoService
                 'valor_liquido' => $retencao !== null ? round((float) $folha->valor_bruto - $retencao, 2) : $folha->valor_liquido,
             ])->save();
 
-            return ['pagamentos' => $criados, 'ja_registrados' => $jaRegistrados, 'sem_cadastro' => $semCadastro];
+            return ['pagamentos' => $criados, 'ja_registrados' => $jaRegistrados, 'sem_cadastro' => $semCadastro, 'historico' => false];
         });
     }
 

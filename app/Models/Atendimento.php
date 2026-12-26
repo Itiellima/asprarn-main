@@ -58,6 +58,12 @@ class Atendimento extends Model
         return $this->belongsTo(Associado::class);
     }
 
+    /** Caso do Jurídico aberto a partir deste atendimento (ou ao qual ele foi ligado) */
+    public function caso()
+    {
+        return $this->belongsTo(\App\Models\Juridico\Caso::class, 'caso_id');
+    }
+
     public function advogado()
     {
         return $this->belongsTo(Advogado::class);

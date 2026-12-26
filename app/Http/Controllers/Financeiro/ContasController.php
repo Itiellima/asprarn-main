@@ -79,7 +79,11 @@ class ContasController extends Controller
     {
         $config = $this->config($request);
 
-        $this->lancamentos->criar($this->validar($request, $config) + ['situacao' => 'pendente']);
+        try {
+            $this->lancamentos->criar($this->validar($request, $config) + ['situacao' => 'pendente']);
+        } catch (DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
 
         return redirect()
             ->route($config['rota'] . '.index')
@@ -164,6 +168,9 @@ class ContasController extends Controller
             'repeticao' => 'nullable|in:diaria,semanal,quinzenal,mensal,anual,unica',
             'categoria_id' => 'nullable|exists:financeiro_categorias,id',
             'conta_id' => 'nullable|exists:financeiro_contas_bancarias,id',
+            'forma_pagamento_id' => 'nullable|exists:financeiro_formas_pagamento,id',
+            'cartao_id' => 'nullable|required_if:forma_pagamento_id,' . (\App\Models\FinanceiroFormaPagamento::where('codigo', 'cartao_credito')->value('id') ?? 0) . '|exists:financeiro_cartoes,id',
+            'parcelas' => 'nullable|integer|min:1|max:48',
             'descricao' => 'nullable|string|max:255',
             'observacao' => 'nullable|string',
         ]);
@@ -181,6 +188,8 @@ class ContasController extends Controller
             'conta' => $conta,
             'categorias' => FinanceiroCategoria::where('tipo', $config['tipo'])->orderBy('nome')->get(),
             'contasBancarias' => FinanceiroContaBancaria::orderBy('nome')->get(),
+            'formasPagamento' => \App\Models\FinanceiroFormaPagamento::ativas($config['tipo']),
+            'cartoes' => \App\Models\FinanceiroCartao::where('ativo', true)->orderBy('nome')->get(),
         ];
     }
 

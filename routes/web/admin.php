@@ -9,7 +9,6 @@ use App\Http\Controllers\Admin\Associados\SituacaoController;
 use App\Http\Controllers\Admin\Conteudo\BannerController;
 use App\Http\Controllers\Admin\Conteudo\BeneficioController;
 use App\Http\Controllers\Admin\Conteudo\PostController;
-use App\Http\Controllers\Admin\Gestao\AcaoJudicialController;
 use App\Http\Controllers\Admin\Gestao\AutomacaoController;
 use App\Http\Controllers\Admin\Gestao\ComoNosEncontrouController;
 use App\Http\Controllers\Admin\Gestao\ConfiguracoesController;
@@ -22,8 +21,6 @@ use App\Http\Controllers\Admin\Gestao\PrestadorDeServicosController;
 use App\Http\Controllers\Admin\Gestao\RelatorioController;
 use App\Http\Controllers\Admin\Gestao\SorteioController;
 use App\Http\Controllers\Admin\Gestao\UsuariosController;
-use App\Http\Controllers\Atendimento\AdvogadoController;
-use App\Http\Controllers\Atendimento\AtendimentoController;
 use App\Http\Controllers\Admin\Controle\AprovacaoController;
 use App\Http\Controllers\Admin\Controle\AuditoriaController;
 use App\Http\Controllers\Admin\Controle\RegionalController;
@@ -39,11 +36,13 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::put('/associado/update/{id}', [AssociadoController::class, 'update'])->name('associado.update');
     Route::delete('/associado/delete/{id}', [AssociadoController::class, 'destroy'])->name('associado.destroy');
     Route::post('/associado/resetpassword/{id}', [AssociadoController::class, 'resetPassword'])->name('associado.reset.password');
+    Route::post('/associado/{id}/criar-acesso', [AssociadoController::class, 'criarAcesso'])->name('associado.criarAcesso');
     //////////////////////////////// ********* SITUACAO ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::post('/situacao/store', [SituacaoController::class, 'store'])->name('situacao.store');
     Route::post('/situacao/update/{associadoId}', [SituacaoController::class, 'update'])->name('situacao.update');
     Route::post('/associado/{associadoId}/desfiliar', [SituacaoController::class, 'desfiliar'])->name('associado.desfiliar');
     Route::post('/associado/{associadoId}/refiliar', [SituacaoController::class, 'refiliar'])->name('associado.refiliar');
+    Route::post('/associado/{associadoId}/situacao-militar', [SituacaoController::class, 'militar'])->name('associado.situacao-militar');
     Route::delete('/situacao/destroy/{id}', [SituacaoController::class, 'destroy'])->name('situacao.destroy');
     Route::put('/situacao/edit/{id}', [SituacaoController::class, 'edit'])->name('situacao.edit');
 
@@ -123,10 +122,6 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/configuracoes/opms/store', [OpmController::class, 'store'])->name('opms.store');
     Route::delete('/configuracoes/opms/destroy/{id}', [OpmController::class, 'destroy'])->name('opms.destroy');
 
-    Route::post('/acao-judicial/store', [AcaoJudicialController::class, 'store'])->name('acao-judicial.store');
-    Route::delete('/acao-judicial/destroy/{id}', [AcaoJudicialController::class, 'destroy'])->name('acao-judicial.destroy');
-    Route::put('/acao-judicial/update/{id}', [AcaoJudicialController::class, 'update'])->name('acao-judicial.update');
-    Route::post('/acao-judicial/update-acoes/{id}', [AcaoJudicialController::class, 'updateAcoes'])->name('acao-judicial.update-acoes');
 
     Route::get('/automacoes/index', [AutomacaoController::class, 'index'])->name('automacoes.index');
     Route::post('/automacoes/create', [AutomacaoController::class, 'create'])->name('automacoes.create');
@@ -149,38 +144,47 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/sorteios/{id}/sortear', [SorteioController::class, 'sortear'])->name('sorteios.sortear');
     Route::post('/sorteios/{id}/encerrar', [SorteioController::class, 'encerrar'])->name('sorteios.encerrar');
 
-    //////////////////////////////// ********* ATENDIMENTOS COM ADVOGADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
-    // Só admin e moderador (o financeiro não tem acesso). O associado vê os dele no painel.
-    Route::get('/atendimentos', [AtendimentoController::class, 'index'])->name('atendimentos.index');
-    Route::get('/atendimentos/create', [AtendimentoController::class, 'create'])->name('atendimentos.create');
-    Route::post('/atendimentos', [AtendimentoController::class, 'store'])->name('atendimentos.store');
-    Route::get('/atendimentos/{atendimento}', [AtendimentoController::class, 'show'])->name('atendimentos.show');
-    Route::put('/atendimentos/{atendimento}', [AtendimentoController::class, 'update'])->name('atendimentos.update');
-    Route::put('/atendimentos/{atendimento}/remarcar', [AtendimentoController::class, 'remarcar'])->name('atendimentos.remarcar');
-    Route::post('/atendimentos/{atendimento}/cancelar', [AtendimentoController::class, 'cancelar'])->name('atendimentos.cancelar');
-    Route::post('/atendimentos/{atendimento}/concluir', [AtendimentoController::class, 'concluir'])->name('atendimentos.concluir');
-    Route::post('/atendimentos/{atendimento}/faltou', [AtendimentoController::class, 'faltou'])->name('atendimentos.faltou');
-
-    Route::get('/advogados', [AdvogadoController::class, 'index'])->name('advogados.index');
-    Route::post('/advogados', [AdvogadoController::class, 'store'])->name('advogados.store');
-    Route::get('/advogados/{advogado}/edit', [AdvogadoController::class, 'edit'])->name('advogados.edit');
-    Route::put('/advogados/{advogado}', [AdvogadoController::class, 'update'])->name('advogados.update');
-    Route::delete('/advogados/{advogado}', [AdvogadoController::class, 'destroy'])->name('advogados.destroy');
+    // Atendimentos com advogados e cadastro de advogados: agora no Jurídico (routes/web/juridico.php)
 
     //////////////////////////////// ********* USUÁRIOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     // Moderador também reseta (o controller impede resetar a senha de um admin)
     Route::post('/usuarios/{id}/reset-password', [UsuariosController::class, 'resetPassword'])->name('usuarios.resetPassword');
 
-    //////////////////////////////// ********* AUTORIZAÇÕES DO PRESIDENTE ********* \\\\\\\\\\\\\\\\\\\
-    // Cada um vê os próprios pedidos; o presidente vê e decide todos
-    Route::get('/aprovacoes', [AprovacaoController::class, 'index'])->name('aprovacoes.index');
-    Route::post('/aprovacoes/{aprovacao}/cancelar', [AprovacaoController::class, 'cancelar'])->name('aprovacoes.cancelar');
 });
 
-// Somente o presidente, confirmando a própria senha (a "senha master") a cada 15 minutos
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
+// Autorizações: cada um vê os próprios pedidos e os que pode decidir (presidente, delegado, presidente do CF).
+// Equipe da administração: o controller filtra o que cada um vê.
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
+    Route::get('/aprovacoes', [AprovacaoController::class, 'index'])->name('aprovacoes.index');
+    Route::post('/aprovacoes/{aprovacao}/cancelar', [AprovacaoController::class, 'cancelar'])->name('aprovacoes.cancelar');
+    // Dados do pedido de filiação feito no site (só quem pode decidir esse tipo; o controller confere)
+    Route::get('/filiacoes/{pedido}', [AprovacaoController::class, 'filiacao'])->name('filiacoes.show');
+});
+
+// Quem pode decidir (presidente, delegado ou presidente do CF), confirmando a própria senha (a "senha master") a cada 15 minutos.
+// O AprovacaoService confere se a pessoa pode decidir aquele tipo de pedido.
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal', 'password.confirm'])->group(function () {
     Route::post('/aprovacoes/{aprovacao}/aprovar', [AprovacaoController::class, 'aprovar'])->name('aprovacoes.aprovar');
     Route::post('/aprovacoes/{aprovacao}/recusar', [AprovacaoController::class, 'recusar'])->name('aprovacoes.recusar');
+});
+
+// Conferência das desfiliações da carga inicial (situação INATIVO): presidente ou delegado (o controller confere)
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal'])->group(function () {
+    Route::get('/associados/conferir-desfiliacoes', [\App\Http\Controllers\Admin\Associados\ConferenciaDesfiliacaoController::class, 'index'])->name('desfiliacoes.conferir');
+    Route::post('/associados/conferir-desfiliacoes/{movimentacao}/confirmar', [\App\Http\Controllers\Admin\Associados\ConferenciaDesfiliacaoController::class, 'confirmar'])->name('desfiliacoes.confirmar');
+    Route::post('/associados/conferir-desfiliacoes/{movimentacao}/manter', [\App\Http\Controllers\Admin\Associados\ConferenciaDesfiliacaoController::class, 'manter'])->name('desfiliacoes.manter');
+});
+
+// Delegação das autorizações: só os presidentes
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo', 'password.confirm'])->group(function () {
+    Route::post('/aprovacoes/delegar', [AprovacaoController::class, 'delegar'])->name('aprovacoes.delegar');
+    // Quem perdeu o acesso ao aplicativo autenticador volta a configurar no próximo login (registrado na auditoria)
+    Route::post('/usuarios/{user}/zerar-duas-etapas', [UsuariosController::class, 'zerarDuasEtapas'])->name('usuarios.zerarDuasEtapas');
+    // Quem tem conta da equipe e conta pessoal: o cargo dá acesso só na da equipe
+    Route::post('/usuarios/{user}/cargo-em-outra-conta', [UsuariosController::class, 'cargoEmOutraConta'])->name('usuarios.cargoEmOutraConta');
+    // Usuário da equipe que não é associado (advogado contratado, estagiário, secretaria jurídica...)
+    Route::post('/usuarios/equipe', [UsuariosController::class, 'criarEquipe'])->name('usuarios.criarEquipe');
+    Route::post('/usuarios/{user}/reenviar-acesso', [UsuariosController::class, 'reenviarAcesso'])->name('usuarios.reenviarAcesso');
 });
 
 // Somente presidente e admin
@@ -188,6 +192,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
     Route::get('/usuarios', [UsuariosController::class, 'index'])->name('usuarios.index');
     Route::post('/usuarios/{user}/regional', [UsuariosController::class, 'updateRegional'])->name('usuarios.updateRegional');
     Route::post('/usuarios/{user}/conselho-cargo', [UsuariosController::class, 'updateConselhoCargo'])->name('usuarios.updateConselhoCargo');
+    Route::post('/usuarios/{user}/regional-cargo', [UsuariosController::class, 'updateRegionalCargo'])->name('usuarios.updateRegionalCargo');
 
     //////////////////////////////// ********* AUDITORIA E ACESSOS ********* \\\\\\\\\\\\\\\\\\\
     // Só consulta: os registros nunca são alterados nem apagados
@@ -204,4 +209,16 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
     Route::delete('/regionais/{regional}', [RegionalController::class, 'destroy'])->name('regionais.destroy');
     Route::post('/usuarios/{user}/role', [UsuariosController::class, 'updateRole'])->name('usuarios.updateRole');
     Route::delete('/usuarios/{user}', [UsuariosController::class, 'destroy'])->name('usuarios.destroy');
+});
+
+// Cadastros do sistema: listas editáveis (situação militar, motivos de desfiliação, categorias, cargos...)
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->group(function () {
+    Route::get('/cadastros-do-sistema', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'index'])->name('cadastros.index');
+    Route::get('/cadastros-do-sistema/documentos-do-associado/novo', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'novoDocumento'])->name('cadastros.documentos.novo');
+    Route::post('/cadastros-do-sistema/documentos-do-associado/novo', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'criarDocumento'])->name('cadastros.documentos.criar');
+    Route::get('/cadastros-do-sistema/documentos-do-associado/{tipo}/texto', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'editarModelo'])->name('cadastros.documentos.modelo');
+    Route::post('/cadastros-do-sistema/documentos-do-associado/{tipo}/texto', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvarModelo'])->name('cadastros.documentos.salvarModelo');
+    Route::delete('/cadastros-do-sistema/documentos-do-associado/{tipo}', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'excluirDocumento'])->name('cadastros.documentos.excluir');
+    Route::post('/cadastros-do-sistema/documentos-do-associado', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvarDocumentos'])->name('cadastros.documentos');
+    Route::post('/cadastros-do-sistema/{lista}', [\App\Http\Controllers\Admin\Gestao\CadastrosController::class, 'salvar'])->name('cadastros.salvar');
 });

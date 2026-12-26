@@ -32,10 +32,45 @@ class RotasProtegidasTest extends TestCase
         'GET register',
         'GET associado/create',
         'POST associado/store',
+        'GET filiacao/recebida',
         'GET api/cidades/{uf}',
         'GET carteira-associado-verificacao/{id}',
         'GET verificar-assinatura/{codigo}',
         'GET verificar-documento/{codigo}',
+        // Editais e comunicados publicados também no site (só os marcados "no site" e não retirados)
+        'GET editais-e-comunicados',
+        'GET editais-e-comunicados/{publicacao}',
+        // Triagem do jurídico: o associado abre pelo link (token) e confirma o CPF (routes/web/juridico.php)
+        'GET triagem/{token}',
+        'POST triagem/{token}/confirmar',
+        'POST triagem/{token}',
+        // Votação: entrada com CPF + código de acesso da Comissão Eleitoral (routes/web/votacao.php)
+        'GET votacao/entrar',
+        'POST votacao/entrar',
+        'POST votacao/sair',
+        // Chat do site: visitante sem login; o token (48 caracteres) da conversa identifica o visitante
+        'POST chat/iniciar',
+        'GET chat/{token}',
+        'POST chat/{token}',
+        // Transmissão marcada como "aberta" (assembleia/movimento para o público)
+        'GET ao-vivo/{transmissao}',
+        'GET conferir-presenca',
+        'GET juridico-informa',
+        'GET juridico-informa/{publicacao}',
+        // Primeiro acesso pelo CPF (visitante ainda sem conta; confere a data de nascimento da ficha)
+        'GET primeiro-acesso',
+        'POST primeiro-acesso',
+    ];
+
+    // Telas do eleitor: associado logado OU sessão aberta com CPF + código (middleware VotanteAutenticado)
+    private const VOTANTE = [
+        'GET votacao',
+        'GET votacao/{pleito}',
+        'POST votacao/{pleito}/confirmar',
+        'POST votacao/{pleito}/votar',
+        'GET votacao/{pleito}/comprovante',
+        'GET votacao/{pleito}/resultado',
+        'GET votacao/foto/{opcao}',
     ];
 
     // Só login, qualquer perfil (routes/web/associado.php)
@@ -92,6 +127,14 @@ class RotasProtegidasTest extends TestCase
             }
 
             $middlewares = $rota->gatherMiddleware();
+
+            if (in_array($chave, self::VOTANTE)) {
+                if (!in_array(\App\Http\Middleware\VotanteAutenticado::class, $middlewares)) {
+                    $semProtecao[] = $chave;
+                }
+                continue;
+            }
+
             $temLogin = in_array('auth', $middlewares);
             $temPerfil = collect($middlewares)->contains(fn ($m) => Str::startsWith($m, 'role:'));
 
@@ -109,6 +152,7 @@ class RotasProtegidasTest extends TestCase
 
         $this->assertSame([], array_values(array_diff(self::PUBLICAS, $existentes)));
         $this->assertSame([], array_values(array_diff(self::SO_LOGIN, $existentes)));
+        $this->assertSame([], array_values(array_diff(self::VOTANTE, $existentes)));
     }
 
     public static function rotasDoPainel(): array

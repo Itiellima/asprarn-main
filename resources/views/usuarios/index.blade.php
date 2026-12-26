@@ -20,13 +20,58 @@
 
             <div class="card-body">
 
-                @if (session('success'))
-                    <div class="alert alert-success">{{ session('success') }}</div>
+                @if ($link = session('linkAcesso'))
+                    <div class="alert alert-primary small">
+                        <strong>Link para {{ $link['nome'] }} criar a senha</strong> (vale 60 minutos). Foi enviado para {{ $link['email'] }}.
+                        Se o e-mail não chegar, copie e mande pelo WhatsApp. Este link aparece só agora.
+                        <div class="input-group input-group-sm mt-2">
+                            <input class="form-control" readonly value="{{ $link['url'] }}" id="linkAcesso">
+                            <button class="btn btn-primary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('linkAcesso').value); this.textContent='Copiado!'">Copiar</button>
+                        </div>
+                    </div>
                 @endif
 
-                @if (session('error'))
-                    <div class="alert alert-danger">{{ session('error') }}</div>
-                @endif
+                {{-- Pessoa da equipe que não é associado: só a Presidência cria --}}
+                @hasanyrole('presidente|presidente_deliberativo')
+                    <details class="card border-primary mb-4" @if ($errors->any()) open @endif>
+                        <summary class="card-header bg-primary text-white" style="cursor:pointer">
+                            <i class="bi bi-person-plus me-1"></i> Novo usuário da equipe <small class="opacity-75">(advogado, estagiário, secretaria… que não é associado)</small>
+                        </summary>
+                        <form method="POST" action="{{ route('usuarios.criarEquipe') }}" class="card-body row g-2">
+                            @csrf
+                            <div class="col-md-5"><label class="form-label small">Nome completo</label>
+                                <input name="nome" class="form-control form-control-sm" required minlength="5" maxlength="255" value="{{ old('nome') }}"></div>
+                            <div class="col-md-4"><label class="form-label small">E-mail (é o login)</label>
+                                <input name="email" type="email" class="form-control form-control-sm" required value="{{ old('email') }}"></div>
+                            <div class="col-md-3"><label class="form-label small">CPF <small class="text-muted">(se for associado, liga à ficha)</small></label>
+                                <input name="cpf" class="form-control form-control-sm" maxlength="14" value="{{ old('cpf') }}"></div>
+                            <div class="col-md-3"><label class="form-label small">Perfil</label>
+                                <select name="perfil" class="form-select form-select-sm" required id="perfilEquipe"
+                                    onchange="document.getElementById('camposAdvogado').hidden = this.value !== 'advogado'">
+                                    @foreach (\App\Http\Controllers\Admin\Gestao\UsuariosController::PERFIS_EQUIPE as $valor => $rotulo)
+                                        <option value="{{ $valor }}" @selected(old('perfil', 'advogado') === $valor)>{{ $rotulo }}</option>
+                                    @endforeach
+                                </select></div>
+                            <div class="col-12 row g-2 m-0 p-0" id="camposAdvogado" @if (old('perfil', 'advogado') !== 'advogado') hidden @endif>
+                                <div class="col-md-3"><label class="form-label small">OAB (número)</label>
+                                    <input name="oab" class="form-control form-control-sm" maxlength="20" value="{{ old('oab') }}"></div>
+                                <div class="col-md-1"><label class="form-label small">UF</label>
+                                    <input name="oab_uf" class="form-control form-control-sm" maxlength="2" value="{{ old('oab_uf', 'RN') }}"></div>
+                                <div class="col-md-3"><label class="form-label small">Telefone</label>
+                                    <input name="telefone" class="form-control form-control-sm" maxlength="20" value="{{ old('telefone') }}"></div>
+                                <div class="col-md-5 d-flex align-items-end"><div class="form-check">
+                                    <input type="hidden" name="agenda" value="0">
+                                    <input class="form-check-input" type="checkbox" name="agenda" value="1" id="agendaAdv" @checked(old('agenda', '1'))>
+                                    <label class="form-check-label small" for="agendaAdv">Atende associados na agenda do Jurídico</label>
+                                </div></div>
+                            </div>
+                            <div class="col-12 d-flex justify-content-between align-items-center">
+                                <small class="text-muted">A pessoa recebe no e-mail um link para criar a própria senha. Advogado ativa a verificação em duas etapas no primeiro acesso. Fica registrado na auditoria.</small>
+                                <button class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i> Criar usuário</button>
+                            </div>
+                        </form>
+                    </details>
+                @endhasanyrole
 
                 @if ($precisaAutorizacao)
                     <div class="alert alert-info small">
@@ -197,13 +242,21 @@
                                                     <i class="bi bi-floppy me-1"></i> Salvar regional
                                                 </button>
                                             </form>
+                                            @if ($user->regional_id && !$user->regional?->matriz)
+                                                <form action="{{ route('usuarios.updateRegionalCargo', $user->id) }}" method="POST" class="mt-3">
+                                                    @csrf
+                                                    <label class="small text-muted">Cargo na regional</label>
+                                                    <input name="regional_cargo" value="{{ $user->regional_cargo }}" list="cargos-regional" class="form-control form-control-sm" placeholder="Presidente, Vice, Tesoureiro…">
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary mt-2"><i class="bi bi-floppy me-1"></i> Salvar cargo</button>
+                                                </form>
+                                            @endif
                                             @if ($nomesPerfis->contains('conselho_fiscal'))
                                                 <form action="{{ route('usuarios.updateConselhoCargo', $user->id) }}" method="POST" class="mt-3">
                                                     @csrf
                                                     <label class="small text-muted">Cargo no Conselho Fiscal</label>
                                                     <select name="conselho_cargo" class="form-select form-select-sm">
                                                         <option value="">Não definido</option>
-                                                        @foreach (\App\Models\User::CARGOS_CONSELHO as $chave => $nome)
+                                                        @foreach (\App\Support\Opcoes::de('cargo_conselho') as $chave => $nome)
                                                             <option value="{{ $chave }}" @selected($user->conselho_cargo === $chave)>{{ $nome }}</option>
                                                         @endforeach
                                                     </select>
@@ -226,6 +279,36 @@
                                                         <i class="bi bi-key me-1"></i> Resetar senha
                                                     </button>
                                                 </form>
+
+                                                @hasanyrole('presidente|presidente_deliberativo')
+                                                    @if (!$user->associado_id)
+                                                        <form action="{{ route('usuarios.reenviarAcesso', $user->id) }}" method="POST">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm btn-outline-primary w-100" title="Novo link para criar ou trocar a senha, enviado ao e-mail">
+                                                                <i class="bi bi-envelope me-1"></i> Reenviar acesso
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                    @if ($user->associado_id && \Illuminate\Support\Facades\Schema::hasColumn('users', 'cargo_em_outra_conta'))
+                                                        <form action="{{ route('usuarios.cargoEmOutraConta', $user->id) }}" method="POST"
+                                                            onsubmit="return confirm('{{ $user->cargo_em_outra_conta ? 'Voltar a dar nesta conta os acessos do cargo na Diretoria?' : 'Esta é a conta pessoal de associado de quem tem outra conta para o cargo? Os setores dados pelo cargo saem desta conta (os marcados à mão continuam).' }}')">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-sm {{ $user->cargo_em_outra_conta ? 'btn-secondary' : 'btn-outline-secondary' }} w-100" title="Para quem tem duas contas: a da equipe (cargo) e a pessoal de associado">
+                                                                <i class="bi bi-person-badge me-1"></i> {{ $user->cargo_em_outra_conta ? 'Só associado (cargo na outra conta)' : 'Cargo na outra conta' }}
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                    @if ($user->two_factor_confirmed_at)
+                                                        <form action="{{ route('usuarios.zerarDuasEtapas', $user->id) }}" method="POST"
+                                                            onsubmit="const m = prompt('Zerar a verificação em duas etapas de {{ addslashes($user->name) }}? A senha não muda; no próximo login ele configura de novo com um QR Code novo. Fica registrado na auditoria.\n\nMotivo:'); if (!m) return false; this.motivo.value = m; return true;">
+                                                            @csrf
+                                                            <input type="hidden" name="motivo">
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger w-100" title="Para quem perdeu o código do aplicativo autenticador">
+                                                                <i class="bi bi-shield-x me-1"></i> Zerar 2 etapas
+                                                            </button>
+                                                        </form>
+                                                    @endif
+                                                @endhasanyrole
 
                                                 <form action="{{ route('usuarios.destroy', $user->id) }}" method="POST">
                                                     @csrf
@@ -260,4 +343,5 @@
 
     </div>
 
+    <datalist id="cargos-regional">@foreach (\App\Support\Opcoes::rotulos('cargo_regional') as $c)<option value="{{ $c }}">@endforeach</datalist>
 @endsection

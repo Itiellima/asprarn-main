@@ -26,7 +26,9 @@ class DashboardController extends Controller
         // Prioridade de roles: só escolhe a tela inicial, não muda o que cada um pode acessar.
         // Financeiro vem antes de associado: quem trabalha no financeiro e também é associado
         // entra direto no trabalho e chega aos próprios dados pelo menu.
-        $priority = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal', 'associado'];
+        // A equipe do jurídico (advogado, estagiário, secretaria jurídica) entra no painel do Jurídico.
+        $priority = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal',
+            'coordenador_juridico', 'advogado', 'estagiario', 'secretaria_juridica', 'contador', 'conveniado', 'membro_setor', 'comissao_eleitoral', 'comissao', 'associado'];
 
         // Pega a role com maior prioridade
         $role = collect($priority)->first(fn($r) => in_array($r, $userRoles));
@@ -39,6 +41,11 @@ class DashboardController extends Controller
             'presidente', 'presidente_deliberativo', 'admin', 'moderador' => $this->adminDashboard($user),
             'financeiro' => redirect()->route('financeiro.index'),
             'conselho_fiscal' => redirect()->route('prestacoes.index'),
+            'coordenador_juridico', 'advogado', 'estagiario', 'secretaria_juridica' => redirect()->route('juridico.painel'),
+            'contador' => redirect()->route('contador.index'),
+            'conveniado' => redirect()->route('conveniado.index'),
+            'membro_setor', 'comissao' => redirect()->route('protocolo.index'),
+            'comissao_eleitoral' => redirect()->route('votacao.gestao.index'),
             'associado' => $this->associadoDashboard($user),
             default => abort(403, 'Acesso negado.'),
         };
@@ -89,7 +96,12 @@ class DashboardController extends Controller
             ->paginate(10);
 
         // Só os dados do próprio associado logado (não há id na URL para trocar)
-        $acoesJudiciais = $associado->acoesJudiciais()->orderByDesc('data_inicio')->get();
+        // Processos do Jurídico (unificação): o associado vê a etapa e só os andamentos marcados como visíveis para ele
+        $processos = $associado->casosJuridicos()
+            ->with(['tipo:id,nome', 'movimentos', 'andamentos' => fn ($q) => $q->where('visivel_associado', true)->latest('created_at')])
+            ->when($user->ocultar_processos_arquivados, fn ($q) => $q->where('etapa', '!=', 'encerrado'))
+            ->orderByRaw("CASE WHEN etapa = 'encerrado' THEN 1 ELSE 0 END")->orderByDesc('jur_casos.created_at')
+            ->get();
         $situacoes = $associado->situacoes()->orderBy('nome')->get();
         $historicoSituacoes = $associado->historicoSituacoes()->orderByDesc('data_inicio')->get();
 
@@ -110,7 +122,7 @@ class DashboardController extends Controller
             ->get();
 
         return view('dashboard.associado', compact(
-            'user', 'associado', 'pagamentos', 'acoesJudiciais', 'situacoes', 'historicoSituacoes',
+            'user', 'associado', 'pagamentos', 'processos', 'situacoes', 'historicoSituacoes',
             'atendimentosProximos', 'atendimentosAnteriores'
         ));
     }

@@ -1,0 +1,197 @@
+<?php
+
+namespace App\Http\Controllers\Video;
+
+use App\Http\Controllers\Controller;
+use App\Models\Associado;
+use App\Models\Video\Sala;
+use App\Services\Video\VideoService;
+use DomainException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+/** Videoatendimento: Minha Página (sala de espera), painel da equipe e a sala da chamada */
+class VideoController extends Controller
+{
+    public function __construct(private VideoService $video) {}
+
+    private function lado(Request $r, Sala $s): string
+    {
+        $u = $r->user();
+        if ($this->video->ehAtendenteDaSala($u, $s)) {
+            return 'atendente';
+        }
+        if ($this->video->ehAssociadoDaSala($u, $s)) {
+            return 'associado';
+        }
+        abort(403, 'Esta sala de atendimento não é sua.');
+    }
+
+    // ---------------------------------------------------------------- associado
+
+    public function minhaArea(Request $r)
+    {
+        $u = $r->user();
+
+        return view('video.minha', [
+            'areas' => Sala::AREAS,
+            'naFila' => collect(Sala::AREAS)->map(fn ($n, $a) => $this->video->filaViva($a)->count()),
+            'aberta' => Sala::where('user_id', $u->id)->whereIn('status', ['espera', 'chamando', 'em_andamento'])->latest('id')->first()
+                ?? Sala::where('associado_id', $u->associado_id)->where('status', 'chamando')->latest('id')->first(),
+            'historico' => Sala::with('atendente')->where(fn ($q) => $q->where('user_id', $u->id)->orWhere('associado_id', $u->associado_id ?: 0))
+                ->whereIn('status', ['encerrada'])->latest('id')->limit(15)->get(),
+        ]);
+    }
+
+    public function entrar(Request $r)
+    {
+        $d = $r->validate(['area' => ['required', Rule::in(array_keys(Sala::AREAS))], 'assunto' => ['nullable', 'string', 'max:300']]);
+        $s = $this->video->entrarNaEspera($r->user(), $d['area'], $d['assunto'] ?? null);
+
+        return redirect()->route('video.sala', $s);
+    }
+
+    // ---------------------------------------------------------------- equipe
+
+    public function painel(Request $r)
+    {
+        $areas = $this->video->areasDe($r->user());
+        abort_if(!$areas, 403, 'Você não atende por vídeo.');
+
+        return view('video.painel', [
+            'areas' => $areas,
+            'filas' => collect($areas)->mapWithKeys(fn ($a) => [$a => $this->video->filaViva($a)]),
+            'emAndamento' => Sala::with(['associado', 'atendente'])->whereIn('area', $areas)->whereIn('status', ['chamando', 'em_andamento'])->latest('id')->get(),
+            'recentes' => Sala::with(['associado', 'atendente'])->whereIn('area', $areas)->whereIn('status', ['encerrada'])->latest('id')->limit(25)->get(),
+        ]);
+    }
+
+    public function filaJson(Request $r): JsonResponse
+    {
+        $areas = $this->video->areasDe($r->user());
+
+        return response()->json(collect($areas)->mapWithKeys(fn ($a) => [$a => $this->video->filaViva($a)->map(fn ($s) => [
+            'codigo' => $s->codigo, 'nome' => $s->associado?->nome ?? $s->usuario?->name, 'assunto' => $s->assunto,
+            'espera' => $s->entrou_espera_em->diffForHumans(null, true),
+        ])->values()]));
+    }
+
+    public function atender(Request $r, Sala $sala)
+    {
+        try {
+            $this->video->atender($r->user(), $sala);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('video.sala', $sala);
+    }
+
+    public function convidar(Request $r)
+    {
+        $d = $r->validate(['cpf' => ['required', 'string', 'max:14'], 'area' => ['required', Rule::in(array_keys(Sala::AREAS))], 'assunto' => ['nullable', 'string', 'max:300']]);
+        $a = Associado::withoutGlobalScopes()->where('cpf', preg_replace('/\D/', '', $d['cpf']))->first();
+        if (!$a) {
+            return back()->withInput()->with('error', 'CPF não encontrado entre os associados.');
+        }
+        try {
+            $s = $this->video->convidar($r->user(), $a, $d['area'], $d['assunto'] ?? null);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('video.sala', $s)->with('success', "{$a->nome} foi avisado na Minha Página" . ' (e por WhatsApp/e-mail, se ele deixou marcado). Aguarde ele entrar.');
+    }
+
+    public function anotacoes(Request $r, Sala $sala)
+    {
+        abort_unless($this->video->ehAtendenteDaSala($r->user(), $sala), 403);
+        $sala->update(['anotacoes' => mb_substr((string) $r->input('anotacoes'), 0, 5000)]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    // ---------------------------------------------------------------- sala (os dois lados)
+
+    public function sala(Request $r, Sala $sala)
+    {
+        $lado = $this->lado($r, $sala);
+
+        return view('video.sala', ['s' => $sala->load(['associado', 'atendente']), 'lado' => $lado, 'ice' => $this->video->iceServers()]);
+    }
+
+    public function estado(Request $r, Sala $sala): JsonResponse
+    {
+        return response()->json($this->video->estado($sala, $this->lado($r, $sala), (int) $r->query('depois', 0)));
+    }
+
+    public function sinal(Request $r, Sala $sala): JsonResponse
+    {
+        $d = $r->validate(['tipo' => ['required', Rule::in(['pronto', 'oferta', 'resposta', 'ice', 'midia'])], 'dados' => ['nullable', 'string', 'max:60000']]);
+        try {
+            $this->video->sinal($sala, $this->lado($r, $sala), $d['tipo'], $d['dados'] ?? null);
+        } catch (DomainException $e) {
+            return response()->json(['erro' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function sair(Request $r, Sala $sala)
+    {
+        $this->video->encerrar($r->user(), $sala, $this->lado($r, $sala));
+
+        return $r->expectsJson() ? response()->json(['ok' => true]) : redirect()->route($this->lado($r, $sala) === 'atendente' ? 'video.painel' : 'minha-area.video')->with('success', 'Atendimento por vídeo encerrado.');
+    }
+
+    public function pedirGravacao(Request $r, Sala $sala): JsonResponse
+    {
+        try {
+            $this->video->pedirGravacao($r->user(), $sala);
+        } catch (DomainException $e) {
+            return response()->json(['erro' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function consentimento(Request $r, Sala $sala): JsonResponse
+    {
+        abort_unless($this->lado($r, $sala) === 'associado', 403);
+        try {
+            $this->video->consentir($r->user(), $sala, $r->boolean('aceito'));
+        } catch (DomainException $e) {
+            return response()->json(['erro' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function pedaco(Request $r, Sala $sala): JsonResponse
+    {
+        $r->validate(['pedaco' => ['required', 'file', 'max:51200']]);
+        try {
+            $this->video->receberPedaco($r->user(), $sala, $r->file('pedaco'));
+        } catch (DomainException $e) {
+            return response()->json(['erro' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function pararGravacao(Request $r, Sala $sala): JsonResponse
+    {
+        $this->video->pararGravacao($r->user(), $sala);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function gravacao(Request $r, Sala $sala)
+    {
+        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $sala->gravacao_arquivo && $sala->gravacao_partes > 0, 404);
+        app(\App\Services\AuditoriaService::class)->registrar('video_gravacao_assistida', ['sala' => $sala->codigo, 'associado_id' => $sala->associado_id], $r->user());
+
+        return response()->stream(fn () => $this->video->transmitirGravacao($sala), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
+    }
+}

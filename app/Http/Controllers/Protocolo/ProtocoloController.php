@@ -39,6 +39,10 @@ class ProtocoloController extends Controller
             if ($passou->isNotEmpty()) {
                 return $passou->first();
             }
+            // Designado no processo (comissão): age no setor onde o processo está aberto
+            if ($servico->designacao($request->user(), $processo) && $abertas->isNotEmpty()) {
+                return ProtocoloUnidade::find($abertas->first());
+            }
         }
 
         $escolhida = $minhas->firstWhere('id', $request->session()->get('protocolo_unidade_id'));
@@ -55,12 +59,37 @@ class ProtocoloController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        abort_unless($this->servico->ehEquipe($user), 403, 'Você não faz parte de nenhum setor do protocolo.');
+        abort_unless($this->servico->ehEquipe($user) || \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->exists(), 403, 'Você não faz parte de nenhum setor do protocolo.');
 
         $unidade = self::unidadeAtual($request, $this->servico);
         $aba = $request->input('aba', 'caixa');
+        $minhas = $this->servico->unidadesDo($user);
 
-        if ($request->filled('q') || $aba === 'pesquisa') {
+        // Caixa: um setor, todos os meus setores, ou (Presidência: supervisão de todos os órgãos, Estatuto art. 33, "e" e "f") todos os setores
+        $presidencia = $user->hasAnyRole(ProtocoloService::PRESIDENCIA);
+        $visao = $request->input('visao', $request->session()->get('protocolo_visao', 'setor'));
+        if (!in_array($visao, ['setor', 'meus', 'todos'], true) || ($visao === 'todos' && !$presidencia) || ($visao === 'meus' && $minhas->isEmpty())) {
+            $visao = $presidencia ? 'todos' : 'setor';
+        }
+        $request->session()->put('protocolo_visao', $visao);
+
+        // Quem foi designado em processos (comissão, sindicância...) e não tem setor cai direto na lista dele
+        if ($aba === 'caixa' && $minhas->isEmpty() && !$presidencia && \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->exists()) {
+            $aba = 'designados';
+        }
+        if ($aba === 'designados') {
+            $ids = \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->pluck('processo_id');
+            $processos = ProtocoloProcesso::with('tipo', 'interessado:id,nome', 'abertoEm')->whereIn('id', $ids)->latest('updated_at')->paginate(25)->withQueryString();
+            $listaTitulo = 'Processos em que fui designado(a)';
+            $aba = 'pesquisa';
+        } elseif ($aba === 'acompanhamento') {
+            // Acompanhamento especial: processos que a pessoa marcou com a estrela, estejam onde estiverem
+            $ids = \Illuminate\Support\Facades\DB::table('protocolo_acompanhamentos')->where('user_id', $user->id)->pluck('processo_id');
+            $processos = $this->servico->visiveis($user)->with('tipo', 'interessado:id,nome', 'abertoEm')
+                ->whereIn('protocolo_processos.id', $ids)->latest('updated_at')->paginate(25)->withQueryString();
+            $listaTitulo = 'Acompanhamento especial';
+            $aba = 'pesquisa';
+        } elseif ($request->filled('q') || $aba === 'pesquisa') {
             $termo = trim((string) $request->q);
             $processos = $this->servico->visiveis($user)
                 ->with('tipo', 'interessado:id,nome', 'abertoEm')
@@ -74,18 +103,29 @@ class ProtocoloController extends Controller
                 ->latest()->paginate(25)->withQueryString();
             $aba = 'pesquisa';
         } else {
-            $processos = $unidade
-                ? ProtocoloProcesso::with('tipo', 'interessado:id,nome', 'abertoEm')
-                    ->whereHas('abertoEm', fn ($q) => $q->whereKey($unidade->id))
+            // Ids dos setores da caixa (null = todos os setores)
+            $setores = match ($visao) {
+                'todos' => null,
+                'meus' => $minhas->pluck('id')->all(),
+                default => $unidade ? [$unidade->id] : [],
+            };
+            $processos = $setores === []
+                ? collect()
+                : ProtocoloProcesso::with('tipo', 'interessado:id,nome', 'abertoEm')
+                    ->whereHas('abertoEm', fn ($q) => $setores === null ? $q : $q->whereIn('protocolo_unidades.id', $setores))
                     ->get()
-                    ->map(function ($p) use ($unidade) {
-                        $p->pivotAqui = $p->abertoEm->firstWhere('id', $unidade->id)->pivot;
+                    // Uma linha por setor onde o processo está aberto (pode estar em mais de um ao mesmo tempo)
+                    ->flatMap(fn ($p) => $p->abertoEm
+                        ->filter(fn ($u) => $setores === null || in_array($u->id, $setores, true))
+                        ->map(function ($u) use ($p) {
+                            $linha = clone $p;
+                            $linha->pivotAqui = $u->pivot;
+                            $linha->setorAqui = $u;
 
-                        return $p;
-                    })
+                            return $linha;
+                        }))
                     ->sortByDesc(fn ($p) => $p->pivotAqui->enviado_em)
-                    ->values()
-                : collect();
+                    ->values();
         }
 
         $contagem = $processos instanceof \Illuminate\Support\Collection ? [
@@ -96,18 +136,32 @@ class ProtocoloController extends Controller
 
         return view('protocolo.index', [
             'unidade' => $unidade,
-            'minhas' => $this->servico->unidadesDo($user),
+            'minhas' => $minhas,
+            'visao' => $visao,
+            'presidencia' => $presidencia,
             'processos' => $processos,
             'aba' => $aba,
             'contagem' => $contagem,
+            'listaTitulo' => $listaTitulo ?? null,
+            'temDesignacao' => \App\Models\ProtocoloDesignacao::ativas()->where('user_id', $user->id)->exists(),
+            'paraAssinar' => app(\App\Services\Protocolo\FerramentasService::class)->paraAssinar($user)->count(),
+            'anotacoes' => $unidade ? \App\Models\ProtocoloAnotacao::where('unidade_id', $unidade->id)->pluck('prioridade', 'processo_id') : collect(),
         ]);
     }
 
     public function trocarUnidade(Request $request)
     {
-        $id = (int) $request->input('unidade_id');
+        $escolha = (string) $request->input('unidade_id');
+        if (in_array($escolha, ['meus', 'todos'], true)) {
+            abort_if($escolha === 'todos' && !$request->user()->hasAnyRole(ProtocoloService::PRESIDENCIA), 403);
+            $request->session()->put('protocolo_visao', $escolha);
+
+            return redirect()->route('protocolo.index');
+        }
+        $id = (int) $escolha;
         abort_unless($request->user()->unidadesProtocolo()->whereKey($id)->exists(), 403);
         $request->session()->put('protocolo_unidade_id', $id);
+        $request->session()->put('protocolo_visao', 'setor');
 
         return redirect()->route('protocolo.index');
     }
@@ -121,7 +175,7 @@ class ProtocoloController extends Controller
 
         return view('protocolo.create', [
             'unidade' => $unidade,
-            'tipos' => ProtocoloTipo::where('ativo', true)->orderBy('nome')->get(),
+            'tipos' => ProtocoloTipo::where('ativo', true)->with(['campos' => fn ($q) => $q->where('ativo', true)])->orderBy('nome')->get(),
         ]);
     }
 
@@ -150,11 +204,16 @@ class ProtocoloController extends Controller
             $dados['interessado_associado_id'] = $associado->id;
         }
 
+        $ferramentas = app(\App\Services\Protocolo\FerramentasService::class);
+        $campos = (array) $request->input('campos', []);
+        $ferramentas->validarCampos((int) $dados['tipo_id'], $campos);
+
         try {
             $p = $this->servico->abrir($request->user(), $unidade, $dados);
         } catch (DomainException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
+        $ferramentas->gravarCampos($p, $campos);
 
         return redirect()->route('protocolo.show', $p)->with('success', "Processo {$p->numero} aberto.");
     }
@@ -165,7 +224,9 @@ class ProtocoloController extends Controller
         abort_unless($this->servico->podeVer($user, $processo), 403, 'Você não tem acesso a este processo.');
 
         $processo->load('tipo', 'interessado:id,nome,cpf', 'unidadeGeradora', 'autor:id,name', 'abertoEm', 'tramitou',
-            'documentos.assinaturas', 'documentos.unidade', 'documentos.autor:id,name', 'andamentos', 'credenciados:id,name');
+            'documentos.assinaturas', 'documentos.unidade', 'documentos.autor:id,name', 'andamentos', 'credenciados:id,name',
+            'anexadoA', 'anexados.tipo', 'anexados.documentos', 'publicacoes', 'ciencias.usuario:id,name', 'ciencias.unidade:id,sigla',
+            'tipo.campos', 'camposValores', 'designacoes.usuario:id,name', 'designacoes.funcao', 'designacoes.autor:id,name');
 
         $unidade = self::unidadeAtual($request, $this->servico, $processo);
         $abertoAqui = $unidade && $processo->abertoEm->contains('id', $unidade->id);
@@ -178,6 +239,16 @@ class ProtocoloController extends Controller
             'podeReabrir' => $unidade && !$abertoAqui && $processo->tramitou->contains('id', $unidade->id),
             'destinos' => ProtocoloUnidade::where('ativa', true)->when($unidade, fn ($q) => $q->whereKeyNot($unidade->id))->orderBy('sigla')->get(),
             'usuarios' => $processo->nivel_acesso === 'sigiloso' ? User::orderBy('name')->get(['id', 'name']) : collect(),
+            // Ferramentas no estilo do SEI
+            'relacionados' => $processo->relacionados(),
+            'jaDeuCiencia' => $processo->ciencias->whereNull('documento_id')->contains('user_id', $user->id),
+            'acompanha' => app(\App\Services\Protocolo\FerramentasService::class)->acompanha($user, $processo),
+            // Designar funções (sindicância, PAD, comissões): a Presidência ou quem é de um setor onde o processo está aberto
+            'podeDesignar' => $user->hasAnyRole(ProtocoloService::PRESIDENCIA) || ($abertoAqui && $user->unidadesProtocolo()->whereKey($unidade->id)->exists()),
+            'funcoes' => \App\Models\ProtocoloFuncao::where('ativo', true)->orderBy('ordem')->get(),
+            // Pode ser qualquer usuário (inclusive associado sem perfil da equipe: ganha o perfil "comissao")
+            'pessoasDesignaveis' => User::orderBy('name')->get(['id', 'name']),
+            'anotacao' => $unidade ? \App\Models\ProtocoloAnotacao::with('autor:id,name')->where('processo_id', $processo->id)->where('unidade_id', $unidade->id)->first() : null,
         ]);
     }
 

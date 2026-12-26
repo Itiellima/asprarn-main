@@ -97,6 +97,34 @@ class ProtocoloTest extends TestCase
         $this->actingAs($semSetor)->get('/protocolo')->assertForbidden();
     }
 
+    public function test_comando_apaga_processos_de_teste_e_numeracao_recomeca(): void
+    {
+        $p1 = $this->abrir();
+        $p2 = $this->abrir();
+        $ano = now()->year;
+        $this->artisan('aspra:apagar-processos-de-teste', ['numeros' => ["000009/{$ano}"], '--forcar' => true])->assertSuccessful();
+        $this->assertSame(2, ProtocoloProcesso::count()); // número que não existe: nada apagado
+        $this->artisan('aspra:apagar-processos-de-teste', ['numeros' => [$p1->numero, $p2->numero]])
+            ->expectsConfirmation('Apagar DEFINITIVAMENTE estes 2 processo(s), com documentos e arquivos? Não há como desfazer.', 'yes')
+            ->assertSuccessful();
+        $this->assertSame(0, ProtocoloProcesso::count());
+        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('protocolo_andamentos')->count());
+        $this->assertSame("000001/{$ano}", $this->abrir()->numero);
+    }
+
+    public function test_comando_limpa_a_auditoria_dos_testes(): void
+    {
+        $this->abrir(); // gera auditoria
+        app(\App\Services\AuditoriaService::class)->registrar('login', [], $this->atendente);
+        $this->assertGreaterThan(0, \App\Models\Auditoria::count());
+        $this->artisan('aspra:limpar-auditoria-de-teste')
+            ->expectsConfirmation('Apagar DEFINITIVAMENTE esses registros de teste? Não há como desfazer.', 'yes')->assertSuccessful();
+        $this->assertSame(1, \App\Models\Auditoria::count());
+        $this->assertSame('auditoria_iniciada', \App\Models\Auditoria::first()->evento);
+        $this->expectException(\LogicException::class);
+        \App\Models\Auditoria::first()->delete(); // pelo sistema continua proibido apagar
+    }
+
     public function test_documento_interno_rascunho_assinatura_e_cancelamento(): void
     {
         $p = $this->abrir();
@@ -197,13 +225,14 @@ class ProtocoloTest extends TestCase
         $restrito = $this->abrir('restrito');
         $sigiloso = $this->abrir('sigiloso');
 
-        $this->actingAs($this->advogado)->get("/protocolo/processos/{$publico->id}")->assertOk();
+        // Níveis de acesso (25/12/2026): cada setor vê só os seus, mesmo o processo público
+        $this->actingAs($this->advogado)->get("/protocolo/processos/{$publico->id}")->assertForbidden();
         $this->actingAs($this->advogado)->get("/protocolo/processos/{$restrito->id}")->assertForbidden();
         $this->actingAs($this->advogado)->get("/protocolo/processos/{$sigiloso->id}")->assertForbidden();
 
         // Pesquisa só traz o que a pessoa pode ver
         $this->actingAs($this->advogado)->get('/protocolo?q=Compra')->assertOk()
-            ->assertSee($publico->numero)->assertDontSee($restrito->numero)->assertDontSee($sigiloso->numero);
+            ->assertDontSee($publico->numero)->assertDontSee($restrito->numero)->assertDontSee($sigiloso->numero);
 
         // A Presidência vê tudo, inclusive o sigiloso (decisão do presidente)
         $pres = User::factory()->create();
@@ -213,10 +242,10 @@ class ProtocoloTest extends TestCase
         $this->actingAs($pres)->get("/protocolo/processos/{$sigiloso->id}")->assertOk();
         $this->actingAs($pres)->get('/protocolo?q=Compra')->assertSee($sigiloso->numero);
 
-        // O admin vê o restrito, mas o sigiloso só com credencial
+        // O admin técnico não vê documentos de setor (níveis de acesso, 25/12/2026); sigiloso só com credencial
         $admin = User::factory()->create();
         $admin->assignRole('admin');
-        $this->actingAs($admin)->get("/protocolo/processos/{$restrito->id}")->assertOk();
+        $this->actingAs($admin)->get("/protocolo/processos/{$restrito->id}")->assertForbidden();
         $this->actingAs($admin)->get("/protocolo/processos/{$sigiloso->id}")->assertForbidden();
         $this->actingAs($this->atendente)->post("/protocolo/processos/{$sigiloso->id}/credenciar", ['user_id' => $admin->id])->assertSessionHas('success');
         $this->actingAs($admin)->get("/protocolo/processos/{$sigiloso->id}")->assertOk();
@@ -503,5 +532,30 @@ class ProtocoloTest extends TestCase
         // Já entregue: não envia de novo (continuam só as 2 chamadas acima)
         (new EnviarAvisoProtocolo($aviso->id))->handle();
         \Illuminate\Support\Facades\Http::assertSentCount(2);
+    }
+
+    public function test_caixa_todos_os_meus_setores_e_presidencia_ve_todos_os_setores(): void
+    {
+        // Pedido de assistência jurídica do associado vai para o JUR (sigiloso); comunicação interna fica no PROTOCOLO
+        $tipo = ProtocoloTipo::where('nome', 'Pedido de assistência jurídica')->firstOrFail();
+        $this->actingAs($this->socio)->post('/meus-protocolos', ['tipo_id' => $tipo->id, 'assunto' => 'Prisão em serviço', 'texto' => 'Preciso de advogado.', 'senha' => 'senha-socio'])->assertRedirect();
+        $pedido = ProtocoloProcesso::firstOrFail();
+        $interno = $this->abrir();
+
+        // Quem está em dois setores vê os dois na caixa "Todos os meus setores", com a coluna do setor
+        $this->jur->usuarios()->attach($this->atendente->id);
+        $this->actingAs($this->atendente)->post('/protocolo/setor', ['unidade_id' => 'meus'])->assertRedirect();
+        $this->actingAs($this->atendente)->get('/protocolo')->assertOk()
+            ->assertSee($pedido->numero)->assertSee($interno->numero)->assertSee('pedido do associado')->assertSee('Todos os meus setores');
+        // Quem não é da Presidência não escolhe "todos os setores"
+        $this->actingAs($this->atendente)->post('/protocolo/setor', ['unidade_id' => 'todos'])->assertForbidden();
+
+        // Presidente sem setor nenhum: entra direto em "todos os setores" e vê até o sigiloso
+        $pres = User::factory()->create(['name' => 'Presidente']);
+        $pres->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $pres->assignRole('presidente');
+        $this->actingAs($pres)->get('/protocolo')->assertOk()
+            ->assertSee('Todos os setores (Presidência – supervisão)')->assertSee($pedido->numero)->assertSee($interno->numero)->assertSee('JUR');
+        $this->actingAs($pres)->get(route('protocolo.show', $pedido))->assertOk();
     }
 }

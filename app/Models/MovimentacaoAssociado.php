@@ -35,7 +35,9 @@ class MovimentacaoAssociado extends Model
 
     protected $fillable = ['associado_id', 'tipo', 'data', 'motivo', 'observacao', 'origem', 'regional_id', 'user_id'];
 
-    protected $casts = ['data' => 'date'];
+    // conferir/conferido_em/conferido_por: só pela conferência da carga inicial (MovimentacaoAssociadoService)
+
+    protected $casts = ['data' => 'date', 'conferir' => 'boolean', 'conferido_em' => 'datetime'];
 
     public function associado()
     {

@@ -162,6 +162,45 @@
                         </select>
                     </div>
 
+                    @php
+                        $formasPagamento = $formasPagamento ?? collect();
+                        $cartoes = $cartoes ?? collect();
+                        $idCredito = optional($formasPagamento->firstWhere('codigo', 'cartao_credito'))->id;
+                    @endphp
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Forma de pagamento</label>
+                        <select name="forma_pagamento_id" class="form-select" id="forma_pagamento" @disabled($conta->noCartao())
+                            onchange="document.getElementById('campos-cartao').classList.toggle('d-none', this.value !== '{{ $idCredito }}')">
+                            <option value="">Selecione</option>
+                            @foreach ($formasPagamento as $f)
+                                <option value="{{ $f->id }}" @selected(old('forma_pagamento_id', $conta->forma_pagamento_id) == $f->id)>{{ $f->nome }}</option>
+                            @endforeach
+                        </select>
+                        @if ($conta->noCartao())
+                            <div class="form-text">Compra no {{ $conta->cartao?->descricao() }}{{ $conta->parcelas > 1 ? ", parcela {$conta->parcela}/{$conta->parcelas}" : '' }}.
+                                É paga pela <a href="{{ route('financeiro.cartoes.fatura', $conta->fatura_id) }}">fatura</a>.</div>
+                        @endif
+                    </div>
+
+                    @unless ($conta->exists)
+                        <div class="col-md-8 mb-3 {{ old('forma_pagamento_id') == $idCredito && $idCredito ? '' : 'd-none' }}" id="campos-cartao">
+                            <div class="row g-2 border rounded p-2 bg-light mx-0">
+                                <div class="col-md-8">
+                                    <label class="form-label small mb-1">Cartão de crédito</label>
+                                    <select name="cartao_id" class="form-select form-select-sm">
+                                        <option value="">Selecione o cartão</option>
+                                        @foreach ($cartoes as $c)<option value="{{ $c->id }}" @selected(old('cartao_id') == $c->id)>{{ $c->descricao() }}</option>@endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1">Parcelas</label>
+                                    <input type="number" name="parcelas" min="1" max="48" value="{{ old('parcelas', 1) }}" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-12 small text-muted">O valor é o total da compra. Cada parcela entra na fatura do mês certo; a data de vencimento vem da fatura.</div>
+                            </div>
+                        </div>
+                    @endunless
+
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Categoria</label>
 

@@ -39,6 +39,8 @@ class User extends Authenticatable
         'email',
         'password',
         'associado_id',
+        'oab',
+        'oab_uf',
     ];
 
     /**
@@ -73,6 +75,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'trocar_senha' => 'boolean',
+            'acesso_expira_em' => 'date',
+            'cargo_em_outra_conta' => 'boolean',
         ];
     }
 
@@ -108,10 +112,17 @@ class User extends Authenticatable
     }
 
     /**
-     * Perfis da equipe que ficam restritos à regional do cadastro. Associado e "user" não entram:
+     * Perfis da equipe que ficam restritos à regional do cadastro. Conselho Fiscal não entra: é só da sede.
+     * Associado e "user" não entram:
      * eles só consultam os próprios dados, e o filtro poderia esconder o próprio cadastro.
      */
-    public const PERFIS_POR_REGIONAL = ['moderador', 'financeiro', 'conselho_fiscal'];
+    public const PERFIS_POR_REGIONAL = ['moderador', 'financeiro'];
+
+    /**
+     * Cargos da diretoria de uma regional (presidente em 24/12/2026). É só informação: o que a pessoa pode
+     * fazer no sistema vem dos perfis. Regional não tem Conselho Fiscal: o CF é só da sede estadual.
+     */
+    public const CARGOS_REGIONAL = ['Presidente', 'Vice-presidente', 'Tesoureiro', 'Secretário'];
 
     /**
      * Enxerga todas as regionais: sem regional no cadastro, ligado à Sede (regional matriz),
@@ -189,6 +200,78 @@ class User extends Authenticatable
     /** Setores do Protocolo ASPRA a que o usuário pertence */
     public function unidadesProtocolo(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
-        return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id');
+        return $this->belongsToMany(ProtocoloUnidade::class, 'protocolo_unidade_user', 'user_id', 'unidade_id')->withPivot('por_cargo');
+    }
+
+    // ================================================================= Jurídico
+
+    /**
+     * Equipe do Jurídico ASPRA:
+     * - advogado: conduz os casos e assina as peças;
+     * - estagiario: trabalha nos casos, mas só assina junto com um advogado;
+     * - secretaria_juridica: atendimento, triagem e documentos;
+     * - coordenador_juridico: advogado(a) que coordena o setor (vê todos os casos, distribui e cuida da equipe);
+     * - presidente / admin: gestão (veem também os casos sigilosos).
+     */
+    public const EQUIPE_JURIDICA = ['presidente', 'presidente_deliberativo', 'coordenador_juridico', 'advogado', 'estagiario', 'secretaria_juridica'];
+
+    /** Perfis da equipe que o(a) Coordenador(a) Jurídico(a) pode dar e tirar */
+    public const PERFIS_EQUIPE_JURIDICA = ['advogado' => 'Advogado(a)', 'estagiario' => 'Estagiário(a)', 'secretaria_juridica' => 'Secretaria jurídica'];
+
+    /** Coordenador(a) Jurídico(a): só vale junto com o perfil de advogado (precisa da OAB) */
+    public function coordenaJuridico(): bool
+    {
+        return $this->hasRole('coordenador_juridico') && $this->hasRole('advogado');
+    }
+
+    /** Gestão do setor Jurídico: as duas Presidências e o(a) Coordenador(a) Jurídico(a) */
+    public function gestorDoSetorJuridico(): bool
+    {
+        return $this->gestorJuridico() || $this->coordenaJuridico();
+    }
+
+    public function ehEquipeJuridica(): bool
+    {
+        return $this->hasAnyRole(self::EQUIPE_JURIDICA);
+    }
+
+    public function ehAdvogado(): bool
+    {
+        return $this->hasRole('advogado');
+    }
+
+    public function ehEstagiario(): bool
+    {
+        return $this->hasRole('estagiario') && !$this->hasRole('advogado');
+    }
+
+    /** Gestão do jurídico: vê casos sigilosos e configura tipos de caso */
+    /** Vê todos os casos (inclusive sigilosos): só as duas Presidências (níveis de acesso, 25/12/2026) */
+    public function gestorJuridico(): bool
+    {
+        return $this->hasAnyRole(['presidente', 'presidente_deliberativo']);
+    }
+
+    /**
+     * Votação ASPRA: quem conduz as votações (cria, monta a folha, emite a zerésima, apura).
+     * O Estatuto dá a condução das eleições à Comissão Eleitoral; o presidente e o admin
+     * também entram para as deliberações e consultas.
+     */
+    public const GESTAO_VOTACAO = ['presidente', 'admin', 'comissao_eleitoral'];
+
+    public function gereVotacao(): bool
+    {
+        return $this->hasAnyRole(self::GESTAO_VOTACAO);
+    }
+
+    public function oabFormatada(): ?string
+    {
+        if (!$this->oab) {
+            return null;
+        }
+        // 18314 -> 18.314 (como sai nas peças); números com letras (ex.: 1234-A) ficam como estão
+        $num = ctype_digit((string) $this->oab) ? number_format((int) $this->oab, 0, ',', '.') : $this->oab;
+
+        return 'OAB/' . ($this->oab_uf ?: 'RN') . " {$num}";
     }
 }

@@ -46,10 +46,28 @@
                             Categorias
                         </a>
 
+                        <a href="{{ route('financeiro.grupos.index') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.grupos*') ? 'active' : '' }}">
+                            Grupos de despesas
+                        </a>
+
                         <a href="{{ route('financeiro.contas_bancarias.index') }}"
                             class="list-group-item list-group-item-action
                             {{ request()->routeIs('financeiro.contas_bancarias*') ? 'active' : '' }}">
                             Contas Bancárias
+                        </a>
+
+                        <a href="{{ route('financeiro.cartoes.index') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.cartoes*') ? 'active' : '' }}">
+                            Cartões de crédito
+                        </a>
+
+                        <a href="{{ route('financeiro.formas.index') }}"
+                            class="list-group-item list-group-item-action
+                            {{ request()->routeIs('financeiro.formas*') ? 'active' : '' }}">
+                            Formas de pagamento
                         </a>
 
                         <a href="{{ route('contas-a-pagar.index') }}"
@@ -82,6 +100,22 @@
 
                         <a href="{{ route('folhas.index') }}" class="list-group-item list-group-item-action">
                             Folha de consignações
+                        </a>
+
+                        <a href="{{ route('cobrancas.index') }}" class="list-group-item list-group-item-action {{ request()->routeIs('cobrancas.*') ? 'active' : '' }}">
+                            Cobranças aos associados
+                        </a>
+
+                        <a href="{{ route('financeiro.ofx.index') }}" class="list-group-item list-group-item-action {{ request()->routeIs('financeiro.ofx.*') ? 'active' : '' }}">
+                            Importar extrato (OFX)
+                        </a>
+
+                        <a href="{{ route('financeiro.exportar.index') }}" class="list-group-item list-group-item-action {{ request()->routeIs('financeiro.exportar.*', 'financeiro.importar-planilha.*') ? 'active' : '' }}">
+                            Exportar / importar (contador)
+                        </a>
+
+                        <a href="{{ route('financeiro.contador.config') }}" class="list-group-item list-group-item-action {{ request()->routeIs('financeiro.contador.*') ? 'active' : '' }}">
+                            Acesso do contador
                         </a>
 
                     </div>

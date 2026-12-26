@@ -6,9 +6,12 @@ use App\Helpers\CpfHelper;
 use App\Models\AcaoJudicial;
 use App\Models\Associado;
 use App\Models\HistoricoSituacoes;
+use App\Models\Juridico\Andamento;
+use App\Models\Juridico\Caso;
 use App\Models\Pagamento;
 use App\Models\Situacao;
 use App\Models\User;
+use App\Services\Juridico\ImportarAcoesAntigas;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -76,8 +79,9 @@ class PainelAssociadoTest extends TestCase
         $this->get('/associado/financeiro')->assertNotFound();
     }
 
-    public function test_mostra_as_acoes_judiciais_do_associado(): void
+    public function test_mostra_os_processos_do_associado_vindos_das_acoes_antigas(): void
     {
+        // Unificação: a ação da lista antiga vira caso do Jurídico e aparece em "Meus processos jurídicos"
         $acao = AcaoJudicial::create([
             'nome' => 'Ação do piso salarial',
             'descricao' => 'Reajuste do piso de 2025',
@@ -85,25 +89,35 @@ class PainelAssociadoTest extends TestCase
             'data_inicio' => '2026-03-10',
         ]);
         $acao->associados()->attach($this->associado->id);
+        $this->assertSame(1, app(ImportarAcoesAntigas::class)->executar());
+        $this->assertSame(0, app(ImportarAcoesAntigas::class)->executar()); // não duplica
+
+        $caso = Caso::firstOrFail();
+        $this->assertSame($caso->id, $acao->fresh()->caso_id);
+        Andamento::create(['caso_id' => $caso->id, 'tipo' => 'nota', 'descricao' => 'Anotação interna da equipe', 'visivel_associado' => false]);
+        Andamento::create(['caso_id' => $caso->id, 'tipo' => 'nota', 'descricao' => 'Petição protocolada no TJRN', 'visivel_associado' => true]);
 
         $this->get('/dashboard')
             ->assertOk()
+            ->assertSee('Meus processos jurídicos')
             ->assertSee('Ação do piso salarial')
-            ->assertSee('Reajuste do piso de 2025')
-            ->assertSee('Em andamento')
-            ->assertSee('10/03/2026');
+            ->assertSee($caso->numero)
+            ->assertSee('Acompanhamento')
+            ->assertSee('Petição protocolada no TJRN')
+            ->assertDontSee('Anotação interna da equipe');
     }
 
-    public function test_nao_mostra_acao_judicial_de_outro_associado(): void
+    public function test_nao_mostra_processo_de_outro_associado(): void
     {
         $outro = Associado::forceCreate(['nome' => 'Outro', 'cpf' => '11144477735']);
         $acao = AcaoJudicial::create(['nome' => 'Ação de outra pessoa']);
         $acao->associados()->attach($outro->id);
+        app(ImportarAcoesAntigas::class)->executar();
 
         $this->get('/dashboard')
             ->assertOk()
             ->assertDontSee('Ação de outra pessoa')
-            ->assertSee('Você não está incluído em nenhuma ação judicial.');
+            ->assertSee('Você não tem processos com a ASPRA no momento.');
     }
 
     public function test_mostra_situacao_atual_e_historico_sem_a_observacao(): void

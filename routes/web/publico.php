@@ -28,6 +28,7 @@ Route::get('beneficio', [BeneficioController::class, 'index'])->name('beneficio.
 Route::get('/register', [CadastroController::class, 'create'])->name('register.view');
 Route::get('/associado/create', [CadastroController::class, 'create'])->name('associado.create');
 Route::post('/associado/store', [CadastroController::class, 'store'])->name('associado.store');
+Route::get('/filiacao/recebida', [CadastroController::class, 'recebida'])->name('filiacao.recebida');
 Route::get('/api/cidades/{uf}', [CadastroController::class, 'cidades']);
 
 //////////////////////////////// ********* VERIFICAÇÃO DA CARTEIRINHA ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
@@ -39,3 +40,25 @@ Route::get('/verificar-assinatura/{codigo}', [\App\Http\Controllers\Financeiro\P
     ->where('codigo', '[A-Za-z0-9-]{4,20}')
     ->middleware('throttle:30,1') // evita testar códigos em massa
     ->name('prestacoes.verificar');
+
+// Chat do site: visitante ou associado logado conversa com a equipe (o token da conversa identifica o visitante)
+Route::prefix('chat')->name('chat.')->group(function () {
+    Route::post('/iniciar', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'iniciar'])->middleware('throttle:20,10')->name('iniciar');
+    Route::get('/{token}', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'mensagens'])->middleware('throttle:60,1')->name('mensagens');
+    Route::post('/{token}', [\App\Http\Controllers\Whatsapp\ChatSiteController::class, 'enviar'])->middleware('throttle:20,1')->name('enviar');
+});
+
+// Transmissão aberta ao público (assembleia/movimento marcado como "aberto")
+// "Jurídico informa" no site: só as publicações marcadas como abertas
+Route::get('/juridico-informa', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'listaPublica'])->name('juridico-informa.publico');
+Route::get('/juridico-informa/{publicacao}', [\App\Http\Controllers\Juridico\PublicacaoController::class, 'mostrarPublica'])->name('juridico-informa.publico.show');
+
+// Conferência dos códigos de presença, de voto e do relatório das assembleias e reuniões por vídeo
+Route::get('/conferir-presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'conferir'])->middleware('throttle:30,1')->name('transmissao.conferir');
+Route::get('/ao-vivo/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'publica'])->name('transmissao.publica');
+
+// Primeiro acesso pelo CPF: confirma a data de nascimento da ficha antes de criar a conta
+Route::middleware('guest')->group(function () {
+    Route::get('/primeiro-acesso', [\App\Http\Controllers\PrimeiroAcessoController::class, 'show'])->name('primeiro-acesso');
+    Route::post('/primeiro-acesso', [\App\Http\Controllers\PrimeiroAcessoController::class, 'confirmar'])->middleware('throttle:5,10')->name('primeiro-acesso.confirmar');
+});

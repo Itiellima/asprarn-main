@@ -32,7 +32,7 @@ class MeusProtocolosController extends Controller
         abort_unless($request->user()->associado_id, 403);
 
         return view('protocolo.associado.create', [
-            'tipos' => ProtocoloTipo::where('ativo', true)->where('associado_pode_abrir', true)->orderBy('nome')->get(),
+            'tipos' => ProtocoloTipo::where('ativo', true)->where('associado_pode_abrir', true)->with(['campos' => fn ($q) => $q->where('ativo', true)->where('associado_preenche', true)])->orderBy('nome')->get(),
         ]);
     }
 
@@ -52,11 +52,16 @@ class MeusProtocolosController extends Controller
             'anexos.*.uploaded' => 'Um anexo não chegou ao servidor. Cada arquivo pode ter até 10 MB, e o envio inteiro até 20 MB.',
         ]);
 
+        $ferramentas = app(\App\Services\Protocolo\FerramentasService::class);
+        $campos = (array) $request->input('campos', []);
+        $ferramentas->validarCampos((int) $dados['tipo_id'], $campos, true);
+
         try {
             $p = $this->servico->abrirPeloAssociado($request->user(), $dados, $request->file('anexos', []), $dados['senha']);
         } catch (DomainException $e) {
             return back()->withInput($request->except('senha'))->with('error', $e->getMessage());
         }
+        $ferramentas->gravarCampos($p, $campos, true);
 
         return redirect()->route('meus-protocolos.show', $p)
             ->with('success', "Requerimento protocolado sob o nº {$p->numero}. Acompanhe o andamento por aqui.");

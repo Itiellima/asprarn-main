@@ -12,12 +12,16 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Ações sensíveis que dependem da autorização do presidente ("senha master").
+ * Ações sensíveis que dependem de autorização ("senha master").
  *
- * Regra: se existe presidente cadastrado e quem pede não é o presidente, a ação vira
- * um pedido pendente; o presidente autoriza (confirmando a própria senha) e só então
- * a ação é executada. Se quem pede é o presidente, executa na hora.
- * Enquanto não houver presidente cadastrado, o sistema funciona como antes.
+ * Quem autoriza:
+ * - em geral, o Presidente Executivo ou o Presidente do Conselho Deliberativo, ou quem um deles
+ *   delegou para aquele tipo de pedido (AprovacaoDelegacao);
+ * - o cargo no Conselho Fiscal: o Presidente do Conselho Fiscal e, na falta dele,
+ *   o Presidente do Conselho Deliberativo (decisão do presidente em 24/12/2026).
+ *
+ * Se quem pede pode autorizar aquele tipo, executa na hora; senão vira pedido pendente,
+ * decidido com a confirmação da senha. Sem ninguém que possa autorizar, executa direto (como antes).
  *
  * As mesmas funções executam a ação nos dois caminhos, então as regras são as mesmas.
  */
@@ -32,9 +36,54 @@ class AprovacaoService
         return User::role(User::AUTORIZADORES)->exists();
     }
 
-    public function precisaAutorizacao(User $ator): bool
+    /** Presidente do Conselho Fiscal (cargo no CF), se houver */
+    public function presidenteConselhoFiscal(): ?User
     {
-        return !$ator->autorizaSozinho() && $this->existePresidente();
+        return User::role('conselho_fiscal')->where('conselho_cargo', 'presidente')->first();
+    }
+
+    /** Quem pode decidir um pedido deste tipo */
+    public function podeDecidir(User $user, string $tipo): bool
+    {
+        if ($tipo === 'usuario_conselho_cargo') {
+            $presidenteCf = $this->presidenteConselhoFiscal();
+
+            return $presidenteCf
+                ? $user->is($presidenteCf)
+                : $user->hasRole('presidente_deliberativo');
+        }
+
+        return $user->autorizaSozinho()
+            || \App\Models\AprovacaoDelegacao::ativas()->where('user_id', $user->id)->where('tipo', $tipo)->exists();
+    }
+
+    /** Existe alguém que possa autorizar este tipo? (sem ninguém, executa direto, como antes) */
+    public function existeAutorizador(string $tipo): bool
+    {
+        if ($tipo === 'usuario_conselho_cargo') {
+            return $this->presidenteConselhoFiscal() !== null || User::role('presidente_deliberativo')->exists();
+        }
+
+        return $this->existePresidente();
+    }
+
+    public function precisaAutorizacao(User $ator, string $tipo = ''): bool
+    {
+        return !$this->podeDecidir($ator, $tipo) && $this->existeAutorizador($tipo);
+    }
+
+    /** Tipos de pedido que este usuário pode decidir */
+    public function tiposQueDecide(User $user): array
+    {
+        return array_values(array_filter(array_keys(Aprovacao::TIPOS), fn ($t) => $this->podeDecidir($user, $t)));
+    }
+
+    /** Quem autoriza este tipo, para a mensagem ao usuário */
+    public function quemAutoriza(string $tipo): string
+    {
+        return $tipo === 'usuario_conselho_cargo'
+            ? ($this->presidenteConselhoFiscal() ? 'ao Presidente do Conselho Fiscal' : 'ao Presidente do Conselho Deliberativo')
+            : 'ao presidente';
     }
 
     /**
@@ -45,7 +94,7 @@ class AprovacaoService
     {
         $alvo = $this->alvo($tipo, $dados);
 
-        if (!$this->precisaAutorizacao($ator)) {
+        if (!$this->precisaAutorizacao($ator, $tipo)) {
             $this->executar($tipo, $dados, $ator);
 
             return 'Feito: ' . $descricao . '.';
@@ -58,7 +107,7 @@ class AprovacaoService
             ->exists();
 
         if ($jaPendente) {
-            throw new AprovacaoException('Já existe um pedido aguardando o presidente para este mesmo registro.');
+            throw new AprovacaoException('Já existe um pedido aguardando autorização para este mesmo registro.');
         }
 
         // Confere as regras antes de pedir: não faz sentido o presidente autorizar algo impossível
@@ -80,7 +129,7 @@ class AprovacaoService
             'recurso_descricao' => $descricao,
         ], $ator);
 
-        return 'Pedido enviado ao presidente para autorização: ' . $descricao . '.';
+        return 'Pedido enviado ' . $this->quemAutoriza($tipo) . ' para autorização: ' . $descricao . '.';
     }
 
     public function aprovar(Aprovacao $aprovacao, User $presidente, ?string $motivo = null): void
@@ -108,13 +157,57 @@ class AprovacaoService
     public function recusar(Aprovacao $aprovacao, User $presidente, string $motivo): void
     {
         $this->exigirPresidentePendente($aprovacao, $presidente);
-        $this->decidir($aprovacao, Aprovacao::RECUSADA, $presidente, $motivo);
+        DB::transaction(function () use ($aprovacao, $presidente, $motivo) {
+            $this->decidir($aprovacao, Aprovacao::RECUSADA, $presidente, $motivo);
+            if ($aprovacao->tipo === 'associado_filiacao') {
+                \App\Models\PedidoFiliacao::whereKey($aprovacao->dados['pedido_id'] ?? 0)->update(['status' => \App\Models\PedidoFiliacao::RECUSADO]);
+            }
+        });
 
         $this->auditoria->registrar('aprovacao_recusada', [
             'recurso_tipo' => 'Aprovacao',
             'recurso_id' => $aprovacao->id,
             'recurso_descricao' => $aprovacao->descricao,
             'depois' => ['motivo' => $motivo],
+        ], $presidente);
+    }
+
+    /**
+     * Define quais tipos de pedido um usuário pode autorizar no lugar do presidente.
+     * Só o Presidente Executivo ou o Presidente do Conselho Deliberativo delegam. Fica na auditoria.
+     */
+    public function delegar(User $presidente, User $user, array $tipos, ?string $observacao = null): void
+    {
+        if (!$presidente->autorizaSozinho()) {
+            throw new AprovacaoException('Só o Presidente Executivo ou o Presidente do Conselho Deliberativo delegam autorizações.');
+        }
+        if ($user->autorizaSozinho()) {
+            throw new AprovacaoException('Este usuário já é presidente e autoriza sem delegação.');
+        }
+
+        $validos = array_keys(\App\Models\AprovacaoDelegacao::tiposDelegaveis());
+        $tipos = array_values(array_intersect($tipos, $validos));
+
+        DB::transaction(function () use ($presidente, $user, $tipos, $observacao, &$antes) {
+            $atuais = \App\Models\AprovacaoDelegacao::ativas()->where('user_id', $user->id)->get();
+            $antes = $atuais->pluck('tipo')->all();
+
+            foreach ($atuais as $d) {
+                if (!in_array($d->tipo, $tipos, true)) {
+                    $d->forceFill(['revogada_em' => now(), 'revogada_por' => $presidente->id])->save();
+                }
+            }
+            foreach (array_diff($tipos, $antes) as $tipo) {
+                \App\Models\AprovacaoDelegacao::create(['user_id' => $user->id, 'tipo' => $tipo, 'concedida_por' => $presidente->id, 'observacao' => $observacao]);
+            }
+        });
+
+        $this->auditoria->registrar('delegacao_alterada', [
+            'recurso_tipo' => 'User',
+            'recurso_id' => $user->id,
+            'recurso_descricao' => 'Autorizações delegadas a ' . $user->name,
+            'antes' => ['tipos' => $antes],
+            'depois' => ['tipos' => $tipos],
         ], $presidente);
     }
 
@@ -151,14 +244,66 @@ class AprovacaoService
                 $dados['observacao'] ?? null,
                 $ator
             ),
+            'associado_filiacao' => $this->autorizarFiliacao($dados),
+            'associado_refiliacao' => app(MovimentacaoAssociadoService::class)->refiliar(
+                $this->associado($dados),
+                $dados['data'],
+                $dados['observacao'] ?? null,
+                $ator
+            ),
             default => throw new AprovacaoException('Tipo de pedido desconhecido.'),
         };
+    }
+
+    /**
+     * Pedido de filiação feito no site: não há quem pediu dentro do sistema (é o próprio militar),
+     * então vai direto para a lista de autorizações do presidente e de quem ele delegou.
+     */
+    public function registrarPedidoFiliacao(\App\Models\PedidoFiliacao $pedido): Aprovacao
+    {
+        $aprovacao = Aprovacao::create([
+            'tipo' => 'associado_filiacao',
+            'alvo_tipo' => 'PedidoFiliacao',
+            'alvo_id' => $pedido->id,
+            'descricao' => "Filiação de {$pedido->nome} (CPF {$pedido->cpf}) pelo site",
+            'dados' => ['pedido_id' => $pedido->id],
+            'solicitado_por' => null,
+            'justificativa' => 'Cadastro feito pelo próprio militar em "Quero me associar".',
+        ]);
+
+        $this->auditoria->registrar('aprovacao_solicitada', [
+            'recurso_tipo' => 'Aprovacao', 'recurso_id' => $aprovacao->id, 'recurso_descricao' => $aprovacao->descricao,
+        ], null, false);
+
+        return $aprovacao;
+    }
+
+    /** Autorizado: o associado e o login nascem agora, com os dados do formulário (e o e-mail de boas-vindas) */
+    private function autorizarFiliacao(array $dados): void
+    {
+        $pedido = \App\Models\PedidoFiliacao::findOrFail($dados['pedido_id']);
+        $associado = app(\App\Services\Associado\CadastroAssociadoService::class)->criar($pedido->dados, $pedido->foto_path, null);
+        $pedido->forceFill(['status' => \App\Models\PedidoFiliacao::AUTORIZADO, 'associado_id' => $associado->id])->save();
     }
 
     /** Regras de cada ação. Lança AprovacaoException com a mensagem para o usuário. */
     private function validar(string $tipo, array $dados, User $ator): void
     {
         switch ($tipo) {
+            case 'associado_filiacao':
+                $pedido = \App\Models\PedidoFiliacao::find($dados['pedido_id'] ?? 0);
+                if (!$pedido || $pedido->status !== \App\Models\PedidoFiliacao::PENDENTE) {
+                    throw new AprovacaoException('Este pedido de filiação não está mais pendente.');
+                }
+                $cpf = preg_replace('/\D/', '', $pedido->cpf);
+                if (Associado::withoutGlobalScopes()->whereIn('cpf', [$pedido->cpf, $cpf])->exists()) {
+                    throw new AprovacaoException('Já existe associado com este CPF. Recuse o pedido e confira o cadastro existente.');
+                }
+                if (User::where('email', $pedido->email)->exists()) {
+                    throw new AprovacaoException('Já existe usuário com este e-mail. Recuse o pedido e confira o cadastro existente.');
+                }
+                break;
+
             case 'usuario_perfis':
                 $user = $this->usuario($dados);
                 $novos = $dados['roles'] ?? [];
@@ -174,12 +319,23 @@ class AprovacaoService
                 if ($user->is($ator) && $user->hasRole('admin') && !in_array('admin', $novos, true)) {
                     throw new AprovacaoException('Você não pode remover o seu próprio perfil de administrador.');
                 }
+
+                if (in_array('coordenador_juridico', $novos, true) && !in_array('advogado', $novos, true)) {
+                    throw new AprovacaoException('Coordenador(a) Jurídico(a) precisa ter também o perfil de Advogado (com a OAB).');
+                }
+
+                if (in_array('conselho_fiscal', $novos, true) && !$this->ehSede($user->regional_id)) {
+                    throw new AprovacaoException('O Conselho Fiscal é só da sede estadual: este usuário está ligado a uma regional.');
+                }
                 break;
 
             case 'usuario_regional':
-                $this->usuario($dados);
+                $user = $this->usuario($dados);
                 if (($dados['regional_id'] ?? null) !== null && !Regional::whereKey($dados['regional_id'])->exists()) {
                     throw new AprovacaoException('Regional não encontrada.');
+                }
+                if ($user->hasRole('conselho_fiscal') && !$this->ehSede($dados['regional_id'] ?? null)) {
+                    throw new AprovacaoException('O Conselho Fiscal é só da sede estadual: tire o perfil conselho_fiscal antes de ligar o usuário a uma regional.');
                 }
                 break;
 
@@ -188,12 +344,16 @@ class AprovacaoService
                 $user = $this->usuario($dados);
                 $cargo = $dados['conselho_cargo'] ?? null;
 
-                if ($cargo !== null && !array_key_exists($cargo, User::CARGOS_CONSELHO)) {
+                if ($cargo !== null && !array_key_exists($cargo, \App\Support\Opcoes::de('cargo_conselho'))) {
                     throw new AprovacaoException('Cargo inválido.');
                 }
 
                 if (!$user->hasRole('conselho_fiscal')) {
                     throw new AprovacaoException('Dê primeiro o perfil conselho_fiscal a este usuário.');
+                }
+
+                if ($cargo !== null && !$this->ehSede($user->regional_id)) {
+                    throw new AprovacaoException('O Conselho Fiscal é só da sede estadual: este usuário está ligado a uma regional.');
                 }
 
                 if ($cargo === 'presidente' && User::where('conselho_cargo', 'presidente')->whereKeyNot($user->id)->exists()) {
@@ -226,6 +386,18 @@ class AprovacaoService
 
                 if (empty($dados['data']) || empty($dados['motivo'])) {
                     throw new AprovacaoException('Informe a data e o motivo da desfiliação.');
+                }
+                break;
+
+            case 'associado_refiliacao':
+                $associado = $this->associado($dados);
+
+                if (!app(MovimentacaoAssociadoService::class)->estaDesfiliado($associado)) {
+                    throw new AprovacaoException('Este associado não está desfiliado.');
+                }
+
+                if (empty($dados['data'])) {
+                    throw new AprovacaoException('Informe a data da refiliação.');
                 }
                 break;
 
@@ -284,8 +456,14 @@ class AprovacaoService
 
     private function exigirPresidentePendente(Aprovacao $aprovacao, User $presidente): void
     {
-        if (!$presidente->autorizaSozinho()) {
-            throw new AprovacaoException('Somente o Presidente Executivo ou o Presidente do Conselho Deliberativo podem decidir os pedidos de autorização.');
+        if (!$this->podeDecidir($presidente, $aprovacao->tipo)) {
+            throw new AprovacaoException($aprovacao->tipo === 'usuario_conselho_cargo'
+                ? 'Este pedido é decidido pelo Presidente do Conselho Fiscal (na falta dele, pelo Presidente do Conselho Deliberativo).'
+                : 'Você não tem autorização para decidir este tipo de pedido.');
+        }
+
+        if ((int) $aprovacao->solicitado_por === (int) $presidente->id) {
+            throw new AprovacaoException('Quem fez o pedido não pode autorizá-lo.');
         }
 
         if (!$aprovacao->pendente()) {
@@ -293,8 +471,18 @@ class AprovacaoService
         }
     }
 
+    /** Sem regional ou ligado à regional matriz (sede estadual) */
+    private function ehSede($regionalId): bool
+    {
+        return $regionalId === null || (bool) Regional::whereKey($regionalId)->value('matriz');
+    }
+
     private function alvo(string $tipo, array $dados): array
     {
+        if ($tipo === 'associado_filiacao') {
+            return ['PedidoFiliacao', $dados['pedido_id'] ?? null];
+        }
+
         return str_starts_with($tipo, 'associado_')
             ? ['Associado', $dados['associado_id'] ?? null]
             : ['User', $dados['user_id'] ?? null];

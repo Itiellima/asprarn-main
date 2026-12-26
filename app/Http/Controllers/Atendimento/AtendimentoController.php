@@ -107,6 +107,14 @@ class AtendimentoController extends Controller
             return $this->voltarComErro($e);
         }
 
+        // Veio de um pedido feito pelo associado na Minha Página: o pedido fica "marcado" e ele é avisado
+        if ($request->filled('pedido_id') && ($pedido = \App\Models\AtendimentoPedido::where('id', $request->integer('pedido_id'))->where('status', 'pendente')->first())
+            && (int) $pedido->associado_id === (int) $atendimento->associado_id) {
+            $pedido->update(['status' => 'agendado', 'atendimento_id' => $atendimento->id, 'tratado_por' => $request->user()->id]);
+            \App\Models\Notificacao::create(['associado_id' => $pedido->associado_id, 'titulo' => 'Atendimento marcado',
+                'mensagem' => 'Seu atendimento foi marcado para ' . $atendimento->data_hora->format('d/m/Y \à\s H:i') . '. Veja os detalhes na Minha Página.', 'lida' => false]);
+        }
+
         return redirect()->route('atendimentos.show', $atendimento)->with('success', 'Atendimento marcado.');
     }
 

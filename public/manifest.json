@@ -1,15 +1,18 @@
 {
-    "name": "ASPRA PM RN",
-    "short_name": "ASPRA PM RN",
+    "name": "ASPRA PM/RN",
+    "short_name": "ASPRA",
     "id": "/",
     "start_url": "/",
     "display": "fullscreen",
     "lang": "pt-BR",
     "dir": "ltr",
-    "theme_color": "#0d6efd",
+    "theme_color": "#0a499c",
     "background_color": "#ffffff",
-    "description": "Associação dos Praças da Polícia Militar do Rio Grande do Norte: notícias, carteirinha digital e área do associado.",
-    "categories": ["social", "news"],
+    "description": "Associação dos Praças da Polícia Militar do RN: Minha Página, carteirinha digital, atendimento por vídeo, convênios, avisos e notícias.",
+    "categories": [
+        "social",
+        "news"
+    ],
     "icons": [
         {
             "src": "/icons/icon-192.png",
@@ -43,6 +46,52 @@
             "type": "image/png",
             "form_factor": "narrow",
             "label": "Página inicial da ASPRA PM RN"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Minha Página",
+            "short_name": "Minha Página",
+            "url": "/dashboard",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Atendimento por vídeo",
+            "short_name": "Vídeo",
+            "url": "/minha-area/video",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Convênios",
+            "short_name": "Convênios",
+            "url": "/minha-area/convenios",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
+        },
+        {
+            "name": "Meus avisos",
+            "short_name": "Avisos",
+            "url": "/minha-area/avisos",
+            "icons": [
+                {
+                    "src": "/icons/icon-192.png",
+                    "sizes": "192x192"
+                }
+            ]
         }
     ]
 }

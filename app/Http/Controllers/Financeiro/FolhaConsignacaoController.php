@@ -110,6 +110,11 @@ class FolhaConsignacaoController extends Controller
             $msg .= '; R$ ' . number_format($r['sem_cadastro'], 2, ',', '.') . ' de CPFs sem cadastro lançados numa receita à parte';
         }
 
+        if (!empty($r['historico'])) {
+            $msg .= '. Competência anterior ao início do financeiro no sistema (' . \App\Support\InicioFinanceiro::descricao()
+                . '): ficou registrado só quem pagou, sem lançamentos no financeiro';
+        }
+
         return back()->with('success', $msg . '.');
     }
 

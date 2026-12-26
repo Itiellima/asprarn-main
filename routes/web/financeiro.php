@@ -14,12 +14,18 @@ use App\Http\Controllers\Financeiro\RelatoriosFinanceirosController;
 use Illuminate\Support\Facades\Route;
 
 // Financeiro da associação: admin ou perfil financeiro
-Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financeiro'])->group(function () {
+// Financeiro da associação: Diretoria Financeira e as duas Presidências (níveis de acesso, 25/12/2026)
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro'])->group(function () {
 
     //////////////////////////////// ********* MENSALIDADES DOS ASSOCIADOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/importar-pagamentos', [ImportarPagamentosController::class, 'index'])->name('importar-pagamentos.index');
     Route::post('/importar-pagamentos/read-archive', [ImportarPagamentosController::class, 'ler'])->name('importar-pagamentos.readArchive');
     Route::post('/importar-pagamentos/processar', [ImportarPagamentosController::class, 'processar'])->name('importar-pagamentos.processar');
+
+    // Mensalidades por Pix da planilha financeira antiga (só para saber quem pagou)
+    Route::get('/importar-planilha-mensalidades', [\App\Http\Controllers\Financeiro\ImportarMensalidadesPlanilhaController::class, 'index'])->name('importar-planilha.index');
+    Route::post('/importar-planilha-mensalidades/ler', [\App\Http\Controllers\Financeiro\ImportarMensalidadesPlanilhaController::class, 'ler'])->name('importar-planilha.ler');
+    Route::post('/importar-planilha-mensalidades/gravar', [\App\Http\Controllers\Financeiro\ImportarMensalidadesPlanilhaController::class, 'gravar'])->name('importar-planilha.gravar');
 
     Route::get('/pagamentos/index', [PagamentosController::class, 'index'])->name('pagamentos.index');
     Route::get('/pagamentos/show/{associadoId}', [PagamentosController::class, 'show'])->name('pagamentos.show');
@@ -86,7 +92,64 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|financ
 
     Route::get('/financeiro/extrato', [ExtratoController::class, 'index'])->name('financeiro.extrato');
 
+    // ---------- FORMAS DE PAGAMENTO E CARTÕES DE CRÉDITO (com fatura) ----------
+    Route::get('/financeiro/grupos-de-despesa', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'index'])->name('financeiro.grupos.index');
+    Route::post('/financeiro/grupos-de-despesa', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'store'])->name('financeiro.grupos.store');
+    Route::post('/financeiro/grupos-de-despesa/despesas', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'classificar'])->name('financeiro.grupos.classificar');
+    Route::put('/financeiro/grupos-de-despesa/{grupo}', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'update'])->name('financeiro.grupos.update');
+    Route::get('/financeiro/formas-de-pagamento', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'index'])->name('financeiro.formas.index');
+    Route::post('/financeiro/formas-de-pagamento', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'store'])->name('financeiro.formas.store');
+    Route::put('/financeiro/formas-de-pagamento/{forma}', [\App\Http\Controllers\Financeiro\FormasPagamentoController::class, 'update'])->name('financeiro.formas.update');
+    Route::get('/financeiro/cartoes', [\App\Http\Controllers\Financeiro\CartoesController::class, 'index'])->name('financeiro.cartoes.index');
+    Route::post('/financeiro/cartoes', [\App\Http\Controllers\Financeiro\CartoesController::class, 'store'])->name('financeiro.cartoes.store');
+    Route::put('/financeiro/cartoes/{cartao}', [\App\Http\Controllers\Financeiro\CartoesController::class, 'update'])->name('financeiro.cartoes.update');
+    Route::get('/financeiro/cartoes/faturas/{fatura}', [\App\Http\Controllers\Financeiro\CartoesController::class, 'fatura'])->name('financeiro.cartoes.fatura');
+    Route::post('/financeiro/cartoes/faturas/{fatura}/pagar', [\App\Http\Controllers\Financeiro\CartoesController::class, 'pagar'])->name('financeiro.cartoes.pagar');
+    Route::post('/financeiro/cartoes/faturas/{fatura}/reabrir', [\App\Http\Controllers\Financeiro\CartoesController::class, 'reabrir'])->name('financeiro.cartoes.reabrir');
+
+    // ---------- COBRANÇAS AOS ASSOCIADOS (tipos e preços, lote, baixa, integração bancária) ----------
+    Route::get('/financeiro/cobrancas', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'index'])->name('cobrancas.index');
+    Route::post('/financeiro/cobrancas', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'store'])->name('cobrancas.store');
+    Route::post('/financeiro/cobrancas/lote', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'lote'])->name('cobrancas.lote');
+    Route::get('/financeiro/cobrancas/configurar', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'config'])->name('cobrancas.config');
+    Route::post('/financeiro/cobrancas/configurar', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'salvarConfig'])->middleware('password.confirm')->name('cobrancas.config.salvar');
+    Route::post('/financeiro/cobrancas/tipos', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'salvarTipo'])->name('cobrancas.tipos.store');
+    Route::put('/financeiro/cobrancas/tipos/{tipo}', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'salvarTipo'])->name('cobrancas.tipos.update');
+    Route::get('/financeiro/cobrancas/{cobranca}', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'show'])->whereNumber('cobranca')->name('cobrancas.show');
+    Route::post('/financeiro/cobrancas/{cobranca}/baixar', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'baixar'])->name('cobrancas.baixar');
+    Route::post('/financeiro/cobrancas/{cobranca}/cancelar', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'cancelar'])->name('cobrancas.cancelar');
+    Route::post('/financeiro/cobrancas/{cobranca}/reenviar', [\App\Http\Controllers\Financeiro\CobrancasController::class, 'reenviar'])->name('cobrancas.reenviar');
+
     //////////////////////////////// ********* RELATÓRIOS ********* \\\\\\\\\\\\\\\\\\\
+    // ---------- EXPORTAR / IMPORTAR (contador) E EXTRATO OFX ----------
+    Route::get('/financeiro/exportar', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'index'])->name('financeiro.exportar.index');
+    Route::get('/financeiro/exportar/{formato}', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'exportar'])->name('financeiro.exportar.baixar');
+    Route::post('/financeiro/importar-planilha', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'lerPlanilha'])->name('financeiro.importar-planilha.ler');
+    Route::post('/financeiro/importar-planilha/gravar', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'gravarPlanilha'])->name('financeiro.importar-planilha.gravar');
+    Route::get('/financeiro/extrato-ofx', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'ofx'])->name('financeiro.ofx.index');
+    Route::post('/financeiro/extrato-ofx', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'lerOfx'])->name('financeiro.ofx.ler');
+    Route::post('/financeiro/extrato-ofx/gravar', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'gravarOfx'])->name('financeiro.ofx.gravar');
+    Route::get('/financeiro/contador', [\App\Http\Controllers\Financeiro\ContadorController::class, 'config'])->name('financeiro.contador.config');
+    Route::post('/financeiro/contador', [\App\Http\Controllers\Financeiro\ContadorController::class, 'salvarConfig'])->middleware('password.confirm')->name('financeiro.contador.salvar');
+
     Route::get('/financeiro/relatorios/resultado', [RelatoriosFinanceirosController::class, 'resultado'])->name('financeiro.relatorios.resultado');
     Route::get('/financeiro/relatorios/fluxo-de-caixa', [RelatoriosFinanceirosController::class, 'fluxo'])->name('financeiro.relatorios.fluxo');
+});
+
+// Minha Página → Minhas cobranças (o associado vê só as dele)
+Route::middleware(['auth', 'role:associado'])->prefix('minhas-cobrancas')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Associado\MinhasCobrancasController::class, 'index'])->name('minhas-cobrancas.index');
+    Route::get('/{cobranca}', [\App\Http\Controllers\Associado\MinhasCobrancasController::class, 'show'])->name('minhas-cobrancas.show');
+});
+
+// Área do contador: só leitura, nas áreas liberadas pela ASPRA, até a validade do acesso (middleware "contador")
+Route::middleware(['auth', 'role:contador|presidente|presidente_deliberativo|financeiro', 'contador'])->prefix('contador')->name('contador.')->group(function () {
+    Route::get('/', [\App\Http\Controllers\Financeiro\ContadorController::class, 'index'])->name('index');
+    Route::get('/lancamentos', [\App\Http\Controllers\Financeiro\ContadorController::class, 'lancamentos'])->middleware('contador:lancamentos')->name('lancamentos');
+    Route::get('/extrato', [\App\Http\Controllers\Financeiro\ContadorController::class, 'extrato'])->middleware('contador:extrato')->name('extrato');
+    Route::get('/relatorios', [\App\Http\Controllers\Financeiro\ContadorController::class, 'relatorios'])->middleware('contador:relatorios')->name('relatorios');
+    Route::get('/cobrancas', [\App\Http\Controllers\Financeiro\ContadorController::class, 'cobrancas'])->middleware('contador:cobrancas')->name('cobrancas');
+    Route::get('/folhas', [\App\Http\Controllers\Financeiro\ContadorController::class, 'folhas'])->middleware('contador:folhas')->name('folhas');
+    Route::get('/prestacoes', [\App\Http\Controllers\Financeiro\ContadorController::class, 'prestacoes'])->middleware('contador:prestacoes')->name('prestacoes');
+    Route::get('/exportar/{formato}', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'exportar'])->middleware('contador:exportar')->name('exportar');
 });

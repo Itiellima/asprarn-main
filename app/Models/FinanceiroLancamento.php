@@ -19,6 +19,9 @@ class FinanceiroLancamento extends Model
     public const ORIGEM_PAGAMENTO = 'pagamento';
     // Gerado pela confirmação da folha de consignações do governo (retenção, CPFs sem cadastro)
     public const ORIGEM_FOLHA = 'folha_consignacao';
+    // Importados do extrato do banco (OFX) ou de planilha
+    public const ORIGEM_OFX = 'ofx';
+    public const ORIGEM_PLANILHA = 'planilha';
 
     protected $table = 'financeiro_lancamentos';
 
@@ -50,11 +53,38 @@ class FinanceiroLancamento extends Model
         'observacao',
         'origem',
         'origem_id',
+        'forma_pagamento_id',
+        'cartao_id',
+        'fatura_id',
+        'compra_id',
+        'parcela',
+        'parcelas',
     ];
 
     public function categoria()
     {
         return $this->belongsTo(FinanceiroCategoria::class, 'categoria_id');
+    }
+
+    public function formaPagamento()
+    {
+        return $this->belongsTo(FinanceiroFormaPagamento::class, 'forma_pagamento_id');
+    }
+
+    public function cartao()
+    {
+        return $this->belongsTo(FinanceiroCartao::class, 'cartao_id');
+    }
+
+    public function fatura()
+    {
+        return $this->belongsTo(FinanceiroFatura::class, 'fatura_id');
+    }
+
+    /** Compra no cartão de crédito: paga-se pela fatura */
+    public function noCartao(): bool
+    {
+        return $this->fatura_id !== null;
     }
 
     public function conta()

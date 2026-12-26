@@ -310,34 +310,48 @@ class AprovacoesTest extends TestCase
         $this->actingAs($u)->get('/aprovacoes')->assertRedirect(route('profile.show'));
     }
 
-    public function test_cargo_no_conselho_fiscal_passa_pela_autorizacao_do_presidente(): void
+    public function test_cargo_no_conselho_fiscal_e_autorizado_pelo_presidente_do_cf_ou_do_conselho_deliberativo(): void
     {
         \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'conselho_fiscal']);
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'presidente_deliberativo']);
         $conselheiro = User::factory()->create(['name' => 'Conselheiro Efetivo']);
         $conselheiro->assignRole('conselho_fiscal');
         $conselheiro->forceFill(['conselho_cargo' => 'efetivo'])->save();
 
-        // O admin tenta tirar o voto dele: vira pedido, nada muda ainda
-        $this->actingAs($this->admin)
-            ->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'suplente'])
-            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido enviado ao presidente'));
+        $presCd = User::factory()->create(['name' => 'Presidente do CD']);
+        $presCd->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $presCd->assignRole('presidente_deliberativo');
 
-        $this->assertSame('efetivo', $conselheiro->fresh()->conselho_cargo);
-        $pedido = Aprovacao::firstOrFail();
-        $this->assertSame('usuario_conselho_cargo', $pedido->tipo);
+        // Sem presidente do CF: o pedido vai ao Presidente do Conselho Deliberativo (nem o Presidente Executivo muda direto)
+        $this->comoPresidente()->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'presidente'])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido enviado ao Presidente do Conselho Deliberativo'));
+        $pedido = Aprovacao::where('tipo', 'usuario_conselho_cargo')->firstOrFail();
 
-        $this->comoPresidente()->post("/aprovacoes/{$pedido->id}/aprovar")->assertSessionHas('success');
-        $this->assertSame('suplente', $conselheiro->fresh()->conselho_cargo);
+        // O Presidente Executivo não decide este tipo
+        $this->comoPresidente()->post("/aprovacoes/{$pedido->id}/aprovar")
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'Presidente do Conselho Fiscal'));
+        $this->actingAs($presCd)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/aprovacoes/{$pedido->id}/aprovar")->assertSessionHas('success');
+        $this->assertSame('presidente', $conselheiro->fresh()->conselho_cargo);
 
-        // O presidente muda direto; dois presidentes do Conselho não pode
+        // Agora há presidente do CF: ele é quem autoriza, e não o Presidente do CD
         $outro = User::factory()->create();
         $outro->assignRole('conselho_fiscal');
-        $outro->forceFill(['conselho_cargo' => 'presidente'])->save();
+        $outro->forceFill(['conselho_cargo' => 'suplente'])->save();
 
-        $this->comoPresidente()->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'presidente'])
-            ->assertSessionHas('error', fn ($m) => str_contains($m, 'Já existe um presidente do Conselho Fiscal'));
-        $this->comoPresidente()->post("/usuarios/{$conselheiro->id}/conselho-cargo", ['conselho_cargo' => 'secretario'])
-            ->assertSessionHas('success');
-        $this->assertSame('secretario', $conselheiro->fresh()->conselho_cargo);
+        $this->actingAs($this->admin)->post("/usuarios/{$outro->id}/conselho-cargo", ['conselho_cargo' => 'efetivo'])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'Pedido enviado ao Presidente do Conselho Fiscal'));
+        $pedido2 = Aprovacao::where('tipo', 'usuario_conselho_cargo')->latest('id')->firstOrFail();
+        $this->actingAs($presCd)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/aprovacoes/{$pedido2->id}/aprovar")->assertSessionHas('error');
+        $conselheiro->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
+        $this->actingAs($conselheiro)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/aprovacoes/{$pedido2->id}/aprovar")->assertSessionHas('success');
+        $this->assertSame('efetivo', $outro->fresh()->conselho_cargo);
+
+        // Dois presidentes do CF não pode
+        $this->actingAs($conselheiro)->post("/usuarios/{$outro->id}/conselho-cargo", ['conselho_cargo' => 'presidente'])
+            ->assertStatus(302);
+        $this->assertSame('efetivo', $outro->fresh()->conselho_cargo);
     }
 }

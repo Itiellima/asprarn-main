@@ -31,11 +31,25 @@ class Associado extends Model
         'dt_inclusao'
     ];
 
+    /** Situação do militar na corporação, ou pensionista (não é a situação na associação: essa é desfiliado_em) */
+    public const SITUACOES_MILITARES = [
+        'ativo' => 'Militar da ativa',
+        'reserva' => 'Reserva remunerada',
+        'reformado' => 'Reformado',
+        'pensionista' => 'Pensionista',
+    ];
+
     protected $casts = [
         'dt_nasc' => 'date',
         'dt_inclusao' => 'date',
         // Preenchido só pela desfiliação (MovimentacaoAssociadoService), nunca pelo formulário
         'desfiliado_em' => 'date',
+        // Por onde recebe os avisos (Minha Página → Meus avisos ou a equipe na ficha)
+        'aviso_whatsapp' => 'boolean',
+        'aviso_email' => 'boolean',
+        'aviso_divulgacoes' => 'boolean',
+        'aviso_app' => 'boolean',
+        'avisos_alterados_em' => 'datetime',
     ];
 
     public function regional()
@@ -173,5 +187,86 @@ class Associado extends Model
     public function membro()
     {
         return $this->hasOne(DiretoriaMembro::class);
+    }
+
+    // ================================================================= Jurídico
+
+    /** Casos do Jurídico ASPRA em que o associado aparece */
+    public function casosJuridicos()
+    {
+        return $this->belongsToMany(Juridico\Caso::class, 'jur_caso_associado', 'associado_id', 'caso_id')->withPivot('papel');
+    }
+
+    public function cpfFormatado(): string
+    {
+        $c = preg_replace('/\D/', '', (string) $this->cpf);
+
+        return strlen($c) === 11 ? substr($c, 0, 3) . '.' . substr($c, 3, 3) . '.' . substr($c, 6, 3) . '-' . substr($c, 9) : (string) $this->cpf;
+    }
+
+    public function enderecoCompleto(): ?string
+    {
+        $e = $this->endereco;
+        if (!$e || !$e->logradouro) {
+            return null;
+        }
+
+        return trim(collect([
+            $e->logradouro . ($e->nmr ? ", nº {$e->nmr}" : ''),
+            $e->complemento,
+            $e->bairro,
+            trim(($e->cidade ?? '') . ($e->uf ? "/{$e->uf}" : '')),
+            $e->cep ? 'CEP ' . $e->cep : null,
+        ])->filter()->join(', '));
+    }
+
+    /**
+     * Situação para o jurídico: desfiliado (pela data de desfiliação) ou as etiquetas de situação
+     * do cadastro (ex.: "ATIVO, RESERVA"). Nulo se não houver nenhuma.
+     */
+    public function situacaoDescricao(): ?string
+    {
+        if ($this->desfiliado_em) {
+            return 'Desfiliado em ' . $this->desfiliado_em->format('d/m/Y');
+        }
+
+        return $this->situacoes->pluck('nome')->filter()->join(', ') ?: null;
+    }
+
+    /** Busca pelo CPF só com os números (há cadastros antigos com o CPF com pontos e traço) */
+    public function scopeDoCpf($query, ?string $cpf)
+    {
+        return $query->whereRaw("REPLACE(REPLACE(REPLACE(cpf, '.', ''), '-', ''), ' ', '') = ?", [preg_replace('/\D/', '', (string) $cpf) ?: '-']);
+    }
+
+    /**
+     * Categoria do associado (Estatuto, arts. 50 a 52). Votam os efetivos e as viúvas(os) efetivas(os);
+     * beneméritos, honorários e alunos não votam. Todos começam como efetivo (padrão da coluna).
+     */
+    public const CATEGORIAS = [
+        'efetivo' => 'Efetivo',
+        'viuva_efetiva' => 'Viúva(o) efetiva(o)',
+        'benemerito' => 'Benemérito',
+        'honorario' => 'Honorário',
+        'aluno' => 'Aluno',
+    ];
+
+    public const CATEGORIAS_VOTAM = ['efetivo', 'viuva_efetiva'];
+
+    public function categoriaDescricao(): string
+    {
+        return \App\Support\Opcoes::rotulo('categoria_associado', $this->categoria ?? 'efetivo') ?? (string) $this->categoria;
+    }
+
+    /** Linhas da folha de votação (Votação ASPRA) em que o associado aparece */
+    public function eleitorVotacoes()
+    {
+        return $this->hasMany(Votacao\Eleitor::class, 'associado_id');
+    }
+
+    /** Conversas de atendimento pelo WhatsApp */
+    public function conversasWhatsapp()
+    {
+        return $this->hasMany(Whatsapp\Conversa::class, 'associado_id');
     }
 }

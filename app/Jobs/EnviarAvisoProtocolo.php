@@ -64,7 +64,8 @@ class EnviarAvisoProtocolo implements ShouldQueue, ShouldBeUnique
             ->post($url, [
                 'numero' => $aviso->telefone,
                 'mensagem' => $aviso->mensagem,
-                'instancia' => 'AspraAdm',
+                // Número marcado como "dos avisos automáticos" em Atendimento → Configurar (padrão: AspraAdm)
+                'instancia' => \App\Models\Whatsapp\Canal::where('padrao', true)->where('ativo', true)->value('instancia') ?? 'AspraAdm',
             ]);
 
         if (!$resp->successful()) {

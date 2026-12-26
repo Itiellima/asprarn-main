@@ -33,7 +33,22 @@ class Auditoria extends Model
         'ajuste_liberado' => ['Liberou ajuste em mês fechado', 'warning'],
         'ajuste_encerrado' => ['Encerrou ajuste em mês fechado', 'info'],
         'setor_incluido' => ['Incluiu em setor do Protocolo', 'primary'],
+        'delegacao_alterada' => ['Alterou autorizações delegadas', 'warning'],
+        'dois_fatores_zerado' => ['Zerou a verificação em duas etapas', 'danger'],
+        'equipe_criada' => ['Criou usuário da equipe', 'primary'],
+        'acesso_criado' => ['Criou o acesso de um associado', 'primary'],
+        'configuracao_alterada' => ['Alterou configuração', 'warning'],
+        'documento_pedido' => ['Pediu documento', 'secondary'],
+        'ia_dados_liberados' => ['Liberou dados pessoais para a IA', 'danger'],
+        'documento_autorizado' => ['Autorizou documento', 'success'],
+        'documento_recusado' => ['Recusou documento', 'danger'],
+        'acesso_reenviado' => ['Reenviou o link de acesso', 'info'],
+        'desfiliacao_conferida' => ['Conferiu desfiliação da carga inicial', 'info'],
         'setor_removido' => ['Retirou de setor do Protocolo', 'secondary'],
+        'acessou_dados' => ['Consultou dados (Jurídico)', 'info'],
+        'baixou' => ['Baixou documento', 'dark'],
+        'gerou_peca' => ['Gerou peça (Jurídico)', 'primary'],
+        'auditoria_iniciada' => ['Início da auditoria oficial (testes apagados)', 'dark'],
     ];
 
     protected $guarded = ['id'];
