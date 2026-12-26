@@ -9,7 +9,6 @@
         <h3 class="mb-1">Conectar o sistema ao seu Claude</h3>
         <p class="text-muted small">Com o conector, você pergunta no Claude coisas como "quais processos estão no meu setor?", "resuma o processo 000012/2026" ou "faça um rascunho de ofício no processo 000012/2026", e o Claude consulta o sistema da ASPRA em seu nome. Ele vê só o que o seu perfil vê, e só cria <strong>rascunhos</strong>: assinar, enviar e tramitar continua sendo com você, no sistema.</p>
 
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 
         @if ($novaChave)
             <div class="alert alert-warning">

@@ -6,8 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 1100px">
         <h3>Avisos e divulgações aos associados</h3>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         <div class="row g-2 mb-3 text-center">
             @foreach ([['Associados ativos', $totais['ativos'], 'bi-people'], ['Recebem por WhatsApp', $totais['whatsapp'], 'bi-whatsapp'], ['Recebem por e-mail', $totais['email'], 'bi-envelope'], ['Aceitam divulgações', $totais['divulgacoes'], 'bi-megaphone']] as [$r, $v, $i])
                 <div class="col-6 col-md-3"><div class="card shadow-sm"><div class="card-body py-2"><i class="bi {{ $i }} text-primary"></i> <b class="fs-4">{{ $v }}</b><div class="small text-muted">{{ $r }}</div></div></div></div>

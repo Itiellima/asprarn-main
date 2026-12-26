@@ -6,8 +6,6 @@
     <a href="{{ route('juridico.modelos.index') }}" class="small">← Modelos de peças</a>
     <h4 class="mt-2">{{ $m->exists ? 'Modelo: ' . $m->nome . ' (v' . $m->versao . ')' : 'Novo modelo em texto' }}</h4>
     <p class="text-muted small">Escreva o modelo como deve sair. Onde entra dado do associado, do caso ou do advogado, use os campos da lista (ex.: <code>${associado.nome}</code>). O modelo serve para gerar a peça direto (o sistema preenche os campos) e de base para a IA.</p>
-    @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
     <div class="row g-3">
         <div class="col-lg-9">
             <form method="POST" action="{{ $m->exists ? route('juridico.modelos.texto.update', $m) : route('juridico.modelos.texto.store') }}" class="card card-body" id="form-modelo-texto">@csrf @if ($m->exists) @method('PUT') @endif

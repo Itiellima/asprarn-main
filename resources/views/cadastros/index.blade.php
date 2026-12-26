@@ -9,8 +9,6 @@
         <h3 class="mb-1">Cadastros do sistema</h3>
         <p class="text-muted small">Aqui a própria ASPRA altera as listas e os cadastros do sistema, sem precisar mexer em programação. Toda alteração fica na auditoria.</p>
 
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         {{-- Onde mais se configura --}}
         <div class="card shadow-sm mb-4">

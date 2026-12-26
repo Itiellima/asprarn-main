@@ -8,7 +8,6 @@
     <div class="container py-4" style="max-width: 760px">
         <a href="{{ route('folhas.index') }}" class="btn btn-link px-0 mb-2"><i class="bi bi-arrow-left"></i> Folhas importadas</a>
 
-        @if (session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
 
         <div class="card shadow-sm">
             <div class="card-header"><strong>Importar folha de consignações do mês</strong></div>

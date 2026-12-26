@@ -7,10 +7,7 @@
     <div class="container py-4">
         <h3 class="mb-1">Convênios</h3>
         <p class="text-muted small">Serviços das empresas conveniadas e quem tem direito (por categoria de associado e por plano). O associado pede a guia na Minha Página; a empresa entra com login próprio só para conferir e confirmar as guias dela. As empresas são cadastradas em <a href="{{ route('empresas.index') }}">Empresas</a>.</p>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         @if (session('linkAcesso'))<div class="alert alert-warning small">Link para criar a senha (vale 60 minutos; também foi por e-mail): <input class="form-control form-control-sm mt-1" readonly value="{{ session('linkAcesso') }}"></div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         <div class="card shadow-sm mb-4">
             <div class="card-header bg-primary text-white"><strong>Guias aguardando autorização ({{ $pendentes->count() }})</strong></div>

@@ -6,7 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 900px">
         @include('minha-area._topo', ['titulo' => 'Atendimento por vídeo'])
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         @if ($aberta)
             <div class="alert alert-primary d-flex justify-content-between align-items-center">
                 <div><b>{{ $aberta->status === 'chamando' ? 'A ASPRA está chamando você para o vídeo!' : 'Você tem um atendimento por vídeo em aberto.' }}</b>

@@ -6,8 +6,6 @@
     <div class="container py-4" style="max-width: 900px">
         <h3 class="mb-0">{{ $empresa->nome }}</h3>
         <p class="text-muted small">Área da empresa conveniada da ASPRA PM/RN. Confira a guia do associado e confirme o atendimento.</p>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
         <form method="GET" class="card card-body shadow-sm mb-3 d-flex flex-row gap-2">
             <input name="busca" value="{{ $termo }}" class="form-control form-control-lg" placeholder="Código da guia (ex.: AB12-3456) ou CPF do associado" required autofocus>
             <button class="btn btn-primary btn-lg">Conferir</button>

@@ -11,9 +11,6 @@
             <span class="badge text-bg-{{ \App\Models\Video\Transmissao::STATUS[$t->status][1] }}" id="t-status">{{ \App\Models\Video\Transmissao::STATUS[$t->status][0] }}</span>
         </div>
         <div class="small text-muted mb-2">{{ \App\Models\Video\Transmissao::TIPOS[$t->tipo] }} · {{ $t->inicio_previsto->format('d/m/Y \à\s H:i') }}</div>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         @if (!$publica && ($precisaAceitar ?? false))
             {{-- Aviso antes de entrar: a presença passa a ser registrada pelo sistema --}}

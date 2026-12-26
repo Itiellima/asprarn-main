@@ -6,7 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 900px">
         @include('minha-area._topo', ['titulo' => 'Meus avisos'])
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         <p class="text-muted">Escolha por onde quer receber as notificações, informações e divulgações da ASPRA. Para mudar o telefone ou o e-mail, atualize seu cadastro.</p>
         <form method="POST" action="{{ route('minha-area.avisos.salvar') }}" class="card shadow-sm mb-4">@csrf @method('PUT')
             <div class="card-body">@include('avisos._chaves', ['aparelhos' => $aparelhos])</div>

@@ -16,9 +16,6 @@
             <span class="badge bg-{{ $c->statusCor() }} fs-6">{{ $c->statusDescricao() }}</span>
         </div>
 
-        @if (session('success'))<div class="alert alert-success py-2">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger py-2">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger py-2">{{ $errors->first() }}</div>@endif
 
         <div class="row g-3">
             <div class="col-lg-8">

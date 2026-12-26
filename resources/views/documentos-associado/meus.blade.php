@@ -9,8 +9,6 @@
         <h3 class="mb-1">Meus documentos</h3>
         <p class="text-muted small">Declarações e documentos da ASPRA. Os que precisam de autorização são liberados pela Presidência ou pelo diretor responsável; você é avisado aqui quando puder baixar.</p>
 
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         <div class="row g-4">
             <div class="col-lg-6">

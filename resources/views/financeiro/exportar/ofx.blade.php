@@ -5,9 +5,6 @@
 @endsection
 
 @section('financeiro-content')
-    @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
     <form method="POST" action="{{ route('financeiro.ofx.ler') }}" enctype="multipart/form-data" class="card mb-3">@csrf
         <div class="card-body row g-2 small align-items-end">

@@ -6,9 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 900px">
         @include('minha-area._topo', ['titulo' => 'Marcar atendimento'])
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ route('minha-area.atendimento.pedir') }}" class="card shadow-sm mb-4">@csrf
             <div class="card-body row g-3">
                 <div class="col-md-6"><label class="form-label">Com quem você quer falar?</label>

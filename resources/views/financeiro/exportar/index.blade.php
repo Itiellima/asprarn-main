@@ -5,9 +5,6 @@
 @endsection
 
 @section('financeiro-content')
-    @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
     <form method="GET" class="card mb-3" id="form-exportar">
         <div class="card-header bg-primary text-white"><strong>Exportar para o contador</strong></div>

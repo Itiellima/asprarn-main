@@ -7,7 +7,6 @@
     <div class="container-fluid py-3" style="max-width: 1300px" id="vsala"
          data-lado="{{ $lado }}" data-estado="{{ route('video.estado', $s) }}" data-sinal="{{ route('video.sinal', $s) }}" data-sair="{{ route('video.sair', $s) }}"
          @if ($lado === 'atendente') data-gravar="{{ route('video.gravar', $s) }}" data-pedaco="{{ route('video.pedaco', $s) }}" data-parar="{{ route('video.parar', $s) }}" data-anotacoes="{{ route('video.anotacoes', $s) }}" @else data-consentimento="{{ route('video.consentimento', $s) }}" @endif>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
             <div>
                 <h4 class="mb-0"><i class="bi bi-camera-video"></i> Atendimento por vídeo – {{ \App\Models\Video\Sala::AREAS[$s->area] }}</h4>

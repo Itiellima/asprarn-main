@@ -5,8 +5,6 @@
 @endsection
 
 @section('financeiro-content')
-    @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
     <p class="small text-muted">O contador entra com login próprio, só para <strong>ver e baixar</strong>: não altera nada. Ele vê apenas as áreas marcadas, nunca vê CPF, e precisa da verificação em duas etapas. Para criar o login dele: <a href="{{ route('usuarios.index') }}">Controle de Acesso</a> → "Novo usuário da equipe" → perfil <strong>Contador</strong>. A Presidência e o financeiro podem conferir o que ele vê em <a href="{{ route('contador.index') }}">Área do contador</a>.</p>
     <form method="POST" action="{{ route('financeiro.contador.salvar') }}" class="card">@csrf
         <div class="card-header bg-primary text-white"><strong>O que o contador pode ver</strong></div>

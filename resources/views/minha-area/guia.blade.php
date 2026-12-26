@@ -6,7 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 640px">
         <a href="{{ route('minha-area.convenios') }}" class="small">← Convênios</a>
-        @if (session('success'))<div class="alert alert-success mt-2">{{ session('success') }}</div>@endif
         <div class="card shadow mt-2 text-center border-{{ $g->valida() ? 'success' : 'secondary' }}">
             <div class="card-header bg-primary text-white"><img src="/img/logo.png" alt="" style="height: 28px" onerror="this.remove()"> <strong>ASPRA PM/RN – Guia de convênio</strong></div>
             <div class="card-body">

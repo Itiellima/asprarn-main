@@ -20,18 +20,6 @@
 
             <div class="card-body">
 
-                @if (session('success'))
-                    <div class="alert alert-success">{{ session('success') }}</div>
-                @endif
-
-                @if (session('error'))
-                    <div class="alert alert-danger">{{ session('error') }}</div>
-                @endif
-
-                @if ($errors->any())
-                    <div class="alert alert-danger">{{ $errors->first() }}</div>
-                @endif
-
                 @if ($link = session('linkAcesso'))
                     <div class="alert alert-primary small">
                         <strong>Link para {{ $link['nome'] }} criar a senha</strong> (vale 60 minutos). Foi enviado para {{ $link['email'] }}.

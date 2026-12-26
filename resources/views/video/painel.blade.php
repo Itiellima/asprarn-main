@@ -6,9 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4">
         <h3><i class="bi bi-camera-video"></i> Videoatendimento</h3>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         <div class="row g-3 mb-3">
             @foreach ($areas as $a)
                 <div class="col-md-{{ 12 / max(1, count($areas)) >= 4 ? (int) (12 / count($areas)) : 4 }}">

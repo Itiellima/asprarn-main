@@ -9,8 +9,6 @@
         <h3 class="mb-1">Pedidos de documentos dos associados</h3>
         <p class="text-muted small">Declarações pedidas pela Minha Página. Aparecem aqui os documentos que você autoriza (Presidência ou diretor responsável, conforme Cadastros do sistema). Autorizado, o associado baixa no prazo configurado.</p>
 
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         <ul class="nav nav-tabs mb-3">
             @foreach (['pendente' => 'Aguardando', 'autorizado' => 'Autorizados', 'recusado' => 'Recusados'] as $s => $rotulo)

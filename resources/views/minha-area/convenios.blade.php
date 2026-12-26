@@ -6,9 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 1000px">
         @include('minha-area._topo', ['titulo' => 'Convênios'])
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         <p class="text-muted">Escolha o serviço e peça a guia. Na empresa, mostre o código da guia (no celular ou impresso). A empresa só vê a guia, nada mais do seu cadastro.</p>
         @forelse ($empresas as $e)
             <div class="card shadow-sm mb-3">

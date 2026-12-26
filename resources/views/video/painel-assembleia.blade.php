@@ -14,9 +14,6 @@
                 <a href="{{ route('transmissoes.relatorio', $t) }}" target="_blank" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-text"></i> Relatório de presença e votações</a>
             </div>
         </div>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         <div class="row g-3">
             <div class="col-lg-7">

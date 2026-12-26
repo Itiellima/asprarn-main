@@ -5,9 +5,6 @@
 @endsection
 
 @section('financeiro-content')
-    @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-    @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div class="small">Provedor: <strong>{{ \App\Models\CobrancaConfig::PROVEDORES[$config->provedor][0] }}</strong>

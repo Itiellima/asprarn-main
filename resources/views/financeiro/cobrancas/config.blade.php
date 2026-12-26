@@ -6,8 +6,6 @@
 
 @section('financeiro-content')
     <a href="{{ route('cobrancas.index') }}" class="small">← Cobranças</a>
-    @if (session('success'))<div class="alert alert-success mt-2">{{ session('success') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger mt-2">{{ $errors->first() }}</div>@endif
 
     <form method="POST" action="{{ route('cobrancas.config.salvar') }}" class="card mt-2">@csrf
         <div class="card-header bg-primary text-white"><strong>Como o associado paga</strong></div>

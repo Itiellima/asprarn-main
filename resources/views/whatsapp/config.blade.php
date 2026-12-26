@@ -13,8 +13,6 @@
             O robô de cada número se apresenta como sistema e mostra no menu os setores marcados com um número de opção.
             Número com um setor só (ex.: Plantão Jurídico) vai direto para a fila desse setor.
         </p>
-        @if (session('success'))<div class="alert alert-success py-2">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger py-2">{{ $errors->first() }}</div>@endif
 
         <h5 class="mt-4">Números de WhatsApp</h5>
         @foreach ($canais->concat([null]) as $canal)

@@ -6,9 +6,6 @@
 
 @section('financeiro-content')
     <a href="{{ route('cobrancas.index') }}" class="small">← Cobranças</a>
-    @if (session('success'))<div class="alert alert-success mt-2">{{ session('success') }}</div>@endif
-    @if (session('error'))<div class="alert alert-danger mt-2">{{ session('error') }}</div>@endif
-    @if ($errors->any())<div class="alert alert-danger mt-2">{{ $errors->first() }}</div>@endif
 
     <div class="row g-3 mt-1">
         <div class="col-lg-7">

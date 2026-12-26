@@ -8,7 +8,6 @@
         <a href="{{ route('atendimentos.index') }}" class="small">← Agenda</a>
         <h3 class="mt-2">Pedidos de atendimento dos associados</h3>
         <p class="small text-muted">Feitos pela Minha Página. Clique em "Marcar" para escolher dia, hora e advogado na agenda; o associado é avisado. Se não for caso de atendimento, responda.</p>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
         <div class="card shadow-sm mb-4"><ul class="list-group list-group-flush small">
             @forelse ($pendentes as $p)
                 <li class="list-group-item">

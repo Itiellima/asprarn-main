@@ -13,8 +13,6 @@
             @endif
         </div>
 
-        @if (session('success'))<div class="alert alert-success py-2">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger py-2">{{ session('error') }}</div>@endif
 
         <ul class="nav nav-tabs mb-3">
             @foreach (['fila' => 'Na fila', 'meus' => 'Meus atendimentos', 'andamento' => 'Em andamento no setor', 'encerrados' => 'Encerrados'] + ($gestor ? ['robo' => 'Escolhendo o setor'] : []) as $k => $nome)

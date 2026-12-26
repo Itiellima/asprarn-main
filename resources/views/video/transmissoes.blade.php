@@ -6,8 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4">
         <h3><i class="bi bi-broadcast"></i> Transmissões ao vivo</h3>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         <div class="alert alert-light border small">
             <b>Como funciona:</b> crie a transmissão no YouTube como <b>"Não listado"</b> (ou em outra plataforma) pelo celular ou computador e cole o link aqui.
             A plataforma ajusta a qualidade à internet de cada associado (até 144p no interior com internet fraca) e guarda a gravação.

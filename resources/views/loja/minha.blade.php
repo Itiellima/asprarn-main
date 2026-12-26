@@ -6,9 +6,6 @@
     @include('dashboard.layouts.nav-dashboard')
     <div class="container py-4" style="max-width: 1100px">
         @include('minha-area._topo', ['titulo' => 'Loja da ASPRA'])
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         @if (!$formas)
             <div class="alert alert-info">As compras pela Minha Página ainda não estão abertas. Fale com a ASPRA para comprar no balcão.</div>
         @endif

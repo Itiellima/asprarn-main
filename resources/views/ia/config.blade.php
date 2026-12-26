@@ -9,8 +9,6 @@
         <h3 class="mb-1">Inteligência artificial</h3>
         <p class="text-muted small">Duas formas de usar IA no sistema: o <strong>assistente</strong> dentro das telas (botão "Pedir à IA") e o <strong>conector</strong>, que deixa as contas do Claude da ASPRA consultarem o sistema e prepararem rascunhos pelo chat. Nos dois, a IA só lê e rascunha: quem assina, envia, tramita e decide é sempre uma pessoa da equipe.</p>
 
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         <form method="POST" action="{{ route('ia.config.salvar') }}">
             @csrf

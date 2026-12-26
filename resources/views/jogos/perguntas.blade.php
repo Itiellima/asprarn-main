@@ -7,8 +7,6 @@
     <div class="container py-4">
         <h3>Perguntas dos jogos</h3>
         <p class="small text-muted">Quiz da ASPRA (adultos) e quiz das crianças, no Espaço de lazer da Minha Página. Use para divulgar direitos, serviços e datas da ASPRA de forma leve.</p>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
         @foreach ($perguntas->concat([new \App\Models\JogoPergunta(['publico' => 'adulto', 'opcoes' => ['', '', '', ''], 'correta' => 0, 'ativo' => true])]) as $p)
             <form method="POST" action="{{ $p->exists ? route('jogos.perguntas.update', $p) : route('jogos.perguntas.store') }}" class="card card-body small mb-2 {{ $p->exists ? '' : 'border-primary' }}">@csrf @if ($p->exists) @method('PUT') @endif
                 <div class="row g-2">
