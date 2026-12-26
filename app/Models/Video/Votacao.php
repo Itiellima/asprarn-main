@@ -25,6 +25,12 @@ class Votacao extends Model
         return $this->hasMany(Voto::class, 'votacao_id');
     }
 
+    /** Na secreta, a contagem só aparece depois de encerrada: a parcial mudando a cada voto mostraria a escolha de quem acabou de votar */
+    public function resultadoVisivel(): bool
+    {
+        return $this->modo !== 'secreto' || $this->status === 'encerrada';
+    }
+
     /** Contagem por opção (na secreta, pela urna) */
     public function resultado(): array
     {

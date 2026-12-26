@@ -30,6 +30,9 @@
                                         <div class="small text-muted">{{ \App\Models\Video\Votacao::MODOS[$v->modo] }} · {{ $v->votos_count }} voto(s)</div></div>
                                     <span class="badge text-bg-{{ ['rascunho' => 'secondary', 'aberta' => 'warning', 'encerrada' => 'dark'][$v->status] }}">{{ ['rascunho' => 'Não aberta', 'aberta' => 'Aberta', 'encerrada' => 'Encerrada'][$v->status] }}</span>
                                 </div>
+                                @if (!$v->resultadoVisivel())
+                                    <div class="small text-muted mt-2"><i class="bi bi-lock"></i> Votação secreta: o resultado aparece depois de encerrada.</div>
+                                @else
                                 @php $res = $v->resultado(); $tot = max(1, array_sum($res)); @endphp
                                 <div class="small mt-2">
                                     @foreach ($res as $op => $n)
@@ -37,6 +40,7 @@
                                         <div class="progress mb-1" style="height:6px"><div class="progress-bar" style="width:{{ $n / $tot * 100 }}%"></div></div>
                                     @endforeach
                                 </div>
+                                @endif
                                 @if ($v->status !== 'encerrada')
                                     <form method="POST" action="{{ route('transmissoes.votacoes.mudar', [$t, $v]) }}" class="mt-1">@csrf
                                         <input type="hidden" name="acao" value="{{ $v->status === 'rascunho' ? 'abrir' : 'encerrar' }}">

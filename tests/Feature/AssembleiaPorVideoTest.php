@@ -97,6 +97,20 @@ class AssembleiaPorVideoTest extends TestCase
         $this->assertNull(Voto::firstOrFail()->opcao);
         $this->assertSame(1, DB::table('transmissao_urna')->where('votacao_id', $v->id)->where('opcao', 'Chapa 2')->count());
         $this->assertSame(['Chapa 1' => 0, 'Chapa 2' => 1], $v->resultado());
+
+        // A urna não guarda nada que acompanhe a ordem de votação: só chave aleatória (UUID v4), votação e escolha
+        $linha = (array) DB::table('transmissao_urna')->first();
+        $this->assertEqualsCanonicalizing(['id', 'votacao_id', 'opcao'], array_keys($linha));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/', (string) $linha['id']);
+
+        // Aberta, nem o painel nem o relatório mostram a parcial; encerrada, mostram
+        foreach (['transmissoes.painel', 'transmissoes.relatorio'] as $rota) {
+            $this->actingAs($this->pres)->get(route($rota, $this->t))->assertOk()->assertSee('o resultado aparece depois de encerrada')->assertDontSee('Chapa 2');
+        }
+        $this->actingAs($this->pres)->post(route('transmissoes.votacoes.mudar', [$this->t, $v]), ['acao' => 'encerrar'])->assertSessionHas('success');
+        foreach (['transmissoes.painel', 'transmissoes.relatorio'] as $rota) {
+            $this->actingAs($this->pres)->get(route($rota, $this->t))->assertOk()->assertSee('Chapa 2')->assertDontSee('o resultado aparece depois de encerrada');
+        }
     }
 
     public function test_relatorio_final_e_conferencia_publica_dos_codigos(): void

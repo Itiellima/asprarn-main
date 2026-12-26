@@ -81,7 +81,7 @@ class VideoETransmissoesTest extends TestCase
 
     public function test_gravacao_so_com_consentimento_e_associado_assiste_depois(): void
     {
-        Storage::fake('local');
+        Storage::fake('documentos'); // SeaweedFS: não pode ficar no disco do contêiner
         $u = $this->associado('SD GRAVADO', '52998224725');
         $adv = $this->advogado();
         $s = app(VideoService::class)->entrarNaEspera($u, 'juridico', null);
@@ -95,16 +95,17 @@ class VideoETransmissoesTest extends TestCase
         $this->assertNotNull($s->fresh()->consentimento_em);
         $this->assertDatabaseHas('auditorias', ['evento' => 'video_gravacao_autorizada']);
 
-        $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->create('p.webm', 20, 'video/webm')])->assertOk();
-        $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->create('p.webm', 20, 'video/webm')])->assertOk();
-        $this->assertSame(40 * 1024, (int) $s->fresh()->gravacao_bytes);
+        $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->createWithContent('p.webm', 'primeira-')])->assertOk();
+        $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->createWithContent('p.webm', 'segunda')])->assertOk();
+        $this->assertSame(16, (int) $s->fresh()->gravacao_bytes);
+        Storage::disk('documentos')->assertExists($s->fresh()->gravacao_arquivo . '/000002.webm');
         $this->actingAs($adv)->post(route('video.sair', $s))->assertRedirect();
         $s->refresh();
         $this->assertSame('encerrada', $s->status);
         $this->assertSame('gravada', $s->gravacao);
 
         $this->actingAs($u)->get(route('minha-area.video'))->assertSee('Assistir gravação');
-        $this->actingAs($u)->get(route('video.gravacao', $s))->assertOk();
+        $this->assertSame('primeira-segunda', $this->actingAs($u)->get(route('video.gravacao', $s))->assertOk()->streamedContent());
         $outro = $this->associado('OUTRO', '11144477735');
         $this->actingAs($outro)->get(route('video.gravacao', $s))->assertNotFound();
     }

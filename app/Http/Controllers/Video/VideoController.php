@@ -9,7 +9,6 @@ use App\Services\Video\VideoService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /** Videoatendimento: Minha Página (sala de espera), painel da equipe e a sala da chamada */
@@ -190,9 +189,9 @@ class VideoController extends Controller
 
     public function gravacao(Request $r, Sala $sala)
     {
-        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $sala->gravacao_arquivo && Storage::disk('local')->exists($sala->gravacao_arquivo), 404);
+        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $sala->gravacao_arquivo && $sala->gravacao_partes > 0, 404);
         app(\App\Services\AuditoriaService::class)->registrar('video_gravacao_assistida', ['sala' => $sala->codigo, 'associado_id' => $sala->associado_id], $r->user());
 
-        return response()->file(Storage::disk('local')->path($sala->gravacao_arquivo), ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
+        return response()->stream(fn () => $this->video->transmitirGravacao($sala), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
     }
 }

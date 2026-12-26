@@ -23,6 +23,9 @@ class VideoService
     /** Quem saiu da página da sala de espera há mais que isto não conta na fila */
     public const SEGUNDOS_VIVO = 45;
 
+    /** SeaweedFS (privado): o disco do contêiner se perde a cada deploy */
+    public const DISCO = 'documentos';
+
     public const LIMITE_GRAVACAO_BYTES = 600 * 1024 * 1024;
 
     public function __construct(private AuditoriaService $auditoria) {}
@@ -210,15 +213,36 @@ class VideoService
         if ($s->atendente_id !== $u->id || !in_array($s->gravacao, ['aceita', 'gravando'], true)) {
             throw new DomainException('Gravação não autorizada pelo associado.');
         }
-        if ($s->gravacao_bytes + $pedaco->getSize() > self::LIMITE_GRAVACAO_BYTES) {
-            throw new DomainException('A gravação chegou ao limite de tamanho.');
+        // Cada pedaço vira um arquivo numerado (o S3 não acrescenta no fim de um arquivo). A trava evita dois com o mesmo número
+        DB::transaction(function () use ($s, $pedaco) {
+            $sala = Sala::lockForUpdate()->findOrFail($s->id);
+            if ($sala->gravacao_bytes + $pedaco->getSize() > self::LIMITE_GRAVACAO_BYTES) {
+                throw new DomainException('A gravação chegou ao limite de tamanho.');
+            }
+            $pasta = $sala->gravacao_arquivo ?: 'videoatendimentos/' . now()->format('Y/m') . '/' . $sala->codigo;
+            $parte = $sala->gravacao_partes + 1;
+            Storage::disk(self::DISCO)->putFileAs($pasta, $pedaco, self::nomeParte($parte));
+            $sala->update(['gravacao_arquivo' => $pasta, 'gravacao_partes' => $parte, 'gravacao' => 'gravando',
+                'gravacao_bytes' => $sala->gravacao_bytes + $pedaco->getSize()]);
+        });
+        $s->refresh();
+    }
+
+    private static function nomeParte(int $n): string
+    {
+        return sprintf('%06d.webm', $n);
+    }
+
+    /** Manda a gravação para a saída, parte por parte, na ordem em que foi gravada */
+    public function transmitirGravacao(Sala $s): void
+    {
+        for ($i = 1; $i <= $s->gravacao_partes; $i++) {
+            $parte = Storage::disk(self::DISCO)->readStream($s->gravacao_arquivo . '/' . self::nomeParte($i));
+            if ($parte) {
+                fpassthru($parte);
+                fclose($parte);
+            }
         }
-        $arquivo = $s->gravacao_arquivo ?: 'videoatendimentos/' . now()->format('Y/m') . '/' . $s->codigo . '.webm';
-        $disco = Storage::disk('local');
-        $caminho = $disco->path($arquivo);
-        @mkdir(dirname($caminho), 0775, true);
-        file_put_contents($caminho, file_get_contents($pedaco->getRealPath()), FILE_APPEND | LOCK_EX);
-        $s->update(['gravacao_arquivo' => $arquivo, 'gravacao' => 'gravando', 'gravacao_bytes' => $s->gravacao_bytes + $pedaco->getSize()]);
     }
 
     public function pararGravacao(User $u, Sala $s): void

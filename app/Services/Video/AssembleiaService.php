@@ -10,6 +10,7 @@ use App\Models\Video\Voto;
 use App\Services\AuditoriaService;
 use DomainException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Assembleias e reuniões por vídeo: presença (com aviso prévio e código), votações durante a transmissão
@@ -119,7 +120,8 @@ class AssembleiaService
             $voto = Voto::create(['votacao_id' => $v->id, 'user_id' => $u->id, 'associado_id' => $u->associado_id,
                 'opcao' => $v->modo === 'nominal' ? $opcao : null, 'codigo' => $this->codigoLivre(Voto::class), 'votado_em' => now()]);
             if ($v->modo === 'secreto') {
-                DB::table('transmissao_urna')->insert(['votacao_id' => $v->id, 'opcao' => $opcao]);
+                // Chave aleatória (v4): a ordem da urna não pode acompanhar a ordem de quem votou
+                DB::table('transmissao_urna')->insert(['id' => (string) Str::uuid(), 'votacao_id' => $v->id, 'opcao' => $opcao]);
             }
 
             return $voto;

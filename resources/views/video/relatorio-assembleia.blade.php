@@ -41,10 +41,14 @@
     @foreach ($t->votacoes as $n => $v)
         <h2>Votação {{ $n + 1 }}: {{ $v->pergunta }}</h2>
         <div>{{ \App\Models\Video\Votacao::MODOS[$v->modo] }} · aberta {{ $v->aberta_em?->format('H:i') ?? '—' }} · encerrada {{ $v->encerrada_em?->format('H:i') ?? ($v->status === 'aberta' ? 'ainda aberta' : '—') }} · {{ $v->votos->count() }} voto(s)</div>
+        @if ($v->resultadoVisivel())
         <table style="margin-top:4px;width:auto">
             <thead><tr><th>Opção</th><th>Votos</th></tr></thead>
             <tbody>@foreach ($v->resultado() as $op => $q)<tr><td>{{ $op }}</td><td>{{ $q }}</td></tr>@endforeach</tbody>
         </table>
+        @else
+        <div style="margin-top:4px">Votação secreta: o resultado aparece depois de encerrada.</div>
+        @endif
         <table style="margin-top:6px">
             <thead><tr><th>Nome</th><th>Matrícula</th>@if ($v->modo === 'nominal')<th>Voto</th>@endif<th>Hora</th><th>Código</th></tr></thead>
             <tbody>
