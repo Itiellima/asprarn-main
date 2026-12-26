@@ -65,6 +65,16 @@ class PrimeiroAcessoPorCpfTest extends TestCase
         $this->assertSame(0, User::count());
     }
 
+    public function test_ficha_com_data_zerada_da_carga_antiga_vale_como_sem_data(): void
+    {
+        $a = Associado::forceCreate(['nome' => 'DATA ZERADA', 'cpf' => '52998224725']);
+        \Illuminate\Support\Facades\DB::table('associados')->where('id', $a->id)->update(['dt_nasc' => '0000-00-00']);
+        $this->post('/login', ['email' => '52998224725', 'password' => '52998224725'])->assertRedirect(route('primeiro-acesso'));
+        $this->get(route('primeiro-acesso'))->assertSee('sem a data de nascimento');
+        $this->post(route('primeiro-acesso.confirmar'), ['nascimento' => '1990-01-01'])->assertSessionHasErrors(['nascimento' => 'A sua ficha na ASPRA está sem a data de nascimento. Fale com a ASPRA pelo WhatsApp ou na sede.']);
+        $this->assertSame(0, User::count());
+    }
+
     public function test_desfiliado_e_cpf_desconhecido_nao_entram(): void
     {
         Associado::forceCreate(['nome' => 'EX ASSOCIADO', 'cpf' => '52998224725', 'desfiliado_em' => now()->subYear()]);

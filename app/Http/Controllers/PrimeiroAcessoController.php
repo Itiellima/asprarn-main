@@ -26,6 +26,9 @@ class PrimeiroAcessoController extends Controller
             return redirect()->route('login');
         }
         $d = $r->validate(['nascimento' => ['required', 'date', 'before:today']], ['nascimento.required' => 'Informe a sua data de nascimento.']);
+        if ($pa->semDataNaFicha($cpf)) {
+            return back()->withErrors(['nascimento' => 'A sua ficha na ASPRA está sem a data de nascimento. Fale com a ASPRA pelo WhatsApp ou na sede.']);
+        }
         $user = $pa->confirmar($cpf, $d['nascimento']);
         if (!$user) {
             return back()->withErrors(['nascimento' => 'A data de nascimento não confere com o cadastro da ASPRA. Confira ou fale com a ASPRA pelo WhatsApp.']);

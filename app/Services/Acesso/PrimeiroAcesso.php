@@ -53,7 +53,7 @@ class PrimeiroAcesso
     public function confirmar(string $cpf, string $nascimento): ?User
     {
         $associado = Associado::withoutGlobalScopes()->where('cpf', $cpf)->whereNull('desfiliado_em')->first();
-        if (!$associado || !$associado->dt_nasc || User::where('associado_id', $associado->id)->exists()) {
+        if (!$associado || !self::nascimentoValido($associado) || User::where('associado_id', $associado->id)->exists()) {
             return null;
         }
         if (\Illuminate\Support\Carbon::parse($associado->dt_nasc)->toDateString() !== \Illuminate\Support\Carbon::parse($nascimento)->toDateString()) {
@@ -65,7 +65,15 @@ class PrimeiroAcesso
 
     public function semDataNaFicha(string $cpf): bool
     {
-        return !Associado::withoutGlobalScopes()->where('cpf', $cpf)->value('dt_nasc');
+        $associado = Associado::withoutGlobalScopes()->where('cpf', $cpf)->first();
+
+        return !$associado || !self::nascimentoValido($associado);
+    }
+
+    /** A carga antiga deixou fichas com a data 0000-00-00: vale como ficha sem data */
+    private static function nascimentoValido(Associado $a): bool
+    {
+        return $a->dt_nasc !== null && $a->dt_nasc->year > 1900;
     }
 
     private function criarConta(Associado $associado, string $cpf): User
