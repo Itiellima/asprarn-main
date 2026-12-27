@@ -34,7 +34,7 @@ Route::middleware(App\Http\Middleware\VerificarTokenN8n::class)->group(function 
 
 // Conector MCP: usar o sistema de dentro do Claude (ou outra IA com MCP), com a chave pessoal de cada pessoa da equipe.
 // Endereço para o Claude: https://<site>/api/mcp/<chave>  (ou /api/mcp com "Authorization: Bearer <chave>")
-Route::middleware('throttle:120,1')->group(function () {
+Route::middleware('throttle:120,1,mcp')->group(function () {
     Route::get('/mcp', [App\Http\Controllers\Ia\McpController::class, 'get']);
     Route::post('/mcp', [App\Http\Controllers\Ia\McpController::class, 'post']);
     Route::get('/mcp/{chave}', [App\Http\Controllers\Ia\McpController::class, 'get']);
@@ -48,7 +48,7 @@ Route::post('/cobrancas/asaas', function (Illuminate\Http\Request $request) {
     $r = app(App\Services\Cobranca\CobrancaService::class)->avisoAsaas($request->all());
 
     return response()->json(['ok' => true, 'resultado' => $r]);
-})->middleware('throttle:300,1');
+})->middleware('throttle:300,1,cobrancas-asaas');
 
 // Cobranças: retorno de qualquer banco pelo n8n (x-api-key)
 Route::post('/cobrancas/retorno', function (Illuminate\Http\Request $request) {
@@ -56,4 +56,4 @@ Route::post('/cobrancas/retorno', function (Illuminate\Http\Request $request) {
         'status' => ['nullable', 'in:paga,cancelada'], 'pago_em' => ['nullable', 'date'], 'valor_pago' => ['nullable', 'numeric'], 'forma' => ['nullable', 'in:pix,boleto,cartao,transferencia']]);
 
     return response()->json(['ok' => true, 'resultado' => app(App\Services\Cobranca\CobrancaService::class)->retornoN8n($d)]);
-})->middleware([App\Http\Middleware\VerificarTokenN8n::class, 'throttle:300,1']);
+})->middleware([App\Http\Middleware\VerificarTokenN8n::class, 'throttle:300,1,cobrancas-retorno']);

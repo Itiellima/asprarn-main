@@ -14,7 +14,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->pr
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|advogado|estagiario|secretaria_juridica|comissao|comissao_eleitoral'])
     ->prefix('inteligencia-artificial')->group(function () {
         Route::get('/assistente', [IaController::class, 'assistente'])->name('ia.assistente');
-        Route::post('/gerar', [IaController::class, 'gerar'])->middleware('throttle:20,1')->name('ia.gerar');
+        Route::post('/gerar', [IaController::class, 'gerar'])->middleware('throttle:20,1,ia-gerar')->name('ia.gerar');
         Route::get('/conectar-ao-claude', [IaController::class, 'conector'])->name('ia.conector');
         Route::post('/conectar-ao-claude', [IaController::class, 'gerarChave'])->middleware('password.confirm')->name('ia.conector.gerar');
         Route::post('/conectar-ao-claude/{token}/revogar', [IaController::class, 'revogarMinha'])->name('ia.conector.revogar');

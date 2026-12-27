@@ -11,13 +11,13 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'role:associado'])->prefix('minha-area')->name('minha-area.')->group(function () {
     Route::get('/servicos', [MinhaAreaController::class, 'servicos'])->name('servicos');
     Route::get('/atendimento', [MinhaAreaController::class, 'atendimento'])->name('atendimento');
-    Route::post('/atendimento', [MinhaAreaController::class, 'pedirAtendimento'])->middleware('throttle:10,1')->name('atendimento.pedir');
+    Route::post('/atendimento', [MinhaAreaController::class, 'pedirAtendimento'])->middleware('throttle:10,1,minha-area-atendimento')->name('atendimento.pedir');
     Route::post('/atendimento/{pedido}/cancelar', [MinhaAreaController::class, 'cancelarAtendimento'])->name('atendimento.cancelar');
     Route::get('/convenios', [MinhaAreaController::class, 'convenios'])->name('convenios');
-    Route::post('/convenios/{convenioServico}', [MinhaAreaController::class, 'pedirGuia'])->middleware('throttle:20,1')->name('convenios.pedir');
+    Route::post('/convenios/{convenioServico}', [MinhaAreaController::class, 'pedirGuia'])->middleware('throttle:20,1,minha-area-convenios')->name('convenios.pedir');
     Route::get('/guias/{guia}', [MinhaAreaController::class, 'guia'])->name('guia');
     Route::get('/jogos', [JogosController::class, 'index'])->name('jogos');
-    Route::post('/jogos/pontos', [JogosController::class, 'pontuar'])->middleware('throttle:30,1')->name('jogos.pontuar');
+    Route::post('/jogos/pontos', [JogosController::class, 'pontuar'])->middleware('throttle:30,1,minha-area-jogos')->name('jogos.pontuar');
     Route::post('/jogos/ranking', [JogosController::class, 'ranking'])->name('jogos.ranking');
 });
 
@@ -59,14 +59,14 @@ Route::middleware(['auth', 'role:associado'])->prefix('minha-area/avisos')->grou
 });
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|membro_setor'])->prefix('avisos-aos-associados')->name('avisos.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'index'])->name('index');
-    Route::post('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'enviar'])->middleware('throttle:10,1')->name('enviar');
+    Route::post('/', [\App\Http\Controllers\Avisos\AvisosController::class, 'enviar'])->middleware('throttle:10,1,avisos-enviar')->name('enviar');
     Route::put('/associado/{associado}', [\App\Http\Controllers\Avisos\AvisosController::class, 'preferenciasDoAssociado'])->name('preferencias');
 });
 
 // Loja da ASPRA: brindes e artigos (associado compra na Minha Página; equipe vende no balcão e cuida do estoque)
 Route::middleware(['auth', 'role:associado'])->prefix('minha-area/loja')->group(function () {
     Route::get('/', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'index'])->name('minha-area.loja');
-    Route::post('/{produto}', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'comprar'])->middleware('throttle:10,1')->name('minha-area.loja.comprar');
+    Route::post('/{produto}', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'comprar'])->middleware('throttle:10,1,minha-area-loja')->name('minha-area.loja.comprar');
     Route::post('/pedidos/{venda}/cancelar', [\App\Http\Controllers\Loja\MinhaLojaController::class, 'cancelar'])->name('minha-area.loja.cancelar');
 });
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro|membro_setor'])->prefix('loja')->name('loja.')->group(function () {

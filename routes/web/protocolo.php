@@ -98,4 +98,4 @@ Route::middleware(['auth', 'role:associado'])->prefix('comunicados')->group(func
 Route::get('/editais-e-comunicados', [ComunicadosController::class, 'site'])->name('comunicados.site');
 Route::get('/editais-e-comunicados/{publicacao}', [ComunicadosController::class, 'siteShow'])->name('comunicados.site.show');
 
-Route::get('/verificar-documento/{codigo}', [ProtocoloDocumentoController::class, 'verificar'])->middleware('throttle:30,1')->name('protocolo.verificar');
+Route::get('/verificar-documento/{codigo}', [ProtocoloDocumentoController::class, 'verificar'])->middleware('throttle:30,1,protocolo-verificar')->name('protocolo.verificar');

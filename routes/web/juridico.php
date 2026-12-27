@@ -24,7 +24,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|coordenador_
     Route::get('/casos/{caso}', [CasoController::class, 'show'])->name('casos.show');
     Route::put('/casos/{caso}', [CasoController::class, 'update'])->name('casos.update');
     Route::post('/casos/{caso}/etapa', [CasoController::class, 'etapa'])->name('casos.etapa');
-    Route::post('/casos/{caso}/cnj', [CasoController::class, 'atualizarCnj'])->middleware('throttle:20,1')->name('casos.cnj');
+    Route::post('/casos/{caso}/cnj', [CasoController::class, 'atualizarCnj'])->middleware('throttle:20,1,juridico-cnj')->name('casos.cnj');
     Route::post('/casos/{caso}/encerrar', [CasoController::class, 'encerrar'])->name('casos.encerrar');
     Route::post('/casos/{caso}/reabrir', [CasoController::class, 'reabrir'])->name('casos.reabrir');
     Route::post('/casos/{caso}/nota', [CasoController::class, 'nota'])->name('casos.nota');
@@ -37,7 +37,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|coordenador_
     Route::post('/casos/{caso}/documentos', [DocumentoController::class, 'store'])->name('documentos.store');
     Route::post('/casos/{caso}/peca', [DocumentoController::class, 'gerarPeca'])->name('documentos.peca');
     // Peça com IA: a IA redige sem ver os dados pessoais; o sistema preenche; o advogado revisa e guarda
-    Route::post('/casos/{caso}/peca-ia', [\App\Http\Controllers\Juridico\PecaIaController::class, 'gerar'])->middleware('throttle:10,1')->name('pecaia.gerar');
+    Route::post('/casos/{caso}/peca-ia', [\App\Http\Controllers\Juridico\PecaIaController::class, 'gerar'])->middleware('throttle:10,1,juridico-peca-ia')->name('pecaia.gerar');
     Route::post('/casos/{caso}/peca-ia/salvar', [\App\Http\Controllers\Juridico\PecaIaController::class, 'salvar'])->name('pecaia.salvar');
     Route::post('/casos/{caso}/protocolo', [DocumentoController::class, 'organizar'])->name('documentos.organizar');
     Route::get('/casos/{caso}/protocolo.zip', [DocumentoController::class, 'zip'])->name('documentos.zip');
@@ -83,7 +83,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|coordenador_
 });
 
 // Página que o associado abre pelo link da triagem (sem login: token + confirmação do CPF)
-Route::middleware('throttle:30,1')->prefix('triagem')->name('juridico.triagem.')->group(function () {
+Route::middleware('throttle:30,1,juridico-triagem')->prefix('triagem')->name('juridico.triagem.')->group(function () {
     Route::get('{token}', [TriagemPublicaController::class, 'inicio'])->name('inicio');
     Route::post('{token}/confirmar', [TriagemPublicaController::class, 'confirmar'])->name('confirmar');
     Route::post('{token}', [TriagemPublicaController::class, 'responder'])->name('responder');
