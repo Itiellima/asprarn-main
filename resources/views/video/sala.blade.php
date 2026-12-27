@@ -40,6 +40,7 @@
                     <div id="v-aviso" class="position-absolute top-50 start-50 translate-middle text-white text-center px-3"><div class="spinner-border mb-2"></div><div id="v-aviso-texto">Preparando…</div></div>
                     <video id="v-local" autoplay playsinline muted class="position-absolute rounded border border-2 border-white" style="width:22%;max-width:220px;right:10px;bottom:10px;background:#000"></video>
                 </div>
+                <div id="v-sem-camera" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status"></div>
                 <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
                     <button class="btn btn-outline-primary" id="v-mic"><i class="bi bi-mic"></i> Microfone</button>
                     <button class="btn btn-outline-primary" id="v-cam"><i class="bi bi-camera-video"></i> Câmera</button>
@@ -79,12 +80,17 @@
     const sinal = (tipo, dados) => post(D.sinal, {tipo, dados: dados === undefined ? null : JSON.stringify(dados)});
     const aviso = (t) => { $('v-aviso').classList.toggle('d-none', !t); if (t) $('v-aviso-texto').textContent = t; };
 
+    function avisarSemCamera(erro) {
+        const motivo = erro.name === 'NotAllowedError' ? 'A câmera não foi liberada no navegador' : (erro.name === 'NotReadableError' ? 'A câmera está sendo usada por outro programa' : 'Câmera não encontrada neste aparelho');
+        $('v-sem-camera').textContent = motivo + ': a outra pessoa só vai ouvir você. Se corrigir, recarregue a página.'; $('v-sem-camera').classList.remove('d-none');
+    }
+
     async function midia() {
         if (local) return local;
         const video = fraca ? false : {width: {ideal: 640, max: 640}, height: {ideal: 360, max: 360}, frameRate: {ideal: 15, max: 15}};
         try { local = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}, video}); }
         catch (e) {
-            try { local = await navigator.mediaDevices.getUserMedia({audio: true, video: false}); $('v-cam').disabled = true; }
+            try { local = await navigator.mediaDevices.getUserMedia({audio: true, video: false}); $('v-cam').disabled = true; avisarSemCamera(e); }
             catch (e2) { aviso('Não foi possível usar o microfone. Libere a permissão do navegador e recarregue a página.'); throw e2; }
         }
         $('v-local').srcObject = local;
@@ -130,6 +136,8 @@
             const dados = s.dados ? JSON.parse(s.dados) : null;
             if (ATD && s.tipo === 'pronto') {
                 await midia(); novaConexao(); aviso('Conectando ao associado…');
+                // Sem câmera própria, ainda pede o vídeo do outro lado: a resposta não pode incluir vídeo se a oferta só tiver áudio
+                if (!local.getVideoTracks().length) pc.addTransceiver('video', {direction: 'recvonly'});
                 const oferta = await pc.createOffer(); await pc.setLocalDescription(oferta); sinal('oferta', pc.localDescription);
             } else if (!ATD && s.tipo === 'oferta') {
                 await midia(); novaConexao(); aviso('Conectando…');

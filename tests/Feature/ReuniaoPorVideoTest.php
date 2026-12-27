@@ -165,7 +165,8 @@ class ReuniaoPorVideoTest extends TestCase
         $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
         $this->actingAs($assoc)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1'])->assertRedirect(route('reuniao.sala', $r->codigo));
         $this->assertSame('admitido', $p->fresh()->status);
-        $this->actingAs($assoc)->get(route('reuniao.sala', $r->codigo))->assertOk()->assertSee('r-grade', false);
+        $this->actingAs($assoc)->get(route('reuniao.sala', $r->codigo))->assertOk()->assertSee('r-grade', false)
+            ->assertSee("addTransceiver('video', {direction: 'recvonly'})", false)->assertSee('r-sem-camera', false);
     }
 
     public function test_sinais_de_video_vao_so_para_quem_esta_na_reuniao(): void

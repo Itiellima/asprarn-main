@@ -64,6 +64,8 @@ class VideoETransmissoesTest extends TestCase
         $adv = $this->advogado();
         $this->actingAs($adv)->get(route('video.painel'))->assertOk()->assertSee('SD PRIMEIRO')->assertSee('CB SEGUNDO');
         $this->actingAs($adv)->post(route('video.atender', $s1))->assertRedirect(route('video.sala', $s1));
+        // Quem atende sem câmera ainda pede (e recebe) o vídeo do associado, e é avisado de que está sem câmera
+        $this->actingAs($adv)->get(route('video.sala', $s1))->assertOk()->assertSee("addTransceiver('video', {direction: 'recvonly'})", false)->assertSee('v-sem-camera', false);
         $this->assertSame('em_andamento', $s1->fresh()->status);
         $this->actingAs($u2)->getJson(route('video.estado', $s2))->assertJson(['na_frente' => 0]); // andou a fila
 
