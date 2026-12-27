@@ -638,7 +638,7 @@ class ReuniaoService
             $voto = Voto::create(['votacao_id' => $v->id, 'participante_id' => $p->id,
                 'opcao' => $v->modo === 'nominal' ? $opcao : null, 'codigo' => $this->codigoLivre(Voto::class), 'votado_em' => now()]);
             if ($v->modo === 'secreto') {
-                DB::table('reuniao_urna')->insert(['votacao_id' => $v->id, 'opcao' => $opcao]);
+                DB::table('reuniao_urna')->insert(['id' => (string) Str::uuid(), 'votacao_id' => $v->id, 'opcao' => $opcao]);
             }
 
             return $voto;
@@ -690,14 +690,18 @@ class ReuniaoService
         if (!$this->podeGerir($u, $r) || $r->gravacao !== 'gravando') {
             throw new DomainException('Gravação não autorizada por todos os presentes.');
         }
-        if ($r->gravacao_bytes + $pedaco->getSize() > self::LIMITE_GRAVACAO_BYTES) {
-            throw new DomainException('A gravação chegou ao limite de tamanho.');
-        }
-        $arquivo = $r->gravacao_arquivo ?: 'reunioes/' . now()->format('Y/m') . '/' . $r->codigo . '.webm';
-        $caminho = Storage::disk('local')->path($arquivo);
-        @mkdir(dirname($caminho), 0775, true);
-        file_put_contents($caminho, file_get_contents($pedaco->getRealPath()), FILE_APPEND | LOCK_EX);
-        $r->update(['gravacao_arquivo' => $arquivo, 'gravacao_bytes' => $r->gravacao_bytes + $pedaco->getSize()]);
+        // Cada pedaço vira um arquivo numerado (o S3 não acrescenta no fim de um arquivo). A trava evita dois com o mesmo número
+        DB::transaction(function () use ($r, $pedaco) {
+            $atual = Reuniao::lockForUpdate()->findOrFail($r->id);
+            if ($atual->gravacao_bytes + $pedaco->getSize() > self::LIMITE_GRAVACAO_BYTES) {
+                throw new DomainException('A gravação chegou ao limite de tamanho.');
+            }
+            $pasta = $atual->gravacao_arquivo ?: 'reunioes/' . now()->format('Y/m') . '/' . $atual->codigo;
+            $parte = $atual->gravacao_partes + 1;
+            Storage::disk(VideoService::DISCO)->putFileAs($pasta, $pedaco, VideoService::nomeParte($parte));
+            $atual->update(['gravacao_arquivo' => $pasta, 'gravacao_partes' => $parte, 'gravacao_bytes' => $atual->gravacao_bytes + $pedaco->getSize()]);
+        });
+        $r->refresh();
     }
 
     public function pararGravacao(User $u, Reuniao $r): void

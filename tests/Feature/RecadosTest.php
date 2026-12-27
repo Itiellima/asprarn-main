@@ -106,14 +106,14 @@ class RecadosTest extends TestCase
 
     public function test_anexo_link_de_processo_importante_e_apagar(): void
     {
-        Storage::fake('local');
         $sec = $this->u(['moderador'], 'Ana');
         $c = app(RecadoService::class)->direta($this->pres, $sec);
         $this->actingAs($this->pres)->post(route('recados.enviar', $c), ['texto' => 'Segue o ofício', 'importante' => '1',
             'anexo' => UploadedFile::fake()->create('oficio.pdf', 120, 'application/pdf')], ['Accept' => 'application/json'])->assertOk();
         $m = Mensagem::firstOrFail();
         $this->assertTrue($m->importante);
-        $this->actingAs($sec)->get(route('recados.anexo', $m))->assertOk();
+        Storage::disk('documentos')->assertExists($m->anexo_caminho);
+        $this->actingAs($sec)->get(route('recados.anexo', $m))->assertOk()->assertHeader('content-type', 'application/pdf');
         $outro = $this->u(['moderador'], 'Outro');
         $this->actingAs($outro)->get(route('recados.anexo', $m))->assertNotFound();
         $this->actingAs($this->pres)->post(route('recados.enviar', $c), ['texto' => 'x', 'anexo' => UploadedFile::fake()->create('virus.exe', 10)], ['Accept' => 'application/json'])->assertStatus(422);

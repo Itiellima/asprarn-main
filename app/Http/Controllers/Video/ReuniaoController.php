@@ -14,7 +14,6 @@ use App\Services\Video\ReuniaoService;
 use App\Services\Video\VideoService;
 use DomainException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /** Reuniões por vídeo fechadas (Diretoria, setor/regional, convênio e Jurídico), com convidados de dentro e de fora */
@@ -245,11 +244,11 @@ class ReuniaoController extends Controller
     public function gravacao(Request $r, Reuniao $reuniao)
     {
         $this->gerir($r, $reuniao);
-        abort_unless($reuniao->gravacao_arquivo && Storage::disk('local')->exists($reuniao->gravacao_arquivo), 404);
+        abort_unless($reuniao->gravacao_arquivo && $reuniao->gravacao_partes > 0, 404);
         app(\App\Services\AuditoriaService::class)->registrar('baixou', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $reuniao->id,
             'recurso_descricao' => 'Gravação: ' . $reuniao->descricaoAuditoria()]);
 
-        return response()->file(Storage::disk('local')->path($reuniao->gravacao_arquivo), ['Content-Type' => 'video/webm']);
+        return response()->stream(fn () => app(VideoService::class)->transmitirGravacao($reuniao), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
     }
 
     // ================================================================= sala (convidados de dentro e de fora)

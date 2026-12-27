@@ -28,6 +28,9 @@ class RecadoService
     public const PERFIS_EQUIPE = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal',
         'coordenador_juridico', 'advogado', 'estagiario', 'secretaria_juridica', 'comissao_eleitoral', 'comissao', 'membro_setor'];
 
+    /** Anexos no SeaweedFS (bucket privado), para não sumirem quando o contêiner é trocado */
+    public const DISCO = 'documentos';
+
     public const ANEXO_MAX_KB = 10240;
 
     public function __construct(private AuditoriaService $auditoria, private NotificacaoCelular $celular)
@@ -208,7 +211,7 @@ class RecadoService
         }
         $dados = ['user_id' => $u->id, 'texto' => $texto ?: null, 'importante' => $importante];
         if ($anexo) {
-            $dados += ['anexo_caminho' => $anexo->store('recados/' . now()->format('Y/m'), 'local'),
+            $dados += ['anexo_caminho' => $anexo->store('recados/' . now()->format('Y/m'), self::DISCO),
                 'anexo_nome' => mb_substr($anexo->getClientOriginalName(), 0, 200), 'anexo_tipo' => mb_substr((string) $anexo->getMimeType(), 0, 100),
                 'anexo_bytes' => $anexo->getSize()];
         }
@@ -265,11 +268,11 @@ class RecadoService
     public function caminhoAnexo(User $u, Mensagem $m): string
     {
         $this->exigirMembro($u, $m->conversa);
-        if (!$m->anexo_caminho || $m->apagada_em || !Storage::disk('local')->exists($m->anexo_caminho)) {
+        if (!$m->anexo_caminho || $m->apagada_em || !Storage::disk(self::DISCO)->exists($m->anexo_caminho)) {
             throw new DomainException('Arquivo não disponível.');
         }
 
-        return Storage::disk('local')->path($m->anexo_caminho);
+        return $m->anexo_caminho;
     }
 
     /** Números de processo do Protocolo citados no texto viram link (o Protocolo confere se a pessoa pode abrir) */

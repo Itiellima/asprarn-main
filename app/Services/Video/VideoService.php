@@ -228,13 +228,13 @@ class VideoService
         $s->refresh();
     }
 
-    private static function nomeParte(int $n): string
+    public static function nomeParte(int $n): string
     {
         return sprintf('%06d.webm', $n);
     }
 
     /** Manda a gravação para a saída, parte por parte, na ordem em que foi gravada */
-    public function transmitirGravacao(Sala $s): void
+    public function transmitirGravacao(Sala|\App\Models\Reuniao\Reuniao $s): void
     {
         for ($i = 1; $i <= $s->gravacao_partes; $i++) {
             $parte = Storage::disk(self::DISCO)->readStream($s->gravacao_arquivo . '/' . self::nomeParte($i));

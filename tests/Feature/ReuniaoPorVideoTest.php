@@ -305,6 +305,36 @@ class ReuniaoPorVideoTest extends TestCase
         $this->actingAs($this->pres)->postJson(route('reunioes.gravar', $r))->assertStatus(422);
     }
 
+    public function test_gravacao_vai_em_partes_para_o_seaweed_e_volta_na_ordem(): void
+    {
+        $r = $this->marcar($this->pres, ['gravacao_permitida' => '1']);
+        $r->update(['gravacao' => 'gravando']);
+        foreach (['parte-um|', 'parte-dois'] as $texto) {
+            $this->actingAs($this->pres)->post(route('reunioes.pedaco', $r),
+                ['pedaco' => \Illuminate\Http\UploadedFile::fake()->createWithContent('p.webm', $texto)], ['Accept' => 'application/json'])->assertOk();
+        }
+        $r->refresh();
+        $this->assertSame(2, $r->gravacao_partes);
+        $this->assertCount(2, \Illuminate\Support\Facades\Storage::disk('documentos')->files($r->gravacao_arquivo));
+        $this->assertSame('parte-um|parte-dois', $this->actingAs($this->pres)->get(route('reunioes.gravacao', $r))->assertOk()->streamedContent());
+    }
+
+    public function test_urna_da_votacao_secreta_nao_guarda_a_ordem_dos_votos(): void
+    {
+        $r = $this->marcar($this->pres);
+        $v = $r->votacoes()->create(['pergunta' => 'Aprova?', 'opcoes' => ['Sim', 'Não'], 'modo' => 'secreto', 'status' => 'aberta', 'aberta_em' => now()]);
+        $r->update(['status' => 'aberta']);
+        foreach (range(1, 4) as $i) {
+            $p = $r->participantes()->create(['nome' => "Pessoa {$i}", 'externo' => true, 'status' => 'admitido', 'papel' => 'participante']);
+            app(ReuniaoService::class)->votar($r, $p, $v, $i === 1 ? 'Não' : 'Sim');
+        }
+        $urna = \Illuminate\Support\Facades\DB::table('reuniao_urna')->get();
+        $this->assertCount(4, $urna);
+        $urna->each(fn ($l) => $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-4/', $l->id));
+        $this->assertSame(['id', 'votacao_id', 'opcao'], array_keys((array) $urna->first()));
+        $this->assertSame(['Sim' => 3, 'Não' => 1], $v->resultado());
+    }
+
     public function test_alguem_nao_concordar_impede_a_gravacao(): void
     {
         $r = $this->marcar($this->pres, ['gravacao_permitida' => '1']);

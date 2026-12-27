@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\RecadoService;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 /** Recados da equipe (conversa rápida dentro do sistema) */
 class RecadosController extends Controller
@@ -139,8 +140,9 @@ class RecadosController extends Controller
             abort(404);
         }
 
-        return response()->file($caminho, ['Content-Type' => $mensagem->anexo_tipo ?: 'application/octet-stream',
-            'Content-Disposition' => (str_starts_with((string) $mensagem->anexo_tipo, 'image/') || $mensagem->anexo_tipo === 'application/pdf' ? 'inline' : 'attachment')
-                . '; filename="' . addslashes($mensagem->anexo_nome) . '"']);
+        $naTela = str_starts_with((string) $mensagem->anexo_tipo, 'image/') || $mensagem->anexo_tipo === 'application/pdf';
+
+        return Storage::disk(RecadoService::DISCO)->response($caminho, str_replace(['/', '\\'], '-', (string) $mensagem->anexo_nome),
+            ['Content-Type' => $mensagem->anexo_tipo ?: 'application/octet-stream'], $naTela ? 'inline' : 'attachment');
     }
 }
