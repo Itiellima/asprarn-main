@@ -146,8 +146,22 @@ Route::middleware(['auth'])->prefix('reunioes')->name('reunioes.')->group(functi
     Route::get('/{reuniao}/gravacao', [$c, 'gravacao'])->name('gravacao');
 });
 
-// App no celular: notificações neste aparelho (na Minha Página do associado)
-Route::middleware(['auth', 'role:associado', 'throttle:20,1'])->prefix('app/notificacoes')->name('app.notificacoes.')->group(function () {
+// Recados da equipe: conversa rápida dentro do sistema (no lugar dos grupos de celular); o serviço confere quem participa
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|coordenador_juridico|advogado|estagiario|secretaria_juridica|comissao_eleitoral|comissao|membro_setor'])->prefix('recados')->name('recados.')->group(function () {
+    $c = \App\Http\Controllers\RecadosController::class;
+    Route::get('/', [$c, 'index'])->name('index');
+    Route::post('/direta', [$c, 'direta'])->name('direta');
+    Route::post('/grupos', [$c, 'grupo'])->name('grupo');
+    Route::get('/{conversa}/recados', [$c, 'lista'])->middleware('throttle:120,1,recados-lista')->name('lista');
+    Route::post('/{conversa}/recados', [$c, 'enviar'])->middleware('throttle:60,1,recados-enviar')->name('enviar');
+    Route::post('/{conversa}/membros', [$c, 'membros'])->name('membros');
+    Route::post('/{conversa}/silenciar', [$c, 'silenciar'])->name('silenciar');
+    Route::post('/mensagens/{mensagem}/apagar', [$c, 'apagar'])->name('apagar');
+    Route::get('/mensagens/{mensagem}/anexo', [$c, 'anexo'])->name('anexo');
+});
+
+// App no celular: notificações neste aparelho (na Minha Página do associado e nos Recados da equipe)
+Route::middleware(['auth', 'role:associado|presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|coordenador_juridico|advogado|estagiario|secretaria_juridica|comissao_eleitoral|comissao|membro_setor', 'throttle:20,1,app-notificacoes'])->prefix('app/notificacoes')->name('app.notificacoes.')->group(function () {
     Route::post('/', [\App\Http\Controllers\AppCelularController::class, 'inscrever'])->name('inscrever');
     Route::post('/sair', [\App\Http\Controllers\AppCelularController::class, 'desinscrever'])->name('sair');
     Route::post('/testar', [\App\Http\Controllers\AppCelularController::class, 'testar'])->name('testar');

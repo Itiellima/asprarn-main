@@ -94,6 +94,10 @@
                 <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('transmissoes.index') }}" class="btn btn-primary w-100"><i class="bi bi-broadcast me-1"></i> Transmissões</a></div>
             @endif
         @endif
+        @if (\Illuminate\Support\Facades\Schema::hasTable('recado_conversas') && app(\App\Services\RecadoService::class)->ehEquipe(auth()->user()))
+            @php $recNaoLidos = app(\App\Services\RecadoService::class)->naoLidos(auth()->user()); @endphp
+            <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('recados.index') }}" class="btn btn-primary w-100"><i class="bi bi-chat-dots me-1"></i> Recados da equipe @if ($recNaoLidos)<span class="badge bg-danger" title="recados não lidos">{{ $recNaoLidos }}</span>@endif</a></div>
+        @endif
         @if (\Illuminate\Support\Facades\Schema::hasTable('reunioes'))
             @php
                 $reuServ = app(\App\Services\Video\ReuniaoService::class);
