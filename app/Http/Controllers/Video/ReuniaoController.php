@@ -46,7 +46,12 @@ class ReuniaoController extends Controller
     public function store(Request $r)
     {
         $d = $r->validate([
-            'titulo' => 'required|string|max:200',
+            'titulo' => 'required_unless:tipo,saude|nullable|string|max:200',
+            'associado_cpf' => 'required_if:tipo,saude|nullable|string|max:20',
+            'atendido' => 'nullable|in:titular,dependente',
+            'dependente_nome' => 'nullable|string|max:200',
+            'parentesco' => 'nullable|string|max:50',
+            'dependente_cpf' => 'nullable|string|max:20',
             'tipo' => ['required', Rule::in(array_keys(Reuniao::TIPOS))],
             'pauta' => 'nullable|string|max:5000',
             'unidade_id' => 'nullable|integer',
@@ -63,7 +68,9 @@ class ReuniaoController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('reunioes.show', $reuniao)->with('success', 'Reunião marcada. Agora convide os participantes.');
+        return redirect()->route('reunioes.show', $reuniao)->with('success', $reuniao->privada()
+            ? 'Atendimento marcado. O associado foi avisado; se o atendido for dependente, o código dele está abaixo.'
+            : 'Reunião marcada. Agora convide os participantes.');
     }
 
     public function show(Request $r, Reuniao $reuniao)
@@ -197,12 +204,15 @@ class ReuniaoController extends Controller
         $this->gerir($r, $reuniao);
         $this->reunioes->encerrar($r->user(), $reuniao);
 
-        return redirect()->route('reunioes.show', $reuniao)->with('success', 'Reunião encerrada. Os códigos de presença foram gerados e o relatório já pode ser emitido.');
+        return redirect()->route('reunioes.show', $reuniao)->with('success', $reuniao->privada()
+            ? 'Atendimento encerrado.'
+            : 'Reunião encerrada. Os códigos de presença foram gerados e o relatório já pode ser emitido.');
     }
 
     public function relatorio(Request $r, Reuniao $reuniao)
     {
         $this->gerir($r, $reuniao);
+        abort_if($reuniao->privada(), 404);
         abort_unless($reuniao->encerrada(), 403, 'O relatório fica disponível depois que a reunião é encerrada.');
         $this->reunioes->emitirRelatorio($r->user(), $reuniao);
         $reuniao->refresh()->load(['participantes.user', 'votacoes.votos.participante', 'caso', 'unidade', 'criador']);

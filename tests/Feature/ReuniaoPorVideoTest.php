@@ -61,7 +61,7 @@ class ReuniaoPorVideoTest extends TestCase
     public function test_quem_pode_marcar_cada_tipo_de_reuniao(): void
     {
         $servico = app(ReuniaoService::class);
-        $this->assertSame(array_keys(Reuniao::TIPOS), $servico->tiposQuePodeMarcar($this->pres));
+        $this->assertSame(['diretoria', 'setor', 'convenio', 'juridico'], $servico->tiposQuePodeMarcar($this->pres));
 
         $diretor = $this->usuario(['membro_setor']);
         $sec = ProtocoloUnidade::where('sigla', 'SEC')->firstOrFail();
@@ -325,5 +325,98 @@ class ReuniaoPorVideoTest extends TestCase
         $this->actingAs($this->pres)->get(route('reunioes.index'))->assertOk()->assertSee('Marcar reunião');
         $this->actingAs($this->pres)->get(route('reunioes.show', $r))->assertOk()->assertSee('Convidado de fora')->assertSee('Copiar convite');
         $this->actingAs($this->pres)->get(route('dashboard'))->assertOk()->assertSee('Reuniões por vídeo');
+    }
+
+    // ================================================================= atendimento com profissional conveniado
+
+    private function psicologa(): User
+    {
+        $e = \App\Models\Empresa::forceCreate(['nome' => 'Psicóloga Dra. Ana Lima', 'tipo_convenio' => 'Saúde', 'convenio_ativo' => true]);
+        $u = User::factory()->create(['name' => 'Dra. Ana Lima', 'empresa_id' => $e->id]);
+        $u->assignRole('conveniado');
+
+        return $u;
+    }
+
+    private function titular(): User
+    {
+        $a = Associado::forceCreate(['nome' => 'SARGENTO FULANO DE TAL', 'cpf' => '52998224725', 'matricula' => '1112223']);
+        $u = User::factory()->create(['associado_id' => $a->id, 'name' => 'SARGENTO FULANO DE TAL']);
+        $u->assignRole('associado');
+
+        return $u;
+    }
+
+    public function test_profissional_conveniado_marca_atendimento_privado_que_a_aspra_nao_ve(): void
+    {
+        $psi = $this->psicologa();
+        $tit = $this->titular();
+        $this->assertSame(['saude'], app(ReuniaoService::class)->tiposQuePodeMarcar($psi));
+        $this->assertNotContains('saude', app(ReuniaoService::class)->tiposQuePodeMarcar($this->pres));
+
+        // CPF que não é de associado: não marca e não revela nada
+        $this->actingAs($psi)->post(route('reunioes.store'), ['tipo' => 'saude', 'modo' => 'sistema', 'associado_cpf' => '11144477735'])->assertSessionHas('error');
+        $r = $this->marcar($psi, ['tipo' => 'saude', 'associado_cpf' => '529.982.247-25', 'atendido' => 'titular', 'titulo' => null]);
+        $this->assertTrue($r->privada());
+        $this->assertFalse($r->gravacao_permitida);
+        $this->assertTrue(Participante::where('reuniao_id', $r->id)->where('user_id', $tit->id)->exists());
+        $this->assertDatabaseHas('notificacoes', ['associado_id' => $tit->associado_id, 'titulo' => 'Atendimento por vídeo marcado']);
+
+        // Presidência não vê nem na lista, nem abrindo
+        $this->actingAs($this->pres)->get(route('reunioes.index'))->assertOk()->assertDontSee('Atendimento por vídeo');
+        $this->actingAs($this->pres)->get(route('reunioes.show', $r))->assertForbidden();
+        $this->actingAs($this->pres)->getJson(route('reuniao.estado', $r->codigo))->assertForbidden();
+        // Na auditoria, sem o nome do atendido
+        $this->assertFalse(Auditoria::where('evento', 'like', 'reuniao_%')->where('recurso_descricao', 'like', '%FULANO%')->exists());
+
+        // Sem votação, ata, relatório nem gravação
+        $this->actingAs($psi)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->actingAs($psi)->postJson(route('reunioes.votacoes.store', $r), ['pergunta' => 'x', 'opcoes' => "a\nb", 'modo' => 'nominal'])->assertStatus(422);
+        $this->actingAs($psi)->post(route('reunioes.ata', $r), ['ata' => 'anotações clínicas'])->assertSessionHas('error');
+        $this->actingAs($psi)->postJson(route('reunioes.gravar', $r))->assertStatus(422);
+        $this->actingAs($tit)->get(route('reuniao.sala', $r->codigo))->assertSee('Atendimento privado');
+        $this->actingAs($tit)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1'])->assertRedirect(route('reuniao.sala', $r->codigo));
+        $this->actingAs($psi)->post(route('reunioes.encerrar', $r));
+        $this->assertNull(Participante::where('reuniao_id', $r->id)->where('user_id', $tit->id)->value('codigo_presenca'));
+        $this->actingAs($psi)->get(route('reunioes.relatorio', $r))->assertNotFound();
+
+        // A ASPRA vê só o número no mês, na tela de Convênios
+        $this->assertSame(1, (int) app(ReuniaoService::class)->atendimentosPorEmpresa(now()->format('Y-m'))[$psi->empresa_id]);
+
+        // Financeiro: número de atendimentos por profissional no mês, para pagamento, sem o nome do atendido
+        $this->actingAs($this->pres)->get(route('financeiro.atendimentos.index', ['mes' => now()->format('Y-m')]))->assertOk()
+            ->assertSee('Psicóloga Dra. Ana Lima')->assertSee('Dra. Ana Lima')->assertDontSee('FULANO');
+        $linha = app(\App\Http\Controllers\Financeiro\AtendimentosProfissionaisController::class)->linhas(now()->format('Y-m'))->first();
+        $this->assertSame([1, 0, 1], [$linha['video'], $linha['faltas'], $linha['total']]);
+        $csv = $this->actingAs($this->pres)->get(route('financeiro.atendimentos.exportar', ['mes' => now()->format('Y-m')]))->assertOk()->getContent();
+        $this->assertStringContainsString('Psicóloga Dra. Ana Lima', $csv);
+        $this->assertStringNotContainsString('FULANO', $csv);
+        $this->assertTrue(Auditoria::where('evento', 'exportou')->where('recurso_descricao', 'like', 'Atendimentos dos profissionais%')->exists());
+        $assocComum = $this->usuario(['associado']);
+        $this->assertContains($this->actingAs($assocComum)->get(route('financeiro.atendimentos.index'))->status(), [302, 403]);
+        // Por padrão abre o mês anterior (o pagamento é feito até o dia 15 do mês seguinte)
+        $this->actingAs($this->pres)->get(route('financeiro.atendimentos.index'))->assertSee(now()->subMonthNoOverflow()->format('Y-m'));
+        $this->actingAs($this->pres)->get(route('financeiro.atendimentos.index', ['mes' => now()->format('Y-m')]))
+            ->assertSee('Pagamento até 15/' . now()->addMonthNoOverflow()->format('m/Y'));
+    }
+
+    public function test_dependente_entra_com_codigo_e_o_titular_pode_acompanhar(): void
+    {
+        $psi = $this->psicologa();
+        $tit = $this->titular();
+        $r = $this->marcar($psi, ['tipo' => 'saude', 'associado_cpf' => '52998224725', 'atendido' => 'dependente',
+            'dependente_nome' => 'Maria Fulana', 'parentesco' => 'filha', 'dependente_cpf' => '111.444.777-35']);
+        $dep = Participante::where('reuniao_id', $r->id)->where('externo', true)->firstOrFail();
+        $this->assertSame('filha', $dep->parentesco);
+        $this->assertTrue($dep->cpf_previo);
+        $this->assertStringContainsString($dep->codigo_convite, \App\Models\Notificacao::where('associado_id', $tit->associado_id)->value('mensagem'));
+        $this->assertStringContainsString('privado', app(ReuniaoService::class)->textoConvite($r, $dep));
+
+        auth()->logout();
+        $this->post(route('reuniao.entrar', $r->codigo), ['nome' => 'Maria Fulana', 'cpf' => '52998224725', 'codigo' => $dep->codigo_convite, 'ciente' => '1'])->assertSessionHas('error');
+        $this->post(route('reuniao.entrar', $r->codigo), ['nome' => 'Maria Fulana', 'cpf' => '11144477735', 'codigo' => $dep->codigo_convite, 'ciente' => '1'])->assertRedirect();
+        $this->assertSame('espera', $dep->fresh()->status);
+        $this->actingAs($tit)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1'])->assertRedirect(route('reuniao.sala', $r->codigo));
+        $this->actingAs($psi)->get(route('reunioes.show', $r))->assertOk()->assertSee('Maria Fulana')->assertSee('filha')->assertDontSee('Votações');
     }
 }

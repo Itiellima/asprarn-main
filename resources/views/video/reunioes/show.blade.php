@@ -26,13 +26,11 @@
                     <a href="{{ route('reuniao.sala', $reuniao->codigo) }}" class="btn btn-success"><i class="bi bi-camera-video"></i> Entrar na sala</a>
                     @if ($gestor)<form method="POST" action="{{ route('reunioes.encerrar', $reuniao) }}" onsubmit="return confirm('Encerrar a reunião? Quem estiver na sala sai, as votações abertas são encerradas e os códigos de presença são gerados.')">@csrf<button class="btn btn-outline-danger">Encerrar reunião</button></form>@endif
                 @else
-                    @if ($gestor)<a href="{{ route('reunioes.relatorio', $reuniao) }}" target="_blank" class="btn btn-primary"><i class="bi bi-file-earmark-text"></i> Relatório (presença, votações e ata)</a>@endif
+                    @if ($gestor && !$reuniao->privada())<a href="{{ route('reunioes.relatorio', $reuniao) }}" target="_blank" class="btn btn-primary"><i class="bi bi-file-earmark-text"></i> Relatório (presença, votações e ata)</a>@endif
                     @if ($gestor && $reuniao->gravacao === 'gravada')<a href="{{ route('reunioes.gravacao', $reuniao) }}" class="btn btn-outline-secondary"><i class="bi bi-play-circle"></i> Gravação</a>@endif
                 @endunless
             </div>
         </div>
-        @if (session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
-        @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
         @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
         @if ($reuniao->pauta)<div class="alert alert-light border small"><b>Pauta:</b> {!! nl2br(e($reuniao->pauta)) !!}</div>@endif
         @if ($reuniao->modo === 'ampla' && $reuniao->linkVideochamada())
@@ -48,7 +46,7 @@
                         <tbody>
                         @foreach ($reuniao->participantes->sortBy(fn ($p) => [$p->papel !== 'organizador', $p->id]) as $p)
                             <tr @class(['text-muted' => in_array($p->status, ['removido', 'recusado'])])>
-                                <td>{{ $p->nomeExibido() }} @if ($p->papel === 'organizador')<span class="badge text-bg-primary">organiza</span>@endif
+                                <td>{{ $p->nomeExibido() }}@if ($p->parentesco) ({{ $p->parentesco }})@endif @if ($p->papel === 'organizador')<span class="badge text-bg-primary">organiza</span>@endif
                                     @if ($p->externo && $p->nome_informado && $p->nome_informado !== $p->nome)<div class="small text-muted">convite em nome de {{ $p->nome }}</div>@endif</td>
                                 <td class="small">{{ $p->vinculo() }}</td>
                                 <td class="small font-monospace">{{ $p->cpfMascarado() ?? '—' }}</td>
@@ -75,7 +73,10 @@
                     </table></div>
                 </div>
 
-                @if ($gestor && !$reuniao->encerrada())
+                @if ($reuniao->privada())
+                    <div class="alert alert-info small"><i class="bi bi-shield-lock"></i> Atendimento privado: só você e o atendido veem. A ASPRA sabe apenas quantos atendimentos houve no mês, sem nomes. Sem ata, relatório nem gravação.</div>
+                @endif
+                @if ($gestor && !$reuniao->encerrada() && !$reuniao->privada())
                     <div class="card shadow-sm mb-3">
                         <div class="card-header"><b><i class="bi bi-person-plus"></i> Convidar quem tem acesso ao sistema</b> <span class="small text-muted">(equipe ou associado: entra direto, sem sala de espera)</span></div>
                         <form method="POST" action="{{ route('reunioes.convidar', $reuniao) }}" class="card-body">@csrf
@@ -107,6 +108,7 @@
             </div>
 
             <div class="col-lg-5">
+                @unless ($reuniao->privada())
                 <div class="card shadow-sm mb-3">
                     <div class="card-header"><b><i class="bi bi-check2-square"></i> Votações</b></div>
                     <div class="card-body small">
@@ -127,6 +129,7 @@
                         <div class="card-footer text-end"><button class="btn btn-sm btn-primary">Salvar ata</button></div>
                     </form>
                 @endif
+                @endunless
                 @if ($reuniao->gravacao_permitida)<div class="small text-muted"><i class="bi bi-record-circle"></i> Gravação permitida: só grava se todos os presentes concordarem na hora. Situação: {{ ['nao' => 'não gravada', 'pedida' => 'pedido em andamento', 'gravando' => 'gravando', 'gravada' => 'gravada', 'recusada' => 'alguém não concordou'][$reuniao->gravacao] ?? $reuniao->gravacao }}.</div>@endif
             </div>
         </div>

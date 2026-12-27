@@ -42,6 +42,7 @@ class ConveniosController extends Controller
             'planos' => Plano::orderBy('nome')->get(['id', 'nome']),
             'pendentes' => ConvenioGuia::with(['servico', 'empresa', 'associado'])->where('status', 'pendente')->oldest()->get(),
             'mes' => ConvenioGuia::with(['servico', 'empresa'])->where('status', 'realizada')->where('realizada_em', '>=', now()->startOfMonth())->get()->groupBy('empresa_id'),
+            'video' => \Illuminate\Support\Facades\Schema::hasColumn('reunioes', 'empresa_id') ? app(\App\Services\Video\ReuniaoService::class)->atendimentosPorEmpresa(now()->format('Y-m')) : collect(),
         ]);
     }
 

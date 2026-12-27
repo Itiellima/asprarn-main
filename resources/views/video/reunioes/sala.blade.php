@@ -80,10 +80,10 @@
                         <div class="card-body small" id="r-lista-espera"><span class="text-muted">Ninguém aguardando.</span></div>
                     </div>
                 @endif
-                <div class="card shadow-sm mb-2">
+                <div class="card shadow-sm mb-2 {{ $reuniao->privada() ? 'd-none' : '' }}">
                     <div class="card-header"><b><i class="bi bi-check2-square"></i> Votação</b></div>
                     <div class="card-body small" id="r-votacoes"><span class="text-muted">Nenhuma votação aberta.</span></div>
-                    @if ($gestor)
+                    @if ($gestor && !$reuniao->privada())
                         <div class="card-footer">
                             <details><summary class="small fw-semibold">Abrir uma votação</summary>
                                 <form id="r-form-votacao" class="mt-2">
@@ -100,8 +100,12 @@
                     <div class="card-header"><b><i class="bi bi-people"></i> Na reunião</b></div>
                     <ul class="list-group list-group-flush small" id="r-lista-presentes"></ul>
                 </div>
-                @if ($gestor)<a href="{{ route('reunioes.show', $reuniao) }}" target="_blank" class="small"><i class="bi bi-journal-text"></i> Convidar mais pessoas e escrever a ata (abre em outra aba)</a>@endif
-                <div class="small text-muted mt-2"><i class="bi bi-shield-check"></i> Sua presença está sendo registrada pelo sistema da ASPRA.</div>
+                @if ($gestor && !$reuniao->privada())<a href="{{ route('reunioes.show', $reuniao) }}" target="_blank" class="small"><i class="bi bi-journal-text"></i> Convidar mais pessoas e escrever a ata (abre em outra aba)</a>@endif
+                @if ($reuniao->privada())
+                    <div class="small text-muted mt-2"><i class="bi bi-shield-lock"></i> Atendimento privado: só você e o profissional. A ASPRA não tem acesso ao conteúdo e nada é gravado.</div>
+                @else
+                    <div class="small text-muted mt-2"><i class="bi bi-shield-check"></i> Sua presença está sendo registrada pelo sistema da ASPRA.</div>
+                @endif
             </div>
         </div>
     </div>
@@ -353,7 +357,7 @@
             if (gravando) { pararGravacao(); await post(D.parar); logo(); return; }
             const r = await post(D.gravar); const j = await r.json(); if (!r.ok) alert(j.erro || 'Não foi possível.'); logo();
         };
-        $('r-form-votacao').onsubmit = async (ev) => {
+        if ($('r-form-votacao')) $('r-form-votacao').onsubmit = async (ev) => {
             ev.preventDefault(); const f = new FormData(ev.target);
             const r = await post(D.votacao, {pergunta: f.get('pergunta'), opcoes: f.get('opcoes'), modo: f.get('modo')});
             const j = await r.json(); if (!r.ok) { alert(j.erro || j.message || 'Não foi possível abrir a votação.'); return; }

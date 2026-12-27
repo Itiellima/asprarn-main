@@ -93,6 +93,9 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro']
     Route::get('/financeiro/extrato', [ExtratoController::class, 'index'])->name('financeiro.extrato');
 
     // ---------- FORMAS DE PAGAMENTO E CARTÕES DE CRÉDITO (com fatura) ----------
+    // Atendimentos dos profissionais conveniados/contratados no mês, para pagamento (só números, sem nomes dos atendidos)
+    Route::get('/financeiro/atendimentos-profissionais', [\App\Http\Controllers\Financeiro\AtendimentosProfissionaisController::class, 'index'])->name('financeiro.atendimentos.index');
+    Route::get('/financeiro/atendimentos-profissionais/exportar', [\App\Http\Controllers\Financeiro\AtendimentosProfissionaisController::class, 'exportar'])->name('financeiro.atendimentos.exportar');
     Route::get('/financeiro/grupos-de-despesa', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'index'])->name('financeiro.grupos.index');
     Route::post('/financeiro/grupos-de-despesa', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'store'])->name('financeiro.grupos.store');
     Route::post('/financeiro/grupos-de-despesa/despesas', [\App\Http\Controllers\Financeiro\GruposDespesaController::class, 'classificar'])->name('financeiro.grupos.classificar');

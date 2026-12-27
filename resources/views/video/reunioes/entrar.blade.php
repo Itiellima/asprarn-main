@@ -7,11 +7,10 @@
     <div class="container py-4" style="max-width: 620px">
         <div class="card shadow-sm">
             <div class="card-header text-white" style="background:#0a499c">
-                <h5 class="mb-0"><i class="bi bi-camera-video"></i> Reunião por vídeo – ASPRA PM/RN</h5>
-                <div class="small">{{ $reuniao->sigilosa() ? 'Reunião do setor Jurídico' : $reuniao->titulo }}{{ $reuniao->inicio_previsto ? ' · ' . $reuniao->inicio_previsto->format('d/m/Y \à\s H:i') : '' }}</div>
+                <h5 class="mb-0"><i class="bi bi-camera-video"></i> {{ $reuniao->privada() ? 'Atendimento por vídeo' : 'Reunião por vídeo' }} – ASPRA PM/RN</h5>
+                <div class="small">{{ $reuniao->privada() ? ($reuniao->empresa?->nome ?? 'Profissional conveniado') : ($reuniao->sigilosa() ? 'Reunião do setor Jurídico' : $reuniao->titulo) }}{{ $reuniao->inicio_previsto ? ' · ' . $reuniao->inicio_previsto->format('d/m/Y \à\s H:i') : '' }}</div>
             </div>
             <form method="POST" action="{{ route('reuniao.entrar', $reuniao->codigo) }}" class="card-body">@csrf
-                @if (session('error'))<div class="alert alert-danger">{{ session('error') }}</div>@endif
                 @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
                 @if ($p && in_array($p->status, ['removido', 'recusado']))
                     <div class="alert alert-secondary">Sua entrada nesta reunião não foi autorizada por quem organiza. Se acha que é engano, fale com quem convidou você.</div>
@@ -28,6 +27,14 @@
                     </div>
                 @endif
 
+                @if ($reuniao->privada())
+                <div class="alert alert-info small mt-3">
+                    <b><i class="bi bi-shield-lock"></i> Atendimento privado:</b> só você e o profissional participam. A ASPRA não tem acesso ao conteúdo do atendimento e nada é gravado.
+                    O sistema registra apenas que o atendimento aconteceu, para o controle do convênio, sem mostrar nomes à ASPRA.
+                    @unless ($logadoConvidado) O nome, o CPF e o código servem para o profissional confirmar que é você. Depois de entrar, aguarde na <b>sala de espera</b> até o profissional aceitar. @endunless
+                </div>
+                <label class="d-flex gap-2 mb-2"><input type="checkbox" name="ciente" value="1" required class="form-check-input mt-1"> <span>Estou ciente e quero entrar no atendimento.</span></label>
+                @else
                 <div class="alert alert-warning small mt-3">
                     <b><i class="bi bi-info-circle"></i> Antes de entrar:</b> o sistema da ASPRA registra automaticamente a sua presença nesta reunião
                     (nome{{ $logadoConvidado ? '' : ', CPF' }}, horário de entrada e saída e tempo de participação). Esses dados servem só para identificar os participantes
@@ -35,6 +42,7 @@
                     @unless ($logadoConvidado) Depois de entrar, você aguarda na <b>sala de espera</b> até quem organiza aceitar a sua entrada. @endunless
                 </div>
                 <label class="d-flex gap-2 mb-2"><input type="checkbox" name="ciente" value="1" required class="form-check-input mt-1"> <span>Estou ciente de que a minha presença será registrada.</span></label>
+                @endif
 
                 @if ($reuniao->gravacao === 'gravando')
                     <div class="alert alert-danger small mb-2"><i class="bi bi-record-circle"></i> <b>Esta reunião está sendo gravada</b> com a concordância de todos os presentes. Para entrar agora, é preciso concordar com a gravação.</div>
@@ -45,6 +53,6 @@
                 <button class="btn btn-primary w-100 btn-lg"><i class="bi bi-box-arrow-in-right"></i> Entrar na reunião</button>
             </form>
         </div>
-        <p class="text-center small text-muted mt-3">Você está usando o sistema da ASPRA PM/RN. A reunião é conduzida por pessoas da associação; o sistema só faz a conexão e o registro.</p>
+        <p class="text-center small text-muted mt-3">Você está usando o sistema da ASPRA PM/RN. {{ $reuniao->privada() ? "O atendimento é conduzido pelo profissional conveniado" : "A reunião é conduzida por pessoas da associação" }}; o sistema só faz a conexão{{ $reuniao->privada() ? "" : " e o registro" }}.</p>
     </div>
 @endsection

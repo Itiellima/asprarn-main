@@ -25,6 +25,7 @@ class Reuniao extends Model
         'setor' => 'Setor / Regional (administrativa)',
         'convenio' => 'Convênio',
         'juridico' => 'Jurídico (ligada a um caso)',
+        'saude' => 'Atendimento com profissional conveniado',
     ];
 
     public const STATUS = [
@@ -79,7 +80,18 @@ class Reuniao extends Model
 
     public function sigilosa(): bool
     {
-        return $this->tipo === 'juridico';
+        return in_array($this->tipo, ['juridico', 'saude'], true);
+    }
+
+    /** Atendimento com profissional conveniado: só o profissional e o atendido; a ASPRA não vê nomes nem conteúdo */
+    public function privada(): bool
+    {
+        return $this->tipo === 'saude';
+    }
+
+    public function empresa()
+    {
+        return $this->belongsTo(\App\Models\Empresa::class, 'empresa_id');
     }
 
     public function encerrada(): bool
@@ -100,6 +112,10 @@ class Reuniao extends Model
 
     public function descricaoAuditoria(): string
     {
+        if ($this->privada()) {
+            return 'Atendimento por vídeo com profissional conveniado';
+        }
+
         return ($this->sigilosa() ? 'Reunião do Jurídico' : $this->titulo) . ' (' . (self::TIPOS[$this->tipo] ?? $this->tipo) . ')';
     }
 }

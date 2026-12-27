@@ -59,8 +59,11 @@ class ReuniaoService
     /** Tipos de reunião que o usuário pode marcar */
     public function tiposQuePodeMarcar(User $u): array
     {
+        if ($this->profissionalConveniado($u)) {
+            return ['saude'];
+        }
         if ($this->presidencia($u)) {
-            return array_keys(Reuniao::TIPOS);
+            return array_values(array_diff(array_keys(Reuniao::TIPOS), ['saude'])); // atendimento é só do profissional
         }
         $tipos = [];
         if ($u->hasRole('membro_setor') && $u->unidadesProtocolo()->exists()) {
@@ -74,6 +77,13 @@ class ReuniaoService
         }
 
         return $tipos;
+    }
+
+    /** Profissional de empresa conveniada com convênio ativo (acesso criado em Convênios → empresa → "Criar acesso") */
+    public function profissionalConveniado(User $u): bool
+    {
+        return $u->hasRole('conveniado') && $u->empresa_id
+            && \App\Models\Empresa::whereKey($u->empresa_id)->where('convenio_ativo', true)->exists();
     }
 
     public function podeMarcarAlguma(User $u): bool
@@ -100,6 +110,9 @@ class ReuniaoService
     /** Organiza a reunião: convida, aceita na sala de espera, abre votação, escreve a ata, encerra e emite o relatório */
     public function podeGerir(User $u, Reuniao $r): bool
     {
+        if ($r->privada()) {
+            return $r->criada_por === $u->id; // só o profissional que marcou
+        }
         if ($this->presidencia($u) || $r->criada_por === $u->id) {
             return true;
         }
@@ -113,8 +126,11 @@ class ReuniaoService
     /** Vê a reunião na lista (sem entrar): quem organiza, os convidados e, no setor, os membros do setor */
     public function podeVer(User $u, Reuniao $r): bool
     {
-        if ($this->podeGerir($u, $r) || $r->participantes()->where('user_id', $u->id)->exists()) {
+        if ($this->podeGerir($u, $r) || $r->participantes()->where('user_id', $u->id)->whereNotIn('status', ['removido'])->exists()) {
             return true;
+        }
+        if ($r->privada()) {
+            return false;
         }
         if ($r->tipo === 'juridico') {
             return $r->caso !== null && $u->gestorDoSetorJuridico() || ($r->caso && $r->caso->responsaveis()->whereKey($u->id)->exists());
@@ -126,7 +142,10 @@ class ReuniaoService
     /** Reuniões que aparecem na lista do usuário */
     public function visiveis(User $u): Builder
     {
-        $q = Reuniao::query()->with(['unidade', 'caso', 'criador'])->withCount('participantes');
+        $q = Reuniao::query()->with(['unidade', 'caso', 'criador', 'empresa'])->withCount('participantes');
+        // Atendimentos com profissional conveniado: só para quem marcou e para quem foi atendido, nunca para a ASPRA
+        $q->where(fn ($q) => $q->where('tipo', '!=', 'saude')->orWhere('criada_por', $u->id)
+            ->orWhereHas('participantes', fn ($p) => $p->where('user_id', $u->id)));
         if ($this->presidencia($u)) {
             return $q;
         }
@@ -151,6 +170,9 @@ class ReuniaoService
         $tipo = $d['tipo'] ?? '';
         if (!in_array($tipo, $this->tiposQuePodeMarcar($u), true)) {
             throw new DomainException('Você não pode marcar este tipo de reunião.');
+        }
+        if ($tipo === 'saude') {
+            return $this->criarAtendimento($u, $d);
         }
         $unidade = !empty($d['unidade_id']) ? ProtocoloUnidade::find($d['unidade_id']) : null;
         $caso = null;
@@ -206,6 +228,84 @@ class ReuniaoService
         });
     }
 
+    /**
+     * Atendimento com profissional conveniado. O profissional informa o CPF do associado (titular): o sistema só confirma
+     * que é associado, sem mostrar dados da ficha. Se o atendido for dependente, ele recebe um código e entra com nome e CPF.
+     */
+    private function criarAtendimento(User $u, array $d): Reuniao
+    {
+        $cpf = preg_replace('/\D/', '', (string) ($d['associado_cpf'] ?? ''));
+        if (strlen($cpf) !== 11) {
+            throw new DomainException('Informe o CPF do associado (titular) com 11 números.');
+        }
+        $assoc = Associado::withoutGlobalScopes()->whereIn('cpf', [$cpf, CpfHelper::formatar($cpf)])->first();
+        if (!$assoc) {
+            throw new DomainException('Este CPF não é de um associado da ASPRA. Confira com a pessoa.');
+        }
+        $dependente = ($d['atendido'] ?? 'titular') === 'dependente';
+        $depCpf = $dependente && !empty($d['dependente_cpf']) ? preg_replace('/\D/', '', $d['dependente_cpf']) : null;
+        if ($dependente && empty(trim((string) ($d['dependente_nome'] ?? '')))) {
+            throw new DomainException('Informe o nome do dependente que será atendido.');
+        }
+        if ($depCpf && !CpfHelper::validar($depCpf)) {
+            throw new DomainException('O CPF do dependente não é válido.');
+        }
+        $empresa = \App\Models\Empresa::find($u->empresa_id);
+        $titularUser = User::where('associado_id', $assoc->id)->first();
+
+        return DB::transaction(function () use ($u, $d, $assoc, $dependente, $depCpf, $empresa, $titularUser, $cpf) {
+            $r = Reuniao::create([
+                'codigo' => Str::lower(Str::random(16)), 'titulo' => 'Atendimento por vídeo – ' . mb_substr((string) $empresa?->nome, 0, 150),
+                'tipo' => 'saude', 'empresa_id' => $empresa?->id, 'inicio_previsto' => $d['inicio_previsto'] ?? null,
+                'modo' => 'sistema', 'gravacao_permitida' => false, 'criada_por' => $u->id,
+            ]);
+            $r->participantes()->create(['user_id' => $u->id, 'nome' => $u->name, 'papel' => 'organizador', 'status' => 'convidado']);
+            $codigoDependente = null;
+            if ($dependente) {
+                $p = $r->participantes()->create(['externo' => true, 'nome' => mb_substr(trim($d['dependente_nome']), 0, 200),
+                    'parentesco' => !empty($d['parentesco']) ? mb_substr(trim($d['parentesco']), 0, 50) : null,
+                    'cpf' => $depCpf, 'cpf_previo' => (bool) $depCpf,
+                    'codigo_convite' => $this->codigoLivre(Participante::class, 'codigo_convite'), 'status' => 'convidado']);
+                $codigoDependente = $p->codigo_convite;
+            }
+            if ($titularUser) {
+                // O titular pode acompanhar (ex.: filho menor) e recebe o aviso
+                $r->participantes()->create(['user_id' => $titularUser->id, 'nome' => $titularUser->name, 'cpf' => $cpf, 'status' => 'convidado']);
+            } elseif (!$dependente) {
+                // Associado ainda sem acesso ao sistema: entra como convidado, com o CPF da ficha
+                $r->participantes()->create(['externo' => true, 'nome' => $assoc->nome, 'cpf' => $cpf, 'cpf_previo' => true,
+                    'codigo_convite' => $this->codigoLivre(Participante::class, 'codigo_convite'), 'status' => 'convidado']);
+            }
+            $quando = $r->inicio_previsto ? ' em ' . $r->inicio_previsto->format('d/m/Y \à\s H:i') : '';
+            Notificacao::create(['associado_id' => $assoc->id, 'titulo' => 'Atendimento por vídeo marcado',
+                'mensagem' => "Atendimento por vídeo com {$empresa?->nome}{$quando}"
+                    . ($dependente ? " para {$d['dependente_nome']}. Código para o dependente entrar: {$codigoDependente}." : '.')
+                    . ' A ASPRA não tem acesso ao conteúdo do atendimento.',
+                'link' => route('reuniao.sala', $r->codigo), 'lida' => false, 'tipo' => 'reuniao']);
+            $this->auditoria->registrar('reuniao_marcada', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
+                'recurso_descricao' => $r->descricaoAuditoria()], $u);
+
+            return $r;
+        });
+    }
+
+    /** Para o controle do convênio: só o número de atendimentos realizados por empresa no mês, sem nomes */
+    public function atendimentosPorEmpresa(string $mes): Collection
+    {
+        $inicio = \Illuminate\Support\Carbon::parse($mes . '-01')->startOfMonth();
+
+        return Reuniao::where('tipo', 'saude')->where('status', 'encerrada')
+            ->whereBetween('encerrada_em', [$inicio, $inicio->copy()->endOfMonth()])
+            ->selectRaw('empresa_id, count(*) as total')->groupBy('empresa_id')->pluck('total', 'empresa_id');
+    }
+
+    private function exigirNaoPrivada(Reuniao $r, string $o): void
+    {
+        if ($r->privada()) {
+            throw new DomainException("Atendimento com profissional conveniado não tem {$o}.");
+        }
+    }
+
     private function cpfDoUsuario(User $u): ?string
     {
         $cpf = $u->associado_id ? Associado::withoutGlobalScopes()->whereKey($u->associado_id)->value('cpf') : null;
@@ -231,6 +331,7 @@ class ReuniaoService
     /** Convida um usuário do sistema (equipe ou associado): ele entra direto, sem sala de espera */
     public function convidarUsuario(User $quem, Reuniao $r, User $convidado): Participante
     {
+        $this->exigirNaoPrivada($r, 'convites extras');
         $this->exigirAberta($r);
         if ($p = $r->participantes()->where('user_id', $convidado->id)->first()) {
             if (in_array($p->status, ['removido', 'recusado'], true)) {
@@ -257,6 +358,7 @@ class ReuniaoService
     /** Convidado de fora: recebe um código só dele; se o CPF já for informado, só entra quem digitar esse CPF */
     public function convidarExterno(User $quem, Reuniao $r, string $nome, ?string $cpf, ?string $telefone): Participante
     {
+        $this->exigirNaoPrivada($r, 'convites extras');
         $this->exigirAberta($r);
         $this->exigirVaga($r);
         $cpf = $cpf ? preg_replace('/\D/', '', $cpf) : null;
@@ -281,6 +383,13 @@ class ReuniaoService
     public function textoConvite(Reuniao $r, Participante $p): string
     {
         $quando = $r->inicio_previsto ? $r->inicio_previsto->format('d/m/Y \à\s H:i') : 'na data combinada';
+        if ($r->privada()) {
+            return "Olá, {$p->nome}! Seu atendimento por vídeo com " . ($r->empresa?->nome ?? 'o profissional conveniado da ASPRA PM/RN') . " está marcado {$quando}.\n"
+                . 'Para entrar, abra: ' . route('reuniao.sala', $r->codigo) . "\n"
+                . "Seu código: {$p->codigo_convite}\n"
+                . 'Na entrada, informe seu nome completo, seu CPF e o código. O atendimento é privado: a ASPRA não tem acesso ao conteúdo. '
+                . 'Funciona no celular ou no computador, pelo navegador.';
+        }
 
         return "Olá, {$p->nome}! A ASPRA PM/RN convida você para uma reunião por vídeo {$quando}.\n"
             . 'Assunto: ' . ($r->sigilosa() ? 'reunião do setor Jurídico' : $r->titulo) . "\n"
@@ -322,7 +431,7 @@ class ReuniaoService
         }
         if ($p->cpf_previo && $p->cpf !== $cpf) {
             $this->auditoria->registrar('reuniao_entrada_negada', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
-                'recurso_descricao' => $r->descricaoAuditoria() . " – CPF diferente do convite de {$p->nome}"], null, false);
+                'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? ' – CPF diferente do convite' : " – CPF diferente do convite de {$p->nome}")], null, false);
             throw new DomainException('O CPF não confere com o do convite. Confira os números ou fale com quem convidou você.');
         }
         if (!$p->cpf_previo && $p->cpf && $p->cpf !== $cpf) {
@@ -336,7 +445,7 @@ class ReuniaoService
         }
         $p->save();
         $this->auditoria->registrar('reuniao_entrada', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
-            'recurso_descricao' => $r->descricaoAuditoria() . " – {$p->nomeExibido()} (CPF " . CpfHelper::mascarar($cpf) . ') na sala de espera'], null, false);
+            'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? ' – entrada na sala de espera' : " – {$p->nomeExibido()} (CPF " . CpfHelper::mascarar($cpf) . ') na sala de espera')], null, false);
 
         return $p;
     }
@@ -395,7 +504,7 @@ class ReuniaoService
             $r->update(['status' => 'aberta', 'aberta_em' => now()]);
         }
         $this->auditoria->registrar('reuniao_admitido', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
-            'recurso_descricao' => $r->descricaoAuditoria() . " – aceitou {$p->nomeExibido()} (CPF {$p->cpfMascarado()})"], $quem);
+            'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? ' – entrada aceita' : " – aceitou {$p->nomeExibido()} (CPF {$p->cpfMascarado()})")], $quem);
     }
 
     public function recusar(User $quem, Reuniao $r, Participante $p): void
@@ -405,7 +514,7 @@ class ReuniaoService
         }
         $p->update(['status' => 'recusado']);
         $this->auditoria->registrar('reuniao_recusado', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
-            'recurso_descricao' => $r->descricaoAuditoria() . " – recusou a entrada de {$p->nomeExibido()}"], $quem);
+            'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? ' – entrada recusada' : " – recusou a entrada de {$p->nomeExibido()}")], $quem);
     }
 
     // ================================================================= durante a reunião
@@ -483,6 +592,7 @@ class ReuniaoService
 
     public function criarVotacao(User $u, Reuniao $r, string $pergunta, array $opcoes, string $modo): Votacao
     {
+        $this->exigirNaoPrivada($r, 'votação');
         if ($r->status !== 'aberta') {
             throw new DomainException('Abra a votação com a reunião acontecendo.');
         }
@@ -539,6 +649,7 @@ class ReuniaoService
 
     public function pedirGravacao(User $u, Reuniao $r): void
     {
+        $this->exigirNaoPrivada($r, 'gravação');
         if (!$r->gravacao_permitida) {
             throw new DomainException('A gravação não foi permitida quando a reunião foi marcada.');
         }
@@ -600,6 +711,7 @@ class ReuniaoService
 
     public function salvarAta(User $u, Reuniao $r, ?string $ata): void
     {
+        $this->exigirNaoPrivada($r, 'ata no sistema (as anotações ficam com o profissional)');
         $r->update(['ata' => $ata !== null ? mb_substr($ata, 0, 60000) : null]);
     }
 
@@ -612,14 +724,14 @@ class ReuniaoService
             $r->votacoes()->where('status', 'aberta')->get()->each(fn ($v) => $this->encerrarVotacao($u, $v));
             $this->pararGravacao($u, $r);
             $r->participantes()->where('status', 'admitido')->whereNull('saiu_em')->update(['saiu_em' => now()]);
-            $r->participantes()->where('status', 'admitido')->whereNull('codigo_presenca')->get()
+            $r->privada() ? null : $r->participantes()->where('status', 'admitido')->whereNull('codigo_presenca')->get()
                 ->each(fn ($p) => $p->update(['codigo_presenca' => $this->codigoLivre(Participante::class, 'codigo_presenca')]));
             $r->update(['status' => $r->aberta_em ? 'encerrada' : 'cancelada', 'encerrada_em' => now()]);
             Sinal::where('reuniao_id', $r->id)->delete(); // mensagens de conexão não servem mais
         });
         $presentes = $r->participantes()->where('status', 'admitido')->count();
         $this->auditoria->registrar('reuniao_encerrada', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
-            'recurso_descricao' => $r->descricaoAuditoria() . " – {$presentes} participante(s)"], $u);
+            'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? '' : " – {$presentes} participante(s)")], $u);
         if ($r->caso) {
             $this->casos->andamento($r->caso, 'reuniao', "Reunião por vídeo realizada: {$r->titulo}, com {$presentes} participante(s). "
                 . 'O relatório de presença, votações e ata está na reunião (Reuniões por vídeo).', $u);
@@ -628,6 +740,7 @@ class ReuniaoService
 
     public function emitirRelatorio(User $u, Reuniao $r): void
     {
+        $this->exigirNaoPrivada($r, 'relatório');
         if (!$r->codigo_relatorio) {
             $r->update(['codigo_relatorio' => $this->codigoLivre(Reuniao::class, 'codigo_relatorio'), 'relatorio_em' => now(), 'relatorio_por' => $u->id]);
             $this->auditoria->registrar('reuniao_relatorio', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
