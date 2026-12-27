@@ -40,6 +40,8 @@
                     <div id="v-aviso" class="position-absolute top-50 start-50 translate-middle text-white text-center px-3"><div class="spinner-border mb-2"></div><div id="v-aviso-texto">Preparando…</div></div>
                     <video id="v-local" autoplay playsinline muted class="position-absolute rounded border border-2 border-white" style="width:22%;max-width:220px;right:10px;bottom:10px;background:#000"></video>
                 </div>
+                <div id="v-sem-camera" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status"></div>
+                <div id="v-falha-gravacao" class="alert alert-danger small py-2 mt-2 mb-0 d-none" role="alert">Um trecho da gravação não foi salvo. Pare a gravação e peça de novo.</div>
                 <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
                     <button class="btn btn-outline-primary" id="v-mic"><i class="bi bi-mic"></i> Microfone</button>
                     <button class="btn btn-outline-primary" id="v-cam"><i class="bi bi-camera-video"></i> Câmera</button>
@@ -73,18 +75,23 @@
     const CSRF = '{{ csrf_token() }}', ICE = @json($ice);
     const $ = (id) => document.getElementById(id);
     let pc = null, local = null, ultimo = 0, primeira = true, fila = [], remotoDefinido = false, conectado = false, status = '{{ $s->status }}';
-    let fraca = false, gravador = null, gravando = false, timer = null;
+    let fraca = false, gravador = null, gravando = false, ctxGravacao = null, timer = null;
 
     const post = (url, dados, json = true) => fetch(url, {method: 'POST', credentials: 'same-origin', headers: json ? {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'} : {'X-CSRF-TOKEN': CSRF, Accept: 'application/json'}, body: json ? JSON.stringify(dados || {}) : dados});
     const sinal = (tipo, dados) => post(D.sinal, {tipo, dados: dados === undefined ? null : JSON.stringify(dados)});
     const aviso = (t) => { $('v-aviso').classList.toggle('d-none', !t); if (t) $('v-aviso-texto').textContent = t; };
+
+    function avisarSemCamera(erro) {
+        const motivo = erro.name === 'NotAllowedError' ? 'A câmera não foi liberada no navegador' : (erro.name === 'NotReadableError' ? 'A câmera está sendo usada por outro programa' : 'Câmera não encontrada neste aparelho');
+        $('v-sem-camera').textContent = motivo + ': a outra pessoa só vai ouvir você. Se corrigir, recarregue a página.'; $('v-sem-camera').classList.remove('d-none');
+    }
 
     async function midia() {
         if (local) return local;
         const video = fraca ? false : {width: {ideal: 640, max: 640}, height: {ideal: 360, max: 360}, frameRate: {ideal: 15, max: 15}};
         try { local = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}, video}); }
         catch (e) {
-            try { local = await navigator.mediaDevices.getUserMedia({audio: true, video: false}); $('v-cam').disabled = true; }
+            try { local = await navigator.mediaDevices.getUserMedia({audio: true, video: false}); $('v-cam').disabled = true; avisarSemCamera(e); }
             catch (e2) { aviso('Não foi possível usar o microfone. Libere a permissão do navegador e recarregue a página.'); throw e2; }
         }
         $('v-local').srcObject = local;
@@ -130,6 +137,8 @@
             const dados = s.dados ? JSON.parse(s.dados) : null;
             if (ATD && s.tipo === 'pronto') {
                 await midia(); novaConexao(); aviso('Conectando ao associado…');
+                // Sem câmera própria, ainda pede o vídeo do outro lado: a resposta não pode incluir vídeo se a oferta só tiver áudio
+                if (!local.getVideoTracks().length) pc.addTransceiver('video', {direction: 'recvonly'});
                 const oferta = await pc.createOffer(); await pc.setLocalDescription(oferta); sinal('oferta', pc.localDescription);
             } else if (!ATD && s.tipo === 'oferta') {
                 await midia(); novaConexao(); aviso('Conectando…');
@@ -139,8 +148,6 @@
                 await pc.setRemoteDescription(dados); await aplicarFila();
             } else if (s.tipo === 'ice' && pc) {
                 await adicionarIce(dados);
-            } else if (!ATD && s.tipo === 'gravar') {
-                $('v-consentimento').classList.remove('d-none');
             }
         }
     }
@@ -155,13 +162,16 @@
         $('v-tempo').textContent = e.duracao ? e.duracao : '';
         const grav = ['aceita', 'gravando'].includes(e.gravacao);
         $('v-gravando').classList.toggle('d-none', !grav);
+        if (!ATD) $('v-consentimento').classList.toggle('d-none', e.gravacao !== 'pedida');
         if (ATD) {
             const b = $('v-gravar');
-            if (e.gravacao === 'pedida') { b.disabled = true; b.innerHTML = 'Aguardando o associado autorizar…'; }
+            if (parando) { b.disabled = true; b.innerHTML = 'Salvando a gravação…'; }
+            else if (e.gravacao === 'pedida') { b.disabled = true; b.innerHTML = 'Aguardando o associado autorizar…'; }
             else if (e.gravacao === 'recusada') { b.disabled = true; b.innerHTML = 'O associado não autorizou a gravação'; }
             else if (grav) { b.disabled = false; b.innerHTML = '<i class="bi bi-stop-circle"></i> Parar gravação'; }
-            else if (e.gravacao === 'gravada') { b.disabled = true; b.innerHTML = 'Gravação salva'; }
-            if (e.gravacao === 'aceita' && !gravando) iniciarGravacao();
+            else if (e.gravacao === 'gravada') { b.disabled = false; b.innerHTML = '<i class="bi bi-record-circle"></i> Gravar de novo (novo pedido)'; }
+            else { b.disabled = false; b.innerHTML = '<i class="bi bi-record-circle"></i> Pedir para gravar'; }
+            if (grav && !gravando && !parando) iniciarGravacao();
         }
         if (['encerrada', 'cancelada'].includes(e.status)) encerrar();
     }
@@ -200,23 +210,50 @@
         const responder = async (aceito) => { await post(D.consentimento, {aceito}); $('v-consentimento').classList.add('d-none'); };
         $('v-aceito').onclick = () => responder(true); $('v-recuso').onclick = () => responder(false);
     } else {
-        $('v-gravar').onclick = async () => { if (gravando) { pararGravacao(); return; } await post(D.gravar); agendar(500); };
+        $('v-gravar').onclick = async () => { $('v-gravar').disabled = true; if (gravando) { $('v-gravar').textContent = 'Salvando a gravação…'; await pararGravacao(); } else await post(D.gravar); agendar(500); };
         let espera; $('v-notas').oninput = () => { clearTimeout(espera); espera = setTimeout(async () => { await post(D.anotacoes, {anotacoes: $('v-notas').value}); $('v-notas-ok').textContent = 'salvo'; }, 1200); };
     }
 
     // ------------------------------------------------ gravação (no navegador de quem atende, só depois do "concordo")
     function iniciarGravacao() {
         const remoto = $('v-remoto').srcObject; if (!remoto || !local || !window.MediaRecorder) return;
-        const ctx = new AudioContext(), destino = ctx.createMediaStreamDestination();
+        inicioSalvo = false; $('v-falha-gravacao').classList.add('d-none');
+        const ctx = ctxGravacao = new AudioContext(), destino = ctx.createMediaStreamDestination();
         [remoto, local].forEach((s) => { if (s.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(destino); });
         const faixas = [...remoto.getVideoTracks().slice(0, 1), ...destino.stream.getAudioTracks()];
         const tipo = ['video/webm;codecs=vp8,opus', 'video/webm', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t));
         gravador = new MediaRecorder(new MediaStream(faixas), {mimeType: tipo, videoBitsPerSecond: 300000, audioBitsPerSecond: 32000});
-        gravador.ondataavailable = (e) => { if (e.data && e.data.size) { const f = new FormData(); f.append('pedaco', e.data, 'pedaco.webm'); post(D.pedaco, f, false); } };
-        gravador.onstop = () => { post(D.parar); };
+        gravador.ondataavailable = (e) => { if (e.data && e.data.size) enviarTrecho(e.data); };
         gravador.start(10000); gravando = true;
     }
-    function pararGravacao() { if (gravador && gravador.state !== 'inactive') gravador.stop(); gravando = false; }
+
+    // Os trechos vão um de cada vez, na ordem; o primeiro de cada gravação avisa o servidor de que é outra
+    let envios = Promise.resolve(), inicioSalvo = false, parando = null;
+    function enviarTrecho(blob) {
+        const falhou = () => $('v-falha-gravacao').classList.remove('d-none');
+        envios = envios.then(async () => {
+            const f = new FormData(); f.append('pedaco', blob, 'pedaco.webm'); if (!inicioSalvo) f.append('inicio', '1');
+            const r = await post(D.pedaco, f, false); if (r.ok) inicioSalvo = true; else falhou();
+        }).catch(falhou);
+    }
+    /** Só termina depois que o trecho final chegou ao servidor */
+    function pararGravacao() {
+        if (parando) return parando;
+        if (!gravando) return Promise.resolve();
+        gravando = false;
+        const fim = gravador.state === 'inactive' ? Promise.resolve() : new Promise((ok) => { gravador.onstop = ok; gravador.stop(); });
+        fim.then(() => ctxGravacao.close()).catch(() => {});
+        parando = fim.then(() => envios).then(() => post(D.parar)).catch(() => {}).then(() => { parando = null; });
+        return parando;
+    }
+    // Encerrar ou sair com a gravação ligada: primeiro salva o trecho final
+    raiz.querySelectorAll('form[method="POST"]').forEach((f) => f.addEventListener('submit', async (ev) => {
+        if (ev.defaultPrevented || (!gravando && !parando)) return;
+        ev.preventDefault();
+        const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Salvando a gravação…';
+        await Promise.race([pararGravacao(), new Promise((ok) => setTimeout(ok, 15000))]);
+        f.submit();
+    }));
 
     ciclo();
 })();

@@ -172,7 +172,7 @@ class VideoController extends Controller
     {
         $r->validate(['pedaco' => ['required', 'file', 'max:51200']]);
         try {
-            $this->video->receberPedaco($r->user(), $sala, $r->file('pedaco'));
+            $this->video->receberPedaco($r->user(), $sala, $r->file('pedaco'), $r->boolean('inicio'));
         } catch (DomainException $e) {
             return response()->json(['erro' => $e->getMessage()], 409);
         }
@@ -189,9 +189,10 @@ class VideoController extends Controller
 
     public function gravacao(Request $r, Sala $sala)
     {
-        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $sala->gravacao_arquivo && $sala->gravacao_partes > 0, 404);
-        app(\App\Services\AuditoriaService::class)->registrar('video_gravacao_assistida', ['sala' => $sala->codigo, 'associado_id' => $sala->associado_id], $r->user());
+        $n = max(1, $r->integer('n', 1));
+        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $sala->partesDaGravacao($n), 404);
+        app(\App\Services\AuditoriaService::class)->registrar('video_gravacao_assistida', ['sala' => $sala->codigo, 'gravacao' => $n, 'associado_id' => $sala->associado_id], $r->user());
 
-        return response()->stream(fn () => $this->video->transmitirGravacao($sala), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
+        return response()->stream(fn () => $this->video->transmitirGravacao($sala, $n), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
     }
 }

@@ -181,8 +181,7 @@ class VideoService
         if (!$s->aberta()) {
             return;
         }
-        $s->update(['status' => $s->status === 'espera' ? 'cancelada' : 'encerrada', 'encerrada_em' => now(),
-            'gravacao' => in_array($s->gravacao, ['gravando', 'aceita'], true) && $s->gravacao_bytes > 0 ? 'gravada' : ($s->gravacao === 'gravando' ? 'nao' : $s->gravacao)]);
+        $s->update(['status' => $s->status === 'espera' ? 'cancelada' : 'encerrada', 'encerrada_em' => now()] + $s->camposAoParar());
         $s->sinais()->create(['de' => $lado, 'tipo' => 'sair']);
         $this->auditoria->registrar('video_atendimento_encerrado', ['sala' => $s->codigo, 'por' => $lado, 'duracao' => $s->duracao()], $u);
     }
@@ -193,6 +192,9 @@ class VideoService
     {
         if ($s->status !== 'em_andamento' || $s->atendente_id !== $u->id) {
             throw new DomainException('Só quem está atendendo pode pedir para gravar.');
+        }
+        if (in_array($s->gravacao, ['pedida', 'aceita', 'gravando'], true)) {
+            return;
         }
         $s->update(['gravacao' => 'pedida']);
         $this->sinal($s, 'atendente', 'gravar', null);
@@ -207,36 +209,49 @@ class VideoService
         $this->auditoria->registrar($aceito ? 'video_gravacao_autorizada' : 'video_gravacao_recusada', ['sala' => $s->codigo, 'associado_id' => $s->associado_id], $u);
     }
 
-    /** Pedaços da gravação chegam a cada 10 s (se o navegador cair, o que já chegou fica salvo) */
-    public function receberPedaco(User $u, Sala $s, UploadedFile $pedaco): void
+    /** Pedaços da gravação chegam a cada 10 s (se o navegador cair, o que já chegou fica salvo). $inicio: começa outra gravação */
+    public function receberPedaco(User $u, Sala $s, UploadedFile $pedaco, bool $inicio = false): void
     {
-        if ($s->atendente_id !== $u->id || !in_array($s->gravacao, ['aceita', 'gravando'], true)) {
+        if ($s->atendente_id !== $u->id || !$s->aceitaTrecho()) {
             throw new DomainException('Gravação não autorizada pelo associado.');
         }
-        // Cada pedaço vira um arquivo numerado (o S3 não acrescenta no fim de um arquivo). A trava evita dois com o mesmo número
-        DB::transaction(function () use ($s, $pedaco) {
-            $sala = Sala::lockForUpdate()->findOrFail($s->id);
-            if ($sala->gravacao_bytes + $pedaco->getSize() > self::LIMITE_GRAVACAO_BYTES) {
+        $this->guardarPedaco($s, $pedaco, $inicio, 'videoatendimentos', self::LIMITE_GRAVACAO_BYTES);
+    }
+
+    /** Cada pedaço vira um arquivo numerado (o S3 não acrescenta no fim de um arquivo). A trava evita dois com o mesmo número */
+    public function guardarPedaco(Sala|\App\Models\Reuniao\Reuniao $s, UploadedFile $pedaco, bool $inicio, string $raiz, int $limite): void
+    {
+        DB::transaction(function () use ($s, $pedaco, $inicio, $raiz, $limite) {
+            $atual = $s->newQuery()->lockForUpdate()->findOrFail($s->id);
+            if (!$atual->aceitaTrecho()) {
+                throw new DomainException('A gravação já foi encerrada.');
+            }
+            if ($atual->gravacao_bytes + $pedaco->getSize() > $limite) {
                 throw new DomainException('A gravação chegou ao limite de tamanho.');
             }
-            $pasta = $sala->gravacao_arquivo ?: 'videoatendimentos/' . now()->format('Y/m') . '/' . $sala->codigo;
-            $parte = $sala->gravacao_partes + 1;
+            $pasta = $atual->gravacao_arquivo ?: $raiz . '/' . now()->format('Y/m') . '/' . $atual->codigo;
+            $parte = $atual->gravacao_partes + 1;
+            $gravacoes = $atual->gravacoesSalvas();
+            if ($inicio || !$gravacoes) {
+                $gravacoes[] = ['parte' => $parte, 'em' => now()->toDateTimeString()];
+            }
             Storage::disk(self::DISCO)->putFileAs($pasta, $pedaco, self::nomeParte($parte));
-            $sala->update(['gravacao_arquivo' => $pasta, 'gravacao_partes' => $parte, 'gravacao' => 'gravando',
-                'gravacao_bytes' => $sala->gravacao_bytes + $pedaco->getSize()]);
+            $atual->update(['gravacao_arquivo' => $pasta, 'gravacao_partes' => $parte, 'gravacoes' => $gravacoes,
+                'gravacao' => in_array($atual->gravacao, ['aceita', 'gravando'], true) ? 'gravando' : 'gravada',
+                'gravacao_bytes' => $atual->gravacao_bytes + $pedaco->getSize()]);
         });
         $s->refresh();
     }
 
-    private static function nomeParte(int $n): string
+    public static function nomeParte(int $n): string
     {
         return sprintf('%06d.webm', $n);
     }
 
-    /** Manda a gravação para a saída, parte por parte, na ordem em que foi gravada */
-    public function transmitirGravacao(Sala $s): void
+    /** Manda a gravação nº $n para a saída, parte por parte, na ordem em que foi gravada */
+    public function transmitirGravacao(Sala|\App\Models\Reuniao\Reuniao $s, int $n = 1): void
     {
-        for ($i = 1; $i <= $s->gravacao_partes; $i++) {
+        foreach ($s->partesDaGravacao($n) as $i) {
             $parte = Storage::disk(self::DISCO)->readStream($s->gravacao_arquivo . '/' . self::nomeParte($i));
             if ($parte) {
                 fpassthru($parte);
@@ -247,8 +262,8 @@ class VideoService
 
     public function pararGravacao(User $u, Sala $s): void
     {
-        if ($s->atendente_id === $u->id && $s->gravacao === 'gravando') {
-            $s->update(['gravacao' => 'gravada']);
+        if ($s->atendente_id === $u->id && $s->gravacao !== 'pedida') {
+            $s->update($s->camposAoParar());
         }
     }
 

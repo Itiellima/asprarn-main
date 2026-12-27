@@ -40,7 +40,7 @@
         <table class="table table-sm bg-white shadow-sm">
             <thead><tr><th>Data</th><th>Associado</th><th>Setor</th><th>Atendente</th><th>Duração</th><th>Gravação</th></tr></thead>
             <tbody>@forelse ($recentes as $s)<tr><td>{{ $s->iniciada_em?->format('d/m/Y H:i') }}</td><td>{{ $s->associado?->nome }}</td><td>{{ \App\Models\Video\Sala::AREAS[$s->area] }}</td><td>{{ $s->atendente?->name }}</td><td>{{ $s->duracao() }}</td>
-                <td>@if ($s->gravacao === 'gravada' && $s->gravacao_arquivo)<a href="{{ route('video.gravacao', $s) }}" target="_blank">assistir</a>@elseif ($s->gravacao === 'recusada')<span class="text-muted small">associado não autorizou</span>@else — @endif</td></tr>@empty<tr><td colspan="6" class="text-muted">Nenhum ainda.</td></tr>@endforelse</tbody>
+                <td>@if ($s->gravacoesSalvas())@include('video._gravacoes', ['rota' => 'video.gravacao', 'de' => $s, 'texto' => 'assistir', 'classe' => 'me-2'])@elseif ($s->gravacao === 'recusada')<span class="text-muted small">associado não autorizou</span>@else — @endif</td></tr>@empty<tr><td colspan="6" class="text-muted">Nenhum ainda.</td></tr>@endforelse</tbody>
         </table>
     </div>
     <script>

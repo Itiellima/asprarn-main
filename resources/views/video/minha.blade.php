@@ -38,7 +38,7 @@
                     <div class="list-group-item d-flex justify-content-between align-items-center">
                         <div><b>{{ \App\Models\Video\Sala::AREAS[$h->area] }}</b> com {{ $h->atendente?->name ?? 'a equipe' }}
                             <div class="small text-muted">{{ $h->iniciada_em?->format('d/m/Y H:i') }} · {{ $h->duracao() }}{{ $h->assunto ? ' · ' . $h->assunto : '' }}</div></div>
-                        @if ($h->gravacao === 'gravada' && $h->gravacao_arquivo)<a href="{{ route('video.gravacao', $h) }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-play-circle"></i> Assistir gravação</a>@endif
+                        <div class="d-flex flex-wrap gap-1 justify-content-end">@include('video._gravacoes', ['rota' => 'video.gravacao', 'de' => $h, 'texto' => 'Assistir gravação', 'classe' => 'btn btn-sm btn-outline-primary'])</div>
                     </div>
                 @endforeach
             </div>

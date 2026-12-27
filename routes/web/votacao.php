@@ -41,7 +41,7 @@ Route::middleware(['auth', 'role:presidente|admin|comissao_eleitoral'])->prefix(
 // ---------------------------------------------------------------- eleitor
 // Sem conta no sistema: entra com CPF + código de acesso da Comissão Eleitoral (públicas)
 Route::get('/votacao/entrar', [EleitorController::class, 'login'])->name('votacao.entrar');
-Route::post('/votacao/entrar', [EleitorController::class, 'entrar'])->middleware('throttle:20,1')->name('votacao.entrar.enviar');
+Route::post('/votacao/entrar', [EleitorController::class, 'entrar'])->middleware('throttle:20,1,votacao-entrar')->name('votacao.entrar.enviar');
 Route::post('/votacao/sair', [EleitorController::class, 'sair'])->name('votacao.sair');
 
 // Associado logado (área do associado) ou sessão aberta com o código
@@ -49,7 +49,7 @@ Route::middleware(VotanteAutenticado::class)->prefix('votacao')->name('votacao.'
     Route::get('/', [EleitorController::class, 'lista'])->name('lista');
     Route::get('/{pleito}', [EleitorController::class, 'cedula'])->whereNumber('pleito')->name('cedula');
     Route::post('/{pleito}/confirmar', [EleitorController::class, 'confirmar'])->whereNumber('pleito')->name('confirmar');
-    Route::post('/{pleito}/votar', [EleitorController::class, 'votar'])->whereNumber('pleito')->middleware('throttle:30,1')->name('votar');
+    Route::post('/{pleito}/votar', [EleitorController::class, 'votar'])->whereNumber('pleito')->middleware('throttle:30,1,votacao-votar')->name('votar');
     Route::get('/{pleito}/comprovante', [EleitorController::class, 'comprovante'])->whereNumber('pleito')->name('comprovante');
     Route::get('/{pleito}/resultado', [EleitorController::class, 'resultado'])->whereNumber('pleito')->name('resultado');
     Route::get('/foto/{opcao}', [EleitorController::class, 'foto'])->whereNumber('opcao')->name('foto');

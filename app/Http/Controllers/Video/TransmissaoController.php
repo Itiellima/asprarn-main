@@ -211,6 +211,12 @@ class TransmissaoController extends Controller
                 $achado = ['tipo' => 'voto', 'v' => $v];
             } elseif ($t = Transmissao::where('codigo_relatorio', $codigo)->withCount(['presencas' => fn ($q) => $q->whereNotNull('ciente_em')])->first()) {
                 $achado = ['tipo' => 'relatorio', 't' => $t];
+            } elseif ($rp = \App\Models\Reuniao\Participante::where('codigo_presenca', $codigo)->with('reuniao')->first()) {
+                $achado = ['tipo' => 'r_presenca', 'p' => $rp];
+            } elseif ($rv = \App\Models\Reuniao\Voto::where('codigo', $codigo)->with(['votacao.reuniao', 'participante'])->first()) {
+                $achado = ['tipo' => 'r_voto', 'v' => $rv];
+            } elseif ($rr = \App\Models\Reuniao\Reuniao::where('codigo_relatorio', $codigo)->withCount(['participantes' => fn ($q) => $q->where('status', 'admitido')])->first()) {
+                $achado = ['tipo' => 'r_relatorio', 'r' => $rr];
             } else {
                 $achado = ['tipo' => 'nada'];
             }

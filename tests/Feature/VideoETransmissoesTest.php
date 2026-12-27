@@ -64,6 +64,8 @@ class VideoETransmissoesTest extends TestCase
         $adv = $this->advogado();
         $this->actingAs($adv)->get(route('video.painel'))->assertOk()->assertSee('SD PRIMEIRO')->assertSee('CB SEGUNDO');
         $this->actingAs($adv)->post(route('video.atender', $s1))->assertRedirect(route('video.sala', $s1));
+        // Quem atende sem câmera ainda pede (e recebe) o vídeo do associado, e é avisado de que está sem câmera
+        $this->actingAs($adv)->get(route('video.sala', $s1))->assertOk()->assertSee("addTransceiver('video', {direction: 'recvonly'})", false)->assertSee('v-sem-camera', false);
         $this->assertSame('em_andamento', $s1->fresh()->status);
         $this->actingAs($u2)->getJson(route('video.estado', $s2))->assertJson(['na_frente' => 0]); // andou a fila
 
@@ -108,6 +110,67 @@ class VideoETransmissoesTest extends TestCase
         $this->assertSame('primeira-segunda', $this->actingAs($u)->get(route('video.gravacao', $s))->assertOk()->streamedContent());
         $outro = $this->associado('OUTRO', '11144477735');
         $this->actingAs($outro)->get(route('video.gravacao', $s))->assertNotFound();
+    }
+
+    public function test_parar_e_gravar_de_novo_pede_outra_autorizacao_e_guarda_as_duas_gravacoes(): void
+    {
+        $u = $this->associado('SD GRAVADO', '52998224725');
+        $adv = $this->advogado();
+        $s = app(VideoService::class)->entrarNaEspera($u, 'juridico', null);
+        app(VideoService::class)->atender($adv, $s);
+        $trecho = fn (string $texto, bool $inicio) => $this->actingAs($adv)->post(route('video.pedaco', $s),
+            ['pedaco' => UploadedFile::fake()->createWithContent('p.webm', $texto)] + ($inicio ? ['inicio' => '1'] : []));
+        $pedirEAceitar = function () use ($adv, $u, $s) {
+            $this->actingAs($adv)->postJson(route('video.gravar', $s))->assertOk();
+            $this->assertSame('pedida', $s->fresh()->gravacao);
+            $this->actingAs($u)->postJson(route('video.consentimento', $s), ['aceito' => true])->assertOk();
+        };
+
+        $pedirEAceitar();
+        $trecho('um-a|', true)->assertOk();
+        $trecho('um-b', false)->assertOk();
+        $this->actingAs($adv)->postJson(route('video.parar', $s))->assertOk();
+        $this->assertSame('gravada', $s->fresh()->gravacao);
+
+        // Novo pedido: sem a nova autorização não grava
+        $this->actingAs($adv)->postJson(route('video.gravar', $s))->assertOk();
+        $trecho('sem-autorizacao', true)->assertStatus(409);
+        $this->actingAs($u)->postJson(route('video.consentimento', $s), ['aceito' => true])->assertOk();
+        $trecho('dois-a|', true)->assertOk();
+
+        // O associado sai com a gravação ligada: o trecho final ainda entra, mas só logo depois
+        $this->actingAs($u)->post(route('video.sair', $s));
+        $trecho('dois-final', false)->assertOk();
+        $this->travel(2)->minutes();
+        $trecho('tarde-demais', false)->assertStatus(409);
+
+        $ver = fn (int $n) => $this->actingAs($u)->get(route('video.gravacao', [$s, 'n' => $n]));
+        $this->assertSame('um-a|um-b', $ver(1)->assertOk()->streamedContent());
+        $this->assertSame('dois-a|dois-final', $ver(2)->assertOk()->streamedContent());
+        $ver(3)->assertNotFound();
+        $this->actingAs($u)->get(route('minha-area.video'))->assertSee('Gravação 1')->assertSee('Gravação 2');
+        $this->actingAs($adv)->get(route('video.painel'))->assertSee('Gravação 1')->assertSee('Gravação 2');
+    }
+
+    public function test_recusar_o_segundo_pedido_nao_esconde_a_primeira_gravacao(): void
+    {
+        $u = $this->associado('SD GRAVADO', '52998224725');
+        $adv = $this->advogado();
+        $s = app(VideoService::class)->entrarNaEspera($u, 'juridico', null);
+        app(VideoService::class)->atender($adv, $s);
+        $s->refresh()->update(['gravacao' => 'aceita']);
+        // Gravação curta: parou antes de chegar o primeiro trecho
+        $this->actingAs($adv)->postJson(route('video.parar', $s))->assertOk();
+        $this->assertSame('nao', $s->fresh()->gravacao);
+        $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->createWithContent('p.webm', 'curta'), 'inicio' => '1'])->assertOk();
+        $this->assertSame('gravada', $s->fresh()->gravacao);
+
+        $this->actingAs($adv)->postJson(route('video.gravar', $s))->assertOk();
+        $this->actingAs($u)->postJson(route('video.consentimento', $s), ['aceito' => false])->assertOk();
+        $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->createWithContent('p.webm', 'x')])->assertStatus(409);
+        $this->actingAs($adv)->post(route('video.sair', $s));
+        $this->actingAs($u)->get(route('minha-area.video'))->assertSee('Assistir gravação');
+        $this->assertSame('curta', $this->actingAs($u)->get(route('video.gravacao', $s))->assertOk()->streamedContent());
     }
 
     public function test_associado_recusa_gravacao_e_equipe_chama_associado_pelo_cpf(): void
