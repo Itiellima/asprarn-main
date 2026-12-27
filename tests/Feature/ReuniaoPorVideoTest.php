@@ -1,0 +1,329 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Associado;
+use App\Models\Auditoria;
+use App\Models\Juridico\Andamento;
+use App\Models\Juridico\Caso;
+use App\Models\Juridico\TipoCaso;
+use App\Models\ProtocoloUnidade;
+use App\Models\Reuniao\Participante;
+use App\Models\Reuniao\Reuniao;
+use App\Models\Reuniao\Sinal;
+use App\Models\Reuniao\Voto;
+use App\Models\User;
+use App\Services\Juridico\CasoService;
+use App\Services\Video\ReuniaoService;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Reuniões por vídeo fechadas: quem pode marcar, convite de dentro e de fora (nome + CPF + código), sala de espera,
+ * limite de pessoas, presença, votação, gravação só com todos de acordo, relatório e conferência por código.
+ */
+class ReuniaoPorVideoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $pres;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        $this->pres = $this->usuario(['presidente'], ['name' => 'Eduardo Canuto de Oliveira']);
+    }
+
+    private function usuario(array $perfis, array $extra = []): User
+    {
+        $u = User::factory()->create($extra + ['two_factor_confirmed_at' => now(), 'two_factor_secret' => encrypt('x'), 'oab' => '1234', 'oab_uf' => 'RN']);
+        $u->assignRole($perfis);
+
+        return $u;
+    }
+
+    private function marcar(User $u, array $d = []): Reuniao
+    {
+        $this->actingAs($u)->post(route('reunioes.store'), $d + ['titulo' => 'Reunião com os diretores das regionais', 'tipo' => 'diretoria', 'modo' => 'sistema'])
+            ->assertRedirect();
+
+        return Reuniao::latest('id')->firstOrFail();
+    }
+
+    private function caso(User $adv): Caso
+    {
+        return app(CasoService::class)->abrir($adv, ['tipo_id' => TipoCaso::where('categoria', 'individual')->firstOrFail()->id,
+            'titulo' => 'Posse de terra – família do associado', 'associados' => [], 'responsaveis' => [$adv->id => null], 'sigiloso' => true]);
+    }
+
+    public function test_quem_pode_marcar_cada_tipo_de_reuniao(): void
+    {
+        $servico = app(ReuniaoService::class);
+        $this->assertSame(array_keys(Reuniao::TIPOS), $servico->tiposQuePodeMarcar($this->pres));
+
+        $diretor = $this->usuario(['membro_setor']);
+        $sec = ProtocoloUnidade::where('sigla', 'SEC')->firstOrFail();
+        $diretor->unidadesProtocolo()->attach($sec->id);
+        $this->assertSame(['setor'], $servico->tiposQuePodeMarcar($diretor));
+
+        // Diretor só marca no próprio setor
+        $outro = ProtocoloUnidade::where('id', '!=', $sec->id)->firstOrFail();
+        $this->actingAs($diretor)->post(route('reunioes.store'), ['titulo' => 'X', 'tipo' => 'setor', 'unidade_id' => $outro->id, 'modo' => 'sistema'])
+            ->assertSessionHas('error');
+        $r = $this->marcar($diretor, ['tipo' => 'setor', 'unidade_id' => $sec->id]);
+        $this->assertSame($sec->id, $r->unidade_id);
+        $this->actingAs($diretor)->post(route('reunioes.store'), ['titulo' => 'X', 'tipo' => 'diretoria', 'modo' => 'sistema'])->assertSessionHas('error');
+
+        // Associado comum não marca
+        $assoc = $this->usuario(['associado']);
+        $this->assertSame([], $servico->tiposQuePodeMarcar($assoc));
+        $this->actingAs($assoc)->get(route('reunioes.index'))->assertForbidden();
+    }
+
+    public function test_advogado_so_marca_nos_casos_dele_e_coordenador_em_todos(): void
+    {
+        $adv = $this->usuario(['advogado']);
+        $outroAdv = $this->usuario(['advogado']);
+        $coord = $this->usuario(['advogado', 'coordenador_juridico']);
+        $caso = $this->caso($adv);
+
+        $this->actingAs($outroAdv)->post(route('reunioes.store'), ['titulo' => 'Orientação de testemunhas', 'tipo' => 'juridico', 'caso_id' => $caso->id, 'modo' => 'sistema'])
+            ->assertSessionHas('error');
+        $r = $this->marcar($adv, ['titulo' => 'Reunião com a família', 'tipo' => 'juridico', 'caso_id' => $caso->id]);
+        $this->assertFalse($r->gravacao_permitida, 'No Jurídico a gravação vem desligada');
+        $this->assertTrue(Andamento::where('caso_id', $caso->id)->where('tipo', 'reuniao')->exists(), 'Fica registrada no andamento do caso');
+
+        $this->marcar($coord, ['titulo' => 'Conciliação', 'tipo' => 'juridico', 'caso_id' => $caso->id]);
+        $this->assertFalse(app(ReuniaoService::class)->podeVer($outroAdv, $r), 'Sigilo do caso: outro advogado não vê');
+        $this->actingAs($outroAdv)->get(route('reunioes.show', $r))->assertForbidden();
+    }
+
+    public function test_convidado_de_fora_entra_com_nome_cpf_e_codigo_e_aguarda_na_sala_de_espera(): void
+    {
+        $r = $this->marcar($this->pres);
+        $this->actingAs($this->pres)->post(route('reunioes.convidar-externo', $r), ['nome' => 'João da Silva', 'cpf' => '529.982.247-25', 'telefone' => '84999990000'])
+            ->assertSessionHas('success');
+        $conv = Participante::where('externo', true)->firstOrFail();
+        $this->assertMatchesRegularExpression('/^[A-Z2-9]{4}-[A-Z2-9]{4}$/', $conv->codigo_convite);
+        $this->assertStringContainsString($conv->codigo_convite, app(ReuniaoService::class)->textoConvite($r, $conv));
+
+        auth()->logout();
+        $this->get(route('reuniao.sala', $r->codigo))->assertOk()->assertSee('Código do convite')->assertSee('registrada');
+        // Sem ciência, CPF inválido, CPF diferente do convite, código errado: não entra
+        $base = ['nome' => 'João da Silva', 'cpf' => '52998224725', 'codigo' => $conv->codigo_convite, 'ciente' => '1'];
+        $this->post(route('reuniao.entrar', $r->codigo), ['ciente' => null] + $base)->assertSessionHas('error');
+        $this->post(route('reuniao.entrar', $r->codigo), ['cpf' => '12345678900'] + $base)->assertSessionHas('error');
+        $this->post(route('reuniao.entrar', $r->codigo), ['cpf' => '11144477735'] + $base)->assertSessionHas('error');
+        $this->post(route('reuniao.entrar', $r->codigo), ['codigo' => 'AAAA-BBBB'] + $base)->assertSessionHas('error');
+        $this->assertTrue(Auditoria::where('evento', 'reuniao_entrada_negada')->exists());
+
+        $this->post(route('reuniao.entrar', $r->codigo), $base)->assertRedirect(route('reuniao.sala', $r->codigo));
+        $conv->refresh();
+        $this->assertSame('espera', $conv->status);
+        $this->assertNotNull($conv->ciente_em);
+        $this->get(route('reuniao.sala', $r->codigo))->assertOk()->assertSee('sala de espera');
+        $this->getJson(route('reuniao.estado', $r->codigo))->assertOk()->assertJsonPath('eu.status', 'espera')->assertJsonPath('sinais', []);
+        // Na espera não manda sinal de vídeo
+        $this->postJson(route('reuniao.sinal', $r->codigo), ['tipo' => 'pronto'])->assertStatus(422);
+
+        // Quem organiza vê na sala de espera (CPF mascarado) e aceita
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1'])->assertRedirect();
+        $this->assertSame('aberta', $r->fresh()->status);
+        $this->getJson(route('reuniao.estado', $r->codigo))->assertJsonPath('espera.0.cpf', '***.982.247-**')->assertJsonPath('espera.0.cpf_confere', true);
+        $this->postJson(route('reunioes.admitir', [$r, $conv]), ['acao' => 'aceitar'])->assertOk();
+        $this->assertSame('admitido', $conv->fresh()->status);
+    }
+
+    public function test_convite_sem_cpf_previo_fica_preso_ao_primeiro_cpf_usado(): void
+    {
+        $r = $this->marcar($this->pres);
+        $conv = app(ReuniaoService::class)->convidarExterno($this->pres, $r, 'Testemunha', null, null);
+        $svc = app(ReuniaoService::class);
+        $svc->entrarExterno($r, 'Testemunha Um', '52998224725', $conv->codigo_convite, true, null, '1.1.1.1');
+        $this->expectException(\DomainException::class);
+        $svc->entrarExterno($r, 'Outra pessoa', '11144477735', $conv->codigo_convite, true, null, '1.1.1.2');
+    }
+
+    public function test_usuario_do_sistema_convidado_entra_direto_e_nao_convidado_nao_entra(): void
+    {
+        $r = $this->marcar($this->pres);
+        $a = Associado::forceCreate(['nome' => 'MARIA DAS GRAÇAS LIMA', 'cpf' => '11144477735', 'matricula' => '7654321']);
+        $assoc = User::factory()->create(['associado_id' => $a->id, 'name' => 'MARIA DAS GRAÇAS LIMA', 'email' => 'maria@exemplo.com']);
+        $assoc->assignRole('associado');
+        $intruso = $this->usuario(['associado']);
+
+        $this->actingAs($this->pres)->post(route('reunioes.convidar', $r), ['busca' => '111.444.777-35'])->assertSessionHas('success');
+        $p = Participante::where('user_id', $assoc->id)->firstOrFail();
+        $this->assertSame('11144477735', $p->cpf);
+        $this->assertDatabaseHas('notificacoes', ['associado_id' => $a->id, 'titulo' => 'Convite para reunião por vídeo']);
+
+        $this->actingAs($intruso)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1'])->assertSessionHas('error');
+        $this->actingAs($intruso)->getJson(route('reuniao.estado', $r->codigo))->assertForbidden();
+
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->actingAs($assoc)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1'])->assertRedirect(route('reuniao.sala', $r->codigo));
+        $this->assertSame('admitido', $p->fresh()->status);
+        $this->actingAs($assoc)->get(route('reuniao.sala', $r->codigo))->assertOk()->assertSee('r-grade', false);
+    }
+
+    public function test_sinais_de_video_vao_so_para_quem_esta_na_reuniao(): void
+    {
+        $r = $this->marcar($this->pres);
+        $u2 = $this->usuario(['moderador']);
+        $u3 = $this->usuario(['moderador']);
+        foreach ([$u2, $u3] as $u) {
+            app(ReuniaoService::class)->convidarUsuario($this->pres, $r, $u);
+        }
+        foreach ([$this->pres, $u2, $u3] as $u) {
+            $this->actingAs($u)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        }
+        $p1 = Participante::where('user_id', $this->pres->id)->first();
+        $p2 = Participante::where('user_id', $u2->id)->first();
+        $this->actingAs($this->pres)->postJson(route('reuniao.sinal', $r->codigo), ['tipo' => 'oferta', 'para' => $p2->id, 'dados' => '{"sdp":"x"}'])->assertOk();
+        $this->actingAs($u2)->getJson(route('reuniao.estado', $r->codigo))->assertJsonCount(1, 'sinais')->assertJsonPath('sinais.0.de_id', $p1->id)
+            ->assertJsonCount(3, 'participantes');
+        $this->actingAs($u3)->getJson(route('reuniao.estado', $r->codigo))->assertJsonCount(0, 'sinais');
+    }
+
+    public function test_sala_do_sistema_tem_limite_de_seis_pessoas(): void
+    {
+        $r = $this->marcar($this->pres);
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $svc = app(ReuniaoService::class);
+        for ($i = 0; $i < 5; $i++) {
+            $u = $this->usuario(['moderador']);
+            $svc->convidarUsuario($this->pres, $r, $u);
+            $svc->entrarUsuario($u, $r, true, null, null);
+        }
+        $setimo = $this->usuario(['moderador']);
+        $svc->convidarUsuario($this->pres, $r, $setimo);
+        $this->expectExceptionMessage('A sala está cheia');
+        $svc->entrarUsuario($setimo, $r, true, null, null);
+    }
+
+    public function test_reuniao_ampla_exige_link_ou_servidor_proprio(): void
+    {
+        $this->actingAs($this->pres)->post(route('reunioes.store'), ['titulo' => 'Ampla', 'tipo' => 'diretoria', 'modo' => 'ampla'])->assertSessionHas('error');
+        $r = $this->marcar($this->pres, ['modo' => 'ampla', 'link_externo' => 'https://meet.google.com/abc-defg-hij']);
+        $this->assertSame(20, $r->limite());
+        $this->assertSame('https://meet.google.com/abc-defg-hij', $r->linkVideochamada());
+
+        config(['services.video.servidor_reunioes' => 'https://video.asprarn.com.br/']);
+        $r2 = $this->marcar($this->pres, ['modo' => 'ampla']);
+        $this->assertSame('https://video.asprarn.com.br/aspra-' . $r2->codigo, $r2->linkVideochamada());
+    }
+
+    public function test_votacao_nominal_presenca_encerramento_relatorio_e_conferencia(): void
+    {
+        $r = $this->marcar($this->pres);
+        $svc = app(ReuniaoService::class);
+        $conv = $svc->convidarExterno($this->pres, $r, 'José Ribamar', '52998224725', null);
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $svc->entrarExterno($r, 'José Ribamar da Costa', '52998224725', $conv->codigo_convite, true, null, null);
+        $svc->admitir($this->pres, $r, $conv->fresh());
+
+        // Tempo de participação: no máximo 10 s por aviso da página
+        $conv->refresh()->forceFill(['visto_em' => now()->subMinutes(3)])->save();
+        $svc->marcarVisto($r->fresh(), $conv->fresh());
+        $this->assertSame(10, $conv->fresh()->segundos);
+
+        $this->actingAs($this->pres)->postJson(route('reunioes.votacoes.store', $r), ['pergunta' => 'Todos concordam com o acordo?', 'opcoes' => "Concordo\nNão concordo", 'modo' => 'nominal'])->assertOk();
+        $v = $r->votacoes()->firstOrFail();
+        $session = ['reuniao_participante.' . $r->id => $conv->id];
+        auth()->logout();
+        $this->withSession($session)->postJson(route('reuniao.votar', [$r->codigo, $v->id]), ['opcao' => 'Talvez'])->assertStatus(422);
+        $codigoVoto = $this->withSession($session)->postJson(route('reuniao.votar', [$r->codigo, $v->id]), ['opcao' => 'Concordo'])->assertOk()->json('codigo');
+        $this->withSession($session)->postJson(route('reuniao.votar', [$r->codigo, $v->id]), ['opcao' => 'Concordo'])->assertStatus(422);
+        $this->assertSame('Concordo', Voto::where('codigo', $codigoVoto)->value('opcao'));
+
+        $this->actingAs($this->pres)->post(route('reunioes.ata', $r), ['ata' => 'As partes concordaram com o acordo.'])->assertSessionHas('success');
+        $this->actingAs($this->pres)->post(route('reunioes.encerrar', $r))->assertRedirect();
+        $r->refresh();
+        $this->assertSame('encerrada', $r->status);
+        $this->assertSame('encerrada', $v->fresh()->status);
+        $this->assertSame(0, Sinal::where('reuniao_id', $r->id)->count());
+        $codigoPresenca = $conv->fresh()->codigo_presenca;
+        $this->assertNotNull($codigoPresenca);
+
+        $this->actingAs($this->pres)->get(route('reunioes.relatorio', $r))->assertOk()
+            ->assertSee('529.982.247-25')->assertSee('José Ribamar da Costa')->assertSee('As partes concordaram')->assertSee($codigoVoto);
+        $codigoRel = $r->fresh()->codigo_relatorio;
+        auth()->logout();
+        foreach ([$codigoPresenca => 'Presença confirmada', $codigoVoto => 'Voto registrado', $codigoRel => 'Relatório autêntico'] as $codigo => $texto) {
+            $this->get(route('transmissao.conferir', ['codigo' => $codigo]))->assertOk()->assertSee($texto);
+        }
+        // Na conferência pública aparece só o nome parcial, nunca o CPF
+        $this->get(route('transmissao.conferir', ['codigo' => $codigoPresenca]))->assertDontSee('529.982');
+        // Depois de encerrada, a sala mostra o comprovante
+        $this->withSession($session)->get(route('reuniao.sala', $r->codigo))->assertSee($codigoPresenca);
+    }
+
+    public function test_reuniao_do_juridico_nao_mostra_o_assunto_na_conferencia_publica(): void
+    {
+        $adv = $this->usuario(['advogado']);
+        $caso = $this->caso($adv);
+        $r = $this->marcar($adv, ['titulo' => 'Acordo da família Souza', 'tipo' => 'juridico', 'caso_id' => $caso->id]);
+        $this->actingAs($adv)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->actingAs($adv)->post(route('reunioes.encerrar', $r));
+        $codigo = Participante::where('user_id', $adv->id)->value('codigo_presenca');
+        auth()->logout();
+        $this->get(route('transmissao.conferir', ['codigo' => $codigo]))->assertSee('sigilosa')->assertDontSee('família Souza');
+        $this->assertSame(2, Andamento::where('caso_id', $caso->id)->where('tipo', 'reuniao')->count());
+    }
+
+    public function test_gravacao_so_comeca_com_todos_de_acordo_e_quem_entra_depois_precisa_concordar(): void
+    {
+        $r = $this->marcar($this->pres);
+        $svc = app(ReuniaoService::class);
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->expectsNoGravacaoSemPermissao($r);
+
+        $r2 = $this->marcar($this->pres, ['gravacao_permitida' => '1']);
+        $u = $this->usuario(['moderador']);
+        $svc->convidarUsuario($this->pres, $r2, $u);
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r2->codigo), ['ciente' => '1']);
+        $svc->entrarUsuario($u, $r2, true, null, null);
+
+        $this->actingAs($this->pres)->postJson(route('reunioes.gravar', $r2))->assertOk();
+        $this->assertSame('pedida', $r2->fresh()->gravacao);
+        $this->actingAs($u)->getJson(route('reuniao.estado', $r2->codigo))->assertJsonPath('pedido_gravacao', true);
+        $this->actingAs($u)->postJson(route('reuniao.gravacao', $r2->codigo), ['aceito' => true])->assertOk();
+        $this->assertSame('gravando', $r2->fresh()->gravacao);
+
+        // Quem chega depois com a gravação em andamento só entra concordando
+        $tarde = $this->usuario(['moderador']);
+        $svc->convidarUsuario($this->pres, $r2, $tarde);
+        $this->actingAs($tarde)->get(route('reuniao.sala', $r2->codigo))->assertSee('está sendo gravada');
+        $this->actingAs($tarde)->post(route('reuniao.entrar', $r2->codigo), ['ciente' => '1'])->assertSessionHas('error');
+        $this->actingAs($tarde)->post(route('reuniao.entrar', $r2->codigo), ['ciente' => '1', 'gravacao' => 'sim'])->assertRedirect(route('reuniao.sala', $r2->codigo));
+    }
+
+    private function expectsNoGravacaoSemPermissao(Reuniao $r): void
+    {
+        $this->actingAs($this->pres)->postJson(route('reunioes.gravar', $r))->assertStatus(422);
+    }
+
+    public function test_alguem_nao_concordar_impede_a_gravacao(): void
+    {
+        $r = $this->marcar($this->pres, ['gravacao_permitida' => '1']);
+        $svc = app(ReuniaoService::class);
+        $u = $this->usuario(['moderador']);
+        $svc->convidarUsuario($this->pres, $r, $u);
+        $svc->entrarUsuario($this->pres, $r, true, null, null);
+        $svc->entrarUsuario($u, $r, true, null, null);
+        $svc->pedirGravacao($this->pres, $r->fresh());
+        $svc->responderGravacao($r->fresh(), Participante::where('user_id', $u->id)->first(), false);
+        $this->assertSame('recusada', $r->fresh()->gravacao);
+    }
+
+    public function test_paginas_de_gestao_abrem(): void
+    {
+        $r = $this->marcar($this->pres);
+        app(ReuniaoService::class)->convidarExterno($this->pres, $r, 'Empresa Conveniada Ltda', null, '84988887777');
+        $this->actingAs($this->pres)->get(route('reunioes.index'))->assertOk()->assertSee('Marcar reunião');
+        $this->actingAs($this->pres)->get(route('reunioes.show', $r))->assertOk()->assertSee('Convidado de fora')->assertSee('Copiar convite');
+        $this->actingAs($this->pres)->get(route('dashboard'))->assertOk()->assertSee('Reuniões por vídeo');
+    }
+}

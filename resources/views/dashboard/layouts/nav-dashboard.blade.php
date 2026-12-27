@@ -94,6 +94,16 @@
                 <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('transmissoes.index') }}" class="btn btn-primary w-100"><i class="bi bi-broadcast me-1"></i> Transmissões</a></div>
             @endif
         @endif
+        @if (\Illuminate\Support\Facades\Schema::hasTable('reunioes'))
+            @php
+                $reuServ = app(\App\Services\Video\ReuniaoService::class);
+                $reuConvites = \App\Models\Reuniao\Participante::where('user_id', auth()->id())->whereIn('status', ['convidado', 'admitido'])
+                    ->whereHas('reuniao', fn ($q) => $q->whereIn('status', ['agendada', 'aberta']))->count();
+            @endphp
+            @if ($reuServ->podeMarcarAlguma(auth()->user()) || $reuConvites)
+                <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('reunioes.index') }}" class="btn btn-primary w-100"><i class="bi bi-people me-1"></i> Reuniões por vídeo @if ($reuConvites)<span class="badge bg-warning text-dark" title="reuniões marcadas para você">{{ $reuConvites }}</span>@endif</a></div>
+            @endif
+        @endif
 
         {{-- Loja da ASPRA (Presidência, Financeiro e setores Financeiro/Administrativo) --}}
         @if (\Illuminate\Support\Facades\Schema::hasTable('loja_vendas') && app(\App\Services\Loja\LojaService::class)->podeVender(auth()->user()))

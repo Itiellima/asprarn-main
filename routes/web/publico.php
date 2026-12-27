@@ -57,6 +57,18 @@ Route::get('/juridico-informa/{publicacao}', [\App\Http\Controllers\Juridico\Pub
 Route::get('/conferir-presenca', [\App\Http\Controllers\Video\TransmissaoController::class, 'conferir'])->middleware('throttle:30,1')->name('transmissao.conferir');
 Route::get('/ao-vivo/{transmissao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'publica'])->name('transmissao.publica');
 
+// Sala da reunião por vídeo: usuário convidado (logado) ou convidado de fora (nome + CPF + código, guardado na sessão)
+Route::prefix('reuniao/{reuniao:codigo}')->name('reuniao.')->group(function () {
+    $c = \App\Http\Controllers\Video\ReuniaoController::class;
+    Route::get('/', [$c, 'sala'])->middleware('throttle:60,1,reuniao-sala')->name('sala');
+    Route::post('/entrar', [$c, 'entrar'])->middleware('throttle:10,1,reuniao-entrar')->name('entrar');
+    Route::get('/estado', [$c, 'estado'])->middleware('throttle:200,1,reuniao-estado')->name('estado');
+    Route::post('/sinal', [$c, 'sinal'])->middleware('throttle:600,1,reuniao-sinal')->name('sinal');
+    Route::post('/votar/{votacao}', [$c, 'votar'])->middleware('throttle:20,1,reuniao-votar')->name('votar');
+    Route::post('/gravacao', [$c, 'responderGravacao'])->middleware('throttle:10,1,reuniao-gravacao')->name('gravacao');
+    Route::post('/sair', [$c, 'sair'])->name('sair');
+});
+
 // Primeiro acesso pelo CPF: confirma a data de nascimento da ficha antes de criar a conta
 Route::middleware('guest')->group(function () {
     Route::get('/primeiro-acesso', [\App\Http\Controllers\PrimeiroAcessoController::class, 'show'])->name('primeiro-acesso');

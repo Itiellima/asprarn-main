@@ -57,6 +57,15 @@ class RotasProtegidasTest extends TestCase
         'GET conferir-presenca',
         'GET juridico-informa',
         'GET juridico-informa/{publicacao}',
+        // Sala da reunião por vídeo: usuário convidado (logado) ou convidado de fora com nome + CPF + código individual;
+        // o controller só deixa entrar quem está na lista de convidados (o de fora fica na sala de espera até ser aceito)
+        'GET reuniao/{reuniao}',
+        'POST reuniao/{reuniao}/entrar',
+        'GET reuniao/{reuniao}/estado',
+        'POST reuniao/{reuniao}/sinal',
+        'POST reuniao/{reuniao}/votar/{votacao}',
+        'POST reuniao/{reuniao}/gravacao',
+        'POST reuniao/{reuniao}/sair',
         // Primeiro acesso pelo CPF (visitante ainda sem conta; confere a data de nascimento da ficha)
         'GET primeiro-acesso',
         'POST primeiro-acesso',
@@ -89,6 +98,24 @@ class RotasProtegidasTest extends TestCase
         'GET assinaturas/{assinatura}',
         'GET assinaturas/{assinatura}/baixar/{versao}',
         'POST assinaturas/{assinatura}/govbr/{signatario}',
+        // Reuniões por vídeo: o ReuniaoService confere quem marca (Presidências, diretor no setor, advogado no caso,
+        // Convênios), quem organiza e quem foi convidado (associado convidado também vê a reunião)
+        'GET reunioes',
+        'POST reunioes',
+        'GET reunioes/{reuniao}',
+        'POST reunioes/{reuniao}/convidar',
+        'POST reunioes/{reuniao}/convidar-de-fora',
+        'POST reunioes/{reuniao}/participantes/{participante}/retirar',
+        'POST reunioes/{reuniao}/participantes/{participante}/admitir',
+        'POST reunioes/{reuniao}/votacoes',
+        'POST reunioes/{reuniao}/votacoes/{votacao}/encerrar',
+        'POST reunioes/{reuniao}/ata',
+        'POST reunioes/{reuniao}/encerrar',
+        'GET reunioes/{reuniao}/relatorio',
+        'POST reunioes/{reuniao}/gravar',
+        'POST reunioes/{reuniao}/gravacao',
+        'POST reunioes/{reuniao}/parar-gravacao',
+        'GET reunioes/{reuniao}/gravacao',
     ];
 
     /** Rotas definidas pelo projeto (ignora as do Jetstream, Fortify, Livewire etc.) */

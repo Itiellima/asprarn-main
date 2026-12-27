@@ -90,6 +90,9 @@ return [
         'turn_url' => env('VIDEO_TURN_URL'),
         'turn_usuario' => env('VIDEO_TURN_USUARIO'),
         'turn_senha' => env('VIDEO_TURN_SENHA'),
+        // Reunião ampla (até 20 pessoas): endereço do servidor de vídeo próprio da ASPRA (ex.: https://video.asprarn.com.br).
+        // Vazio = a reunião ampla usa o link do Google Meet/Zoom informado por quem marca.
+        'servidor_reunioes' => env('VIDEO_SERVIDOR_REUNIOES'),
     ],
 
     // Notificação no celular (Web Push). Gere com: php artisan aspra:gerar-chaves-app

@@ -48,6 +48,14 @@ class Auditoria extends Model
         'acessou_dados' => ['Consultou dados (Jurídico)', 'info'],
         'baixou' => ['Baixou documento', 'dark'],
         'gerou_peca' => ['Gerou peça (Jurídico)', 'primary'],
+        'reuniao_marcada' => ['Marcou reunião por vídeo', 'primary'],
+        'reuniao_convite' => ['Convidou para reunião por vídeo', 'info'],
+        'reuniao_entrada' => ['Entrou na sala de espera da reunião', 'info'],
+        'reuniao_entrada_negada' => ['Entrada na reunião negada (CPF não confere)', 'danger'],
+        'reuniao_admitido' => ['Aceitou participante na reunião', 'success'],
+        'reuniao_recusado' => ['Recusou participante na reunião', 'warning'],
+        'reuniao_votacao_aberta' => ['Abriu votação na reunião', 'primary'],
+        'reuniao_encerrada' => ['Encerrou reunião por vídeo', 'dark'],
         'auditoria_iniciada' => ['Início da auditoria oficial (testes apagados)', 'dark'],
     ];
 
