@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
 /** Reunião por vídeo fechada, só com os convidados (Diretoria, setor/regional, convênio, Jurídico) */
 class Reuniao extends Model
 {
+    use \App\Models\Concerns\TemGravacoes;
+
     protected $table = 'reunioes';
 
     protected $guarded = ['id'];

@@ -27,7 +27,7 @@
                     @if ($gestor)<form method="POST" action="{{ route('reunioes.encerrar', $reuniao) }}" onsubmit="return confirm('Encerrar a reunião? Quem estiver na sala sai, as votações abertas são encerradas e os códigos de presença são gerados.')">@csrf<button class="btn btn-outline-danger">Encerrar reunião</button></form>@endif
                 @else
                     @if ($gestor && !$reuniao->privada())<a href="{{ route('reunioes.relatorio', $reuniao) }}" target="_blank" class="btn btn-primary"><i class="bi bi-file-earmark-text"></i> Relatório (presença, votações e ata)</a>@endif
-                    @if ($gestor && $reuniao->gravacao === 'gravada')<a href="{{ route('reunioes.gravacao', $reuniao) }}" class="btn btn-outline-secondary"><i class="bi bi-play-circle"></i> Gravação</a>@endif
+                    @if ($gestor && $reuniao->gravacao !== 'gravando')@include('video._gravacoes', ['rota' => 'reunioes.gravacao', 'de' => $reuniao, 'texto' => 'Gravação', 'classe' => 'btn btn-outline-secondary'])@endif
                 @endunless
             </div>
         </div>

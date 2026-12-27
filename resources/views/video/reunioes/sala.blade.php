@@ -60,6 +60,7 @@
                 @else
                     <div id="r-grade"></div>
                     <div id="r-sem-camera" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status"></div>
+                    <div id="r-falha-gravacao" class="alert alert-danger small py-2 mt-2 mb-0 d-none" role="alert">Um trecho da gravação não foi salvo. Pare a gravação e peça de novo.</div>
                     <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
                         <button class="btn btn-outline-primary" id="r-mic"><i class="bi bi-mic"></i> Microfone</button>
                         <button class="btn btn-outline-primary" id="r-cam"><i class="bi bi-camera-video"></i> Câmera</button>
@@ -120,7 +121,7 @@
     let ultimo = parseInt(D.ultimo, 10) || 0, local = null, anunciado = false, timer = null, fraca = false, fim = false;
     const pares = new Map(); // id do participante -> {pc, tile, fila, remoto, criado, nome}
     window.__pares = pares; // para diagnóstico pelo console do navegador
-    let gravador = null, gravando = false, ctxAudio = null, destino = null, desenho = null;
+    let gravador = null, gravando = false, ctxAudio = null, destino = null, desenho = null, estadoGravacao = 'nao';
 
     const post = (url, dados, json = true) => fetch(url, {method: 'POST', credentials: 'same-origin',
         headers: json ? {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'} : {'X-CSRF-TOKEN': CSRF, Accept: 'application/json'},
@@ -244,7 +245,7 @@
     }
 
     async function aplicar(e) {
-        if (['encerrada', 'cancelada'].includes(e.status) || ['removido', 'recusado'].includes(e.eu.status)) { fim = true; encerrarTudo(); location.reload(); return; }
+        if (['encerrada', 'cancelada'].includes(e.status) || ['removido', 'recusado'].includes(e.eu.status)) { fim = true; encerrarTudo(); await parando; location.reload(); return; }
         const espera = e.eu.status === 'espera', dentro = e.eu.status === 'admitido' && e.status === 'aberta';
         $('r-espera').classList.toggle('d-none', !espera);
         $('r-aguardando').classList.toggle('d-none', !(e.eu.status === 'admitido' && e.status === 'agendada'));
@@ -304,11 +305,13 @@
 
     function controleGravacao(e) {
         const b = $('r-gravar'); if (!b) return;
-        if (e.gravacao === 'pedida') {
+        estadoGravacao = e.gravacao;
+        if (parando) { b.disabled = true; b.innerHTML = 'Salvando a gravação…'; }
+        else if (e.gravacao === 'pedida') {
             const faltam = (e.consentimentos || []).filter((c) => c.aceitou !== true).map((c) => c.nome);
             b.disabled = true; b.innerHTML = 'Aguardando concordância' + (faltam.length ? ': ' + esc(faltam.join(', ')) : '…');
         } else if (e.gravacao === 'recusada') { b.disabled = false; b.innerHTML = '<i class="bi bi-record-circle"></i> Alguém não concordou. Pedir de novo'; }
-        else if (e.gravacao === 'gravando') { b.disabled = false; b.innerHTML = '<i class="bi bi-stop-circle"></i> Parar gravação'; if (!gravando) iniciarGravacao(); }
+        else if (e.gravacao === 'gravando') { b.disabled = false; b.innerHTML = '<i class="bi bi-stop-circle"></i> Parar gravação'; if (!gravando && e.grava_aqui) iniciarGravacao(); }
         else if (e.gravacao === 'gravada') { b.disabled = false; b.innerHTML = '<i class="bi bi-record-circle"></i> Gravar de novo (novo pedido)'; }
         else { b.disabled = false; b.innerHTML = '<i class="bi bi-record-circle"></i> Pedir para gravar'; }
         if (e.gravacao !== 'gravando' && gravando) pararGravacao();
@@ -318,6 +321,7 @@
 
     function iniciarGravacao() {
         if (!window.MediaRecorder || !local) return;
+        inicioSalvo = false; $('r-falha-gravacao').classList.add('d-none');
         const tela = document.createElement('canvas'); tela.width = 960; tela.height = 540; const g = tela.getContext('2d');
         ctxAudio = new AudioContext(); destino = ctxAudio.createMediaStreamDestination();
         ligarAudio(local); pares.forEach((p) => { const s = p.tile.querySelector('video').srcObject; if (s) ligarAudio(s); });
@@ -335,13 +339,37 @@
         const faixas = [...tela.captureStream(10).getVideoTracks(), ...destino.stream.getAudioTracks()];
         const tipo = ['video/webm;codecs=vp8,opus', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
         gravador = new MediaRecorder(new MediaStream(faixas), {mimeType: tipo, videoBitsPerSecond: 500000, audioBitsPerSecond: 48000});
-        gravador.ondataavailable = (ev) => { if (ev.data && ev.data.size) { const f = new FormData(); f.append('pedaco', ev.data, 'pedaco.webm'); post(D.pedaco, f, false); } };
+        gravador.ondataavailable = (ev) => { if (ev.data && ev.data.size) enviarTrecho(ev.data); };
         gravador.start(10000); gravando = true;
     }
-    function pararGravacao() {
-        if (gravador && gravador.state !== 'inactive') gravador.stop();
-        clearInterval(desenho); gravando = false; if (ctxAudio) { ctxAudio.close(); ctxAudio = null; destino = null; }
+
+    // Os trechos vão um de cada vez, na ordem; o primeiro de cada gravação avisa o servidor de que é outra
+    let envios = Promise.resolve(), inicioSalvo = false, parando = null;
+    function enviarTrecho(blob) {
+        const falhou = () => $('r-falha-gravacao').classList.remove('d-none');
+        envios = envios.then(async () => {
+            const f = new FormData(); f.append('pedaco', blob, 'pedaco.webm'); if (!inicioSalvo) f.append('inicio', '1');
+            const r = await post(D.pedaco, f, false); if (r.ok) inicioSalvo = true; else falhou();
+        }).catch(falhou);
     }
+    /** Só termina depois que o trecho final chegou ao servidor */
+    function pararGravacao() {
+        if (parando) return parando;
+        if (!gravando) return Promise.resolve();
+        gravando = false;
+        const fim = gravador.state === 'inactive' ? Promise.resolve() : new Promise((ok) => { gravador.onstop = ok; gravador.stop(); });
+        clearInterval(desenho); fim.then(() => { if (ctxAudio) { ctxAudio.close(); ctxAudio = null; destino = null; } });
+        parando = fim.then(() => envios).then(() => post(D.parar)).catch(() => {}).then(() => { parando = null; });
+        return parando;
+    }
+    // Encerrar ou sair com a gravação ligada: primeiro salva o trecho final
+    raiz.querySelectorAll('form[method="POST"]').forEach((f) => f.addEventListener('submit', async (ev) => {
+        if (ev.defaultPrevented || (!gravando && !parando)) return;
+        ev.preventDefault();
+        const b = f.querySelector('button'); b.disabled = true; b.textContent = 'Salvando a gravação…';
+        await Promise.race([pararGravacao(), new Promise((ok) => setTimeout(ok, 15000))]);
+        f.submit();
+    }));
 
     function encerrarTudo() {
         clearTimeout(timer); pararGravacao();
@@ -362,7 +390,7 @@
     $('r-aceito').onclick = () => resp(true); $('r-recuso').onclick = () => resp(false);
     if (GESTOR) {
         if ($('r-gravar')) $('r-gravar').onclick = async () => {
-            if (gravando) { pararGravacao(); await post(D.parar); logo(); return; }
+            if (gravando || estadoGravacao === 'gravando') { $('r-gravar').disabled = true; $('r-gravar').textContent = 'Salvando a gravação…'; await (gravando ? pararGravacao() : post(D.parar)); logo(); return; }
             const r = await post(D.gravar); const j = await r.json(); if (!r.ok) alert(j.erro || 'Não foi possível.'); logo();
         };
         if ($('r-form-votacao')) $('r-form-votacao').onsubmit = async (ev) => {

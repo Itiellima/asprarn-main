@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Sala extends Model
 {
+    use \App\Models\Concerns\TemGravacoes;
+
     protected $table = 'video_salas';
 
     protected $guarded = ['id'];

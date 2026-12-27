@@ -320,6 +320,29 @@ class ReuniaoPorVideoTest extends TestCase
         $this->assertSame('parte-um|parte-dois', $this->actingAs($this->pres)->get(route('reunioes.gravacao', $r))->assertOk()->streamedContent());
     }
 
+    public function test_reuniao_com_duas_gravacoes_e_so_quem_pediu_grava(): void
+    {
+        $r = $this->marcar($this->pres, ['gravacao_permitida' => '1']);
+        $outro = $this->usuario(['presidente_deliberativo']);
+        $r->update(['status' => 'aberta', 'gravacao' => 'gravando', 'gravacao_por' => $this->pres->id]);
+        $trecho = fn (User $u, string $texto, bool $inicio) => $this->actingAs($u)->post(route('reunioes.pedaco', $r),
+            ['pedaco' => \Illuminate\Http\UploadedFile::fake()->createWithContent('p.webm', $texto)] + ($inicio ? ['inicio' => '1'] : []), ['Accept' => 'application/json']);
+
+        $trecho($this->pres, 'um', true)->assertOk();
+        $this->assertNotSame(200, $trecho($outro, 'misturado', false)->status());
+        $this->actingAs($this->pres)->postJson(route('reunioes.parar', $r))->assertOk();
+        $this->assertSame('gravada', $r->fresh()->gravacao);
+
+        $r->refresh()->update(['gravacao' => 'gravando']);
+        $trecho($this->pres, 'dois|', true)->assertOk();
+        $this->actingAs($this->pres)->post(route('reunioes.encerrar', $r))->assertRedirect();
+        $trecho($this->pres, 'final', false)->assertOk();
+
+        $this->assertSame('um', $this->actingAs($this->pres)->get(route('reunioes.gravacao', [$r, 'n' => 1]))->assertOk()->streamedContent());
+        $this->assertSame('dois|final', $this->actingAs($this->pres)->get(route('reunioes.gravacao', [$r, 'n' => 2]))->assertOk()->streamedContent());
+        $this->actingAs($this->pres)->get(route('reunioes.show', $r))->assertOk()->assertSee('Gravação 1')->assertSee('Gravação 2');
+    }
+
     public function test_urna_da_votacao_secreta_nao_guarda_a_ordem_dos_votos(): void
     {
         $r = $this->marcar($this->pres);

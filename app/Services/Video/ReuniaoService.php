@@ -572,6 +572,7 @@ class ReuniaoService
                 ->filter(fn ($p) => $p->visto_em && $p->visto_em->gt(now()->subSeconds(Participante::SEGUNDOS_VIVO)));
             $dados['espera'] = $vivosEspera->map(fn ($p) => ['id' => $p->id, 'nome' => $p->nomeExibido(),
                 'convite' => $p->nome, 'cpf' => $p->cpfMascarado(), 'cpf_confere' => $p->cpf_previo])->values()->all();
+            $dados['grava_aqui'] = !$r->gravacao_por || $r->gravacao_por === $eu->user_id;
             $dados['consentimentos'] = $dentro->map(fn ($p) => ['nome' => $p->nomeExibido(), 'aceitou' => $p->aceitou_gravacao])->all();
         }
 
@@ -661,7 +662,7 @@ class ReuniaoService
         }
         $r->participantes()->where('status', 'admitido')->update(['aceitou_gravacao' => null]);
         $r->participantes()->where('user_id', $u->id)->update(['aceitou_gravacao' => true]);
-        $r->update(['gravacao' => 'pedida']);
+        $r->update(['gravacao' => 'pedida', 'gravacao_por' => $u->id]);
         $this->auditoria->registrar('reuniao_gravacao_pedida', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id, 'recurso_descricao' => $r->descricaoAuditoria()], $u);
     }
 
@@ -685,30 +686,17 @@ class ReuniaoService
         }
     }
 
-    public function receberPedaco(User $u, Reuniao $r, UploadedFile $pedaco): void
+    public function receberPedaco(User $u, Reuniao $r, UploadedFile $pedaco, bool $inicio = false): void
     {
-        if (!$this->podeGerir($u, $r) || $r->gravacao !== 'gravando') {
+        if (!$this->podeGerir($u, $r) || !$r->aceitaTrecho() || ($r->gravacao_por && $r->gravacao_por !== $u->id)) {
             throw new DomainException('Gravação não autorizada por todos os presentes.');
         }
-        // Cada pedaço vira um arquivo numerado (o S3 não acrescenta no fim de um arquivo). A trava evita dois com o mesmo número
-        DB::transaction(function () use ($r, $pedaco) {
-            $atual = Reuniao::lockForUpdate()->findOrFail($r->id);
-            if ($atual->gravacao_bytes + $pedaco->getSize() > self::LIMITE_GRAVACAO_BYTES) {
-                throw new DomainException('A gravação chegou ao limite de tamanho.');
-            }
-            $pasta = $atual->gravacao_arquivo ?: 'reunioes/' . now()->format('Y/m') . '/' . $atual->codigo;
-            $parte = $atual->gravacao_partes + 1;
-            Storage::disk(VideoService::DISCO)->putFileAs($pasta, $pedaco, VideoService::nomeParte($parte));
-            $atual->update(['gravacao_arquivo' => $pasta, 'gravacao_partes' => $parte, 'gravacao_bytes' => $atual->gravacao_bytes + $pedaco->getSize()]);
-        });
-        $r->refresh();
+        app(VideoService::class)->guardarPedaco($r, $pedaco, $inicio, 'reunioes', self::LIMITE_GRAVACAO_BYTES);
     }
 
     public function pararGravacao(User $u, Reuniao $r): void
     {
-        if (in_array($r->gravacao, ['gravando', 'pedida'], true)) {
-            $r->update(['gravacao' => $r->gravacao_bytes > 0 ? 'gravada' : 'nao']);
-        }
+        $r->update($r->camposAoParar());
     }
 
     // ================================================================= ata, encerramento e relatório

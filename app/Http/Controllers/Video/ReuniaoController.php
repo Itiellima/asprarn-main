@@ -230,7 +230,7 @@ class ReuniaoController extends Controller
     {
         $r->validate(['pedaco' => 'required|file|max:51200']);
 
-        return $this->responder($r, fn () => $this->reunioes->receberPedaco($r->user(), $reuniao, $r->file('pedaco')), 'ok');
+        return $this->responder($r, fn () => $this->reunioes->receberPedaco($r->user(), $reuniao, $r->file('pedaco'), $r->boolean('inicio')), 'ok');
     }
 
     public function pararGravacao(Request $r, Reuniao $reuniao)
@@ -244,11 +244,12 @@ class ReuniaoController extends Controller
     public function gravacao(Request $r, Reuniao $reuniao)
     {
         $this->gerir($r, $reuniao);
-        abort_unless($reuniao->gravacao_arquivo && $reuniao->gravacao_partes > 0, 404);
+        $n = max(1, $r->integer('n', 1));
+        abort_unless((bool) $reuniao->partesDaGravacao($n), 404);
         app(\App\Services\AuditoriaService::class)->registrar('baixou', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $reuniao->id,
-            'recurso_descricao' => 'Gravação: ' . $reuniao->descricaoAuditoria()]);
+            'recurso_descricao' => "Gravação {$n}: " . $reuniao->descricaoAuditoria()]);
 
-        return response()->stream(fn () => app(VideoService::class)->transmitirGravacao($reuniao), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
+        return response()->stream(fn () => app(VideoService::class)->transmitirGravacao($reuniao, $n), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
     }
 
     // ================================================================= sala (convidados de dentro e de fora)
