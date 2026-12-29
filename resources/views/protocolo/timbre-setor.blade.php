@@ -10,17 +10,15 @@
         @media (max-width: 900px) { .folha-previa { zoom: .45; } }
     </style>
     <div class="container py-3">
-        <a href="{{ route('protocolo.index') }}" class="small">&larr; Protocolo</a>
+        <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('dashboard') }}" class="small">&larr; Voltar</a>
         <h3 class="mt-1">Timbre dos documentos – {{ $unidade->rotulo() }}</h3>
         <p class="small text-muted">É o cabeçalho e o rodapé dos documentos que este setor produz no Protocolo (ofícios, memorandos, portarias...). Quem é do setor pode editar. Campos vazios usam os dados gerais da ASPRA.</p>
 
         <form method="POST" action="{{ route('protocolo.timbre.update', $unidade) }}" class="card shadow-sm mb-3">@csrf @method('PUT')
             <div class="card-body row g-3">
                 <div class="col-md-4"><label class="form-label small fw-semibold">Modelo</label>
-                    <select name="timbre_brasao" class="form-select form-select-sm">
-                        <option value="geral" @selected($unidade->timbre_brasao !== 'juridico')>Geral (brasão sem a balança)</option>
-                        <option value="juridico" @selected($unidade->timbre_brasao === 'juridico')>Jurídico (brasão com a balança)</option>
-                    </select></div>
+                    <div class="form-control form-control-sm bg-light">{{ $unidade->usaModeloJuridico() ? 'Jurídico (brasão com a balança)' : 'Geral (brasão sem a balança)' }}</div>
+                    <div class="form-text">O modelo do Jurídico é só do Departamento Jurídico; os demais setores usam o geral.</div></div>
                 <div class="col-md-5"><label class="form-label small fw-semibold">Nome do departamento no cabeçalho</label>
                     <input name="timbre_departamento" class="form-control form-control-sm" maxlength="120" value="{{ old('timbre_departamento', $unidade->timbre_departamento) }}" placeholder="{{ $unidade->nome }}"></div>
                 <div class="col-md-3 d-flex align-items-end"><label class="small"><input type="checkbox" name="timbre_mostrar_departamento" value="1" @checked($unidade->timbre_mostrar_departamento ?? true)> Mostrar o nome por padrão</label></div>

@@ -36,8 +36,6 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/documentos/{documento}/assinar', [ProtocoloDocumentoController::class, 'assinar'])->name('protocolo.documentos.assinar');
     Route::post('/documentos/{documento}/cancelar', [ProtocoloDocumentoController::class, 'cancelar'])->name('protocolo.documentos.cancelar');
     Route::get('/documentos/{documento}/arquivo', [ProtocoloDocumentoController::class, 'arquivo'])->name('protocolo.documentos.arquivo');
-    Route::get('/setores/{unidade}/timbre', [\App\Http\Controllers\Protocolo\TimbreSetorController::class, 'edit'])->name('protocolo.timbre.edit');
-    Route::put('/setores/{unidade}/timbre', [\App\Http\Controllers\Protocolo\TimbreSetorController::class, 'update'])->name('protocolo.timbre.update');
     Route::get('/documentos/{documento}/imprimir', [ProtocoloDocumentoController::class, 'imprimir'])->name('protocolo.documentos.imprimir');
 
     // Ferramentas no estilo do SEI
@@ -101,3 +99,10 @@ Route::get('/editais-e-comunicados', [ComunicadosController::class, 'site'])->na
 Route::get('/editais-e-comunicados/{publicacao}', [ComunicadosController::class, 'siteShow'])->name('comunicados.site.show');
 
 Route::get('/verificar-documento/{codigo}', [ProtocoloDocumentoController::class, 'verificar'])->middleware('throttle:30,1,protocolo-verificar')->name('protocolo.verificar');
+
+// Timbre dos documentos de cada setor: quem é do setor, as Presidências e o Administrador; o do Jurídico também pela equipe do Jurídico
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|comissao|membro_setor|coordenador_juridico|advogado|secretaria_juridica'])
+    ->prefix('protocolo')->group(function () {
+        Route::get('/setores/{unidade}/timbre', [\App\Http\Controllers\Protocolo\TimbreSetorController::class, 'edit'])->name('protocolo.timbre.edit');
+        Route::put('/setores/{unidade}/timbre', [\App\Http\Controllers\Protocolo\TimbreSetorController::class, 'update'])->name('protocolo.timbre.update');
+    });

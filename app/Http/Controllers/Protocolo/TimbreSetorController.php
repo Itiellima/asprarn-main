@@ -14,7 +14,9 @@ class TimbreSetorController extends Controller
     {
         $u = $r->user();
 
-        return $u->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin']) || $u->unidadesProtocolo()->whereKey($unidade->id)->exists();
+        return $u->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin']) || $u->unidadesProtocolo()->whereKey($unidade->id)->exists()
+            // Timbre do Jurídico: a equipe do Jurídico edita, mesmo quem não está no setor JUR do Protocolo
+            || ($unidade->usaModeloJuridico() && $u->hasAnyRole(['coordenador_juridico', 'advogado', 'secretaria_juridica']));
     }
 
     public function edit(Request $r, ProtocoloUnidade $unidade)
@@ -28,7 +30,7 @@ class TimbreSetorController extends Controller
     {
         abort_unless($this->podeEditar($r, $unidade), 403);
         $d = $r->validate([
-            'timbre_brasao' => 'required|in:geral,juridico',
+            'timbre_brasao' => 'nullable|in:geral,juridico',
             'timbre_departamento' => 'nullable|string|max:120',
             'timbre_mostrar_departamento' => 'nullable|boolean',
             'timbre_emails' => ['nullable', 'string', 'max:300', function ($a, $v, $falha) {
@@ -42,6 +44,8 @@ class TimbreSetorController extends Controller
             'timbre_instagram' => 'nullable|string|max:100',
             'timbre_mostrar_instagram' => 'nullable|boolean',
         ]);
+        // Modelo fixo: Jurídico para o Departamento Jurídico, geral para os demais
+        $d['timbre_brasao'] = $unidade->usaModeloJuridico() ? 'juridico' : 'geral';
         $antes = $unidade->only(array_keys($d));
         $d['timbre_mostrar_departamento'] = $r->boolean('timbre_mostrar_departamento');
         $d['timbre_mostrar_instagram'] = $r->boolean('timbre_mostrar_instagram');

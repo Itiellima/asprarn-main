@@ -44,7 +44,7 @@ class TimbreSetorTest extends TestCase
         $this->assertSame('Departamento Jurídico', $jur['departamento']);
         $this->assertSame(['juridicoasprarn@gmail.com'], $jur['emails']);
         $this->assertSame(['(84) 98102-3844'], $jur['telefones']);
-        $this->assertNull($jur['instagram'], 'O Jurídico sai sem o Instagram (pode ligar na tela do timbre)');
+        $this->assertSame('@associacaosdospracas', $jur['instagram'], 'O Jurídico também mostra o Instagram');
     }
 
     public function test_quem_e_do_setor_edita_e_quem_nao_e_nao(): void
@@ -66,5 +66,23 @@ class TimbreSetorTest extends TestCase
         $this->assertSame(['secretaria@exemplo.com'], $t['emails']);
         $this->assertSame(['(84) 3201-0100', '(84) 98823-0100'], $t['telefones']);
         $this->assertNull($t['instagram']);
+
+        // Outro setor não consegue usar o modelo do Jurídico, mesmo tentando
+        $this->actingAs($membro)->put(route('protocolo.timbre.update', $sec), ['timbre_brasao' => 'juridico'])->assertSessionHas('success');
+        $this->assertSame('geral', $sec->fresh()->timbre()['brasao']);
+    }
+
+    public function test_equipe_do_juridico_edita_o_timbre_do_juridico(): void
+    {
+        $jur = ProtocoloUnidade::where('sigla', 'JUR')->firstOrFail();
+        $adv = $this->u(['advogado']);
+        $this->actingAs($adv)->get(route('juridico.painel'))->assertOk()->assertSee('Timbre do Jurídico');
+        $this->actingAs($adv)->get(route('protocolo.timbre.edit', $jur))->assertOk()->assertSee('Jurídico (brasão com a balança)');
+        $this->actingAs($adv)->put(route('protocolo.timbre.update', $jur), ['timbre_departamento' => 'Departamento Jurídico', 'timbre_mostrar_departamento' => 1,
+            'timbre_emails' => 'juridicoasprarn@gmail.com', 'timbre_telefones' => '(84) 98102-3844', 'timbre_mostrar_instagram' => 1])->assertSessionHas('success');
+        $this->assertSame('juridico', $jur->fresh()->timbre()['brasao']);
+        // Mas não edita o timbre de outro setor
+        $sec = ProtocoloUnidade::where('sigla', 'SEC')->firstOrFail();
+        $this->actingAs($adv)->get(route('protocolo.timbre.edit', $sec))->assertForbidden();
     }
 }

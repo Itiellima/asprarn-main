@@ -31,7 +31,7 @@ return new class extends Migration
 
         DB::table('protocolo_unidades')->where('sigla', 'JUR')->update([
             'timbre_brasao' => 'juridico', 'timbre_departamento' => 'Departamento Jurídico',
-            'timbre_emails' => 'juridicoasprarn@gmail.com', 'timbre_telefones' => '(84) 98102-3844', 'timbre_mostrar_instagram' => false,
+            'timbre_emails' => 'juridicoasprarn@gmail.com', 'timbre_telefones' => '(84) 98102-3844', 'timbre_mostrar_instagram' => true,
         ]);
     }
 

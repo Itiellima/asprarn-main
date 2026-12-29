@@ -25,6 +25,10 @@
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.associados.*') ? 'active' : '' }}" href="{{ route('juridico.associados.index') }}">Associados</a></li>
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.modelos.*') ? 'active' : '' }}" href="{{ route('juridico.modelos.index') }}">Modelos de peças</a></li>
             <li class="nav-item"><a class="nav-link {{ request()->routeIs('juridico.publicacoes.*') ? 'active' : '' }}" href="{{ route('juridico.publicacoes.index') }}"><i class="bi bi-megaphone"></i> Jurídico informa</a></li>
+            @php $jurUnidade = \Illuminate\Support\Facades\Schema::hasColumn('protocolo_unidades', 'timbre_brasao') ? \App\Models\ProtocoloUnidade::where('sigla', 'JUR')->first() : null; @endphp
+            @if ($jurUnidade && auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo', 'admin', 'coordenador_juridico', 'advogado', 'secretaria_juridica']))
+                <li class="nav-item"><a class="nav-link {{ request()->routeIs('protocolo.timbre.*') ? 'active' : '' }}" href="{{ route('protocolo.timbre.edit', $jurUnidade) }}"><i class="bi bi-file-earmark-richtext"></i> Timbre do Jurídico</a></li>
+            @endif
         @endif
         <li class="nav-item"><a class="nav-link {{ request()->routeIs('advogados.*') ? 'active' : '' }}" href="{{ route('advogados.index') }}">Advogados da agenda</a></li>
         @if (auth()->user()->coordenaJuridico() && !auth()->user()->hasAnyRole(['presidente', 'admin']))

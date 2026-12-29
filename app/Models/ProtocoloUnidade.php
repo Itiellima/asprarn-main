@@ -34,7 +34,8 @@ class ProtocoloUnidade extends Model
         $lista = fn (?string $v, string $padrao) => array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', $v ?: $padrao))));
 
         return [
-            'brasao' => $this->timbre_brasao === 'juridico' ? 'juridico' : 'geral',
+            // O modelo do Jurídico (brasão com a balança) é só do Departamento Jurídico; os demais usam o geral
+            'brasao' => $this->usaModeloJuridico() ? 'juridico' : 'geral',
             'departamento' => ($mostrarDepartamento ?? $this->timbre_mostrar_departamento ?? true)
                 ? ($this->timbre_departamento ?: $this->nome) : null,
             'emails' => array_slice($lista($this->timbre_emails, self::TIMBRE_PADRAO['emails']), 0, 2),
@@ -42,6 +43,12 @@ class ProtocoloUnidade extends Model
             'instagram' => ($this->timbre_mostrar_instagram ?? true) ? ($this->timbre_instagram ?: self::TIMBRE_PADRAO['instagram']) : null,
             'site' => self::TIMBRE_PADRAO['site'],
         ];
+    }
+
+    /** Só o Departamento Jurídico (sigla JUR) usa o timbre com a balança */
+    public function usaModeloJuridico(): bool
+    {
+        return $this->sigla === 'JUR';
     }
 
     public const TIPOS = ['diretoria' => 'Diretoria', 'secretaria' => 'Secretaria', 'assessoria' => 'Assessoria', 'apoio' => 'Órgão de apoio',
