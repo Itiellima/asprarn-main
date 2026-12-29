@@ -32,6 +32,9 @@ class AtendimentoService
     /** Legenda maior que isto o WhatsApp corta: o texto vai antes, em mensagem separada */
     private const LEGENDA_MAX = 900;
 
+    /** Por quanto tempo a identificação de um atendimento vale para o próximo do mesmo número */
+    private const MESES_IDENTIFICACAO = 12;
+
     public function __construct(private ArquivoAtendimento $arquivos)
     {
     }
@@ -365,7 +368,8 @@ class AtendimentoService
             throw new DomainException('Este atendimento já está com ' . $c->atendente?->name . '.');
         }
 
-        $c->update(['atendente_id' => $u->id, 'status' => 'atendimento', 'assumida_em' => now()]);
+        // etapa: com uma pessoa atendendo, o robô não retoma as perguntas de identificação (nem se voltar para a fila)
+        $c->update(['atendente_id' => $u->id, 'status' => 'atendimento', 'assumida_em' => now(), 'etapa' => null]);
         $this->falar($c, "Olá! Meu nome é *{$u->name}*, do setor *" . ($c->fila?->nome ?? 'Atendimento') . '*, e vou continuar o seu atendimento.', $u);
     }
 
@@ -436,7 +440,7 @@ class AtendimentoService
         $this->exigirAberta($c);
         $this->exigirPodeMexer($u, $c);
         $de = $c->fila?->nome;
-        $c->update(['fila_id' => $fila->id, 'atendente_id' => null, 'status' => 'fila', 'na_fila_desde' => now()]);
+        $c->update(['fila_id' => $fila->id, 'atendente_id' => null, 'status' => 'fila', 'na_fila_desde' => now(), 'etapa' => null]);
         $this->registro($c, "{$u->name} transferiu de " . ($de ?? '—') . " para {$fila->nome}" . ($motivo ? ": {$motivo}" : '.'), $u);
         $this->falarComoRobo($c, "Seu atendimento foi transferido para o setor *{$fila->nome}*. " . $this->textoDaFila($c->fresh()) . ' Em breve uma pessoa de lá vai falar com você.');
     }
@@ -448,7 +452,7 @@ class AtendimentoService
         if (!$this->ehGestor($para) && !($c->fila_id && $this->filasDo($para)->contains($c->fila_id))) {
             throw new DomainException("{$para->name} não atende neste setor. Transfira para o setor dele.");
         }
-        $c->update(['atendente_id' => $para->id, 'status' => 'atendimento', 'assumida_em' => now()]);
+        $c->update(['atendente_id' => $para->id, 'status' => 'atendimento', 'assumida_em' => now(), 'etapa' => null]);
         $this->registro($c, "{$u->name} transferiu para {$para->name}" . ($motivo ? ": {$motivo}" : '.'), $u);
         $this->falar($c, "Olá! Meu nome é *{$para->name}* e vou continuar o seu atendimento.", $para);
     }
@@ -465,7 +469,7 @@ class AtendimentoService
     public function vincularAssociado(User $u, Conversa $c, Associado $a): void
     {
         $this->exigirPodeMexer($u, $c);
-        $c->update(['associado_id' => $a->id]);
+        $c->update(['associado_id' => $a->id, 'etapa' => null, 'chamar_de' => $a->chamar_de ?: $c->chamar_de]);
         $this->registro($c, "{$u->name} identificou o contato como {$a->nome}.", $u);
     }
 
@@ -518,13 +522,34 @@ class AtendimentoService
         $seq = (int) Conversa::where('ano', $ano)->lockForUpdate()->max('sequencial') + 1;
 
         $associado = $this->associadoPeloTelefone($telefone);
+        $anterior = $associado ? null : $this->identificacaoAnterior($telefone);
+        $associado ??= $anterior?->associado;
+        $chamarDe = $associado?->chamar_de ?: $anterior?->chamar_de;
 
-        return Conversa::create([
+        $c = Conversa::create([
             'ano' => $ano, 'sequencial' => $seq, 'numero' => sprintf('ATD-%06d/%d', $seq, $ano),
-            'canal_id' => $canal->id, 'telefone' => $telefone, 'nome_contato' => $nome ? mb_substr($nome, 0, 120) : null,
-            'associado_id' => $associado?->id, 'chamar_de' => $associado?->chamar_de, 'etapa' => $this->etapaInicial($associado),
+            'canal_id' => $canal->id, 'telefone' => $telefone, 'nome_contato' => $anterior?->nome_contato ?: ($nome ? mb_substr($nome, 0, 120) : null),
+            'associado_id' => $associado?->id, 'cpf_contato' => $anterior?->cpf_contato, 'chamar_de' => $chamarDe,
+            'etapa' => $chamarDe ? null : $this->etapaInicial($associado),
             'status' => 'robo', 'ultima_mensagem_em' => now(),
         ]);
+        if ($anterior) {
+            $this->registro($c, "Identificação aproveitada do atendimento {$anterior->numero}. Confirme com a pessoa antes de tratar de dados pessoais.", null);
+        }
+
+        return $c;
+    }
+
+    /**
+     * Último atendimento deste número em que a pessoa se identificou (ou a equipe a identificou).
+     * Só dos últimos meses: o número pode ter mudado de dono.
+     */
+    private function identificacaoAnterior(string $telefone): ?Conversa
+    {
+        return Conversa::with('associado')->where('telefone', $telefone)->where('origem', 'whatsapp')
+            ->where('ultima_mensagem_em', '>=', now()->subMonths(self::MESES_IDENTIFICACAO))
+            ->where(fn ($q) => $q->whereNotNull('associado_id')->orWhereNotNull('chamar_de'))
+            ->latest('id')->first();
     }
 
     /** Acha o associado pelo celular (compara os 8 últimos dígitos: cadastros têm o número de vários jeitos) */

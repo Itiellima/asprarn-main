@@ -162,6 +162,88 @@ class AtendimentoWhatsappTest extends TestCase
         $this->assertSame('fila', $c->fresh()->status);
     }
 
+    private function ultimaSaida(Conversa $c): string
+    {
+        return (string) $c->mensagens()->where('direcao', 'saida')->reorder('id', 'desc')->value('texto');
+    }
+
+    public function test_robo_nao_volta_a_pedir_o_nome_depois_que_a_equipe_mexe(): void
+    {
+        Queue::fake();
+        $s = app(\App\Services\Whatsapp\AtendimentoService::class);
+        $gestor = User::factory()->create();
+        $gestor->assignRole('presidente');
+        $outro = User::factory()->create();
+        $outro->assignRole('presidente');
+        $ana = Associado::forceCreate(['nome' => 'ANA LIMA', 'cpf' => '52998224725']);
+        $juridico = Fila::where('nome', 'Jurídico')->first();
+        $um = Canal::create(['nome' => 'Plantão', 'instancia' => 'Um', 'ativo' => true, 'dias' => '1,2,3,4,5,6,7']);
+        $um->filas()->attach($juridico->id, ['opcao' => 1]);
+
+        $casos = [
+            'assumido e transferido' => ['AspraAdm', fn ($c) => $s->assumir($gestor, $c)],
+            'transferido direto do robô' => ['AspraAdm', fn ($c) => null],
+            'passado para outra pessoa' => ['AspraAdm', fn ($c) => $s->transferirParaAtendente($gestor, $c, $outro)],
+            'vinculado pelo CPF' => ['AspraAdm', fn ($c) => $s->vincularAssociado($gestor, $c, $ana)],
+            'número de um setor só' => ['Um', fn ($c) => $s->assumir($gestor, $c)],
+        ];
+        $i = 0;
+        foreach ($casos as $nome => [$instancia, $acao]) {
+            $tel = '55849' . (81000000 + ++$i);
+            $this->entrada(['instancia' => $instancia, 'numero' => $tel, 'texto' => 'Oi', 'id' => "n{$i}a"]);
+            $c = Conversa::where('telefone', $tel)->firstOrFail();
+            $this->assertSame('nome', $c->etapa, $nome);
+            $acao($c);
+            $s->transferirParaSetor($gestor, $c->fresh(), $juridico);
+            $antes = $c->mensagens()->where('direcao', 'saida')->count();
+            $this->entrada(['instancia' => $instancia, 'numero' => $tel, 'texto' => 'obrigado', 'id' => "n{$i}b"])->assertJson(['status' => 'ok']);
+            $this->assertSame($antes, $c->mensagens()->where('direcao', 'saida')->count(), "{$nome}: o robô falou de novo");
+            $this->assertSame('fila', $c->fresh()->status, $nome);
+        }
+    }
+
+    public function test_novo_atendimento_aproveita_a_identificacao_do_anterior(): void
+    {
+        Queue::fake();
+        $n = 0;
+        $diz = function (string $tel, string ...$textos) use (&$n) {
+            foreach ($textos as $t) {
+                $this->entrada(['numero' => $tel, 'texto' => $t, 'id' => 'r' . ++$n]);
+            }
+
+            return Conversa::where('telefone', $tel)->latest('id')->firstOrFail();
+        };
+        $encerrar = fn (Conversa $c) => $c->update(['status' => 'encerrada', 'encerrada_em' => now()]);
+
+        // Não associado: direto ao menu, chamado como pediu
+        $c1 = $diz('5584981110001', 'Oi', 'Carlos Souza', '529.982.247-25', 'Carlos', '2');
+        $encerrar($c1);
+        $c2 = $diz('5584981110001', 'Oi');
+        $this->assertNotSame($c1->id, $c2->id);
+        $this->assertSame([null, 'Carlos Souza', 'Carlos', '52998224725'], [$c2->etapa, $c2->nome_contato, $c2->chamar_de, $c2->cpf_contato]);
+        $this->assertStringContainsString('Olá, Carlos!', $this->ultimaSaida($c2));
+        $this->assertStringContainsString('*2* – Financeiro', $this->ultimaSaida($c2));
+        $this->assertStringContainsString($c1->numero, $c2->mensagens()->where('direcao', 'sistema')->value('texto'));
+
+        // Vinculado pela equipe, com o celular fora da ficha
+        $ana = Associado::forceCreate(['nome' => 'ANA LIMA', 'cpf' => '11144477735', 'chamar_de' => 'Ana']);
+        $c3 = $diz('5584981110002', 'Oi');
+        $c3->update(['associado_id' => $ana->id]);
+        $encerrar($c3);
+        $c4 = $diz('5584981110002', 'Oi');
+        $this->assertSame([$ana->id, null], [$c4->associado_id, $c4->etapa]);
+        $this->assertStringContainsString('Olá, Ana!', $this->ultimaSaida($c4));
+
+        // Não terminou de se identificar, ou faz mais de 12 meses: pergunta
+        $encerrar($diz('5584981110003', 'Oi'));
+        $this->assertSame('nome', $diz('5584981110003', 'Oi')->etapa);
+        $encerrar($c2);
+        Conversa::where('telefone', '5584981110001')->update(['ultima_mensagem_em' => now()->subMonths(13)]);
+        $this->assertSame('nome', $diz('5584981110001', 'Oi')->etapa);
+        // Outro número não herda nada
+        $this->assertSame('nome', $diz('5584981110009', 'Oi')->etapa);
+    }
+
     public function test_numero_com_um_setor_vai_direto_para_a_fila(): void
     {
         Queue::fake();
