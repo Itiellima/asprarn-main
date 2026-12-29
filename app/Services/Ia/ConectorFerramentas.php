@@ -6,12 +6,12 @@ use App\Models\Aprovacao;
 use App\Models\Associado;
 use App\Models\DocumentoAssociadoPedido;
 use App\Models\Juridico\Caso;
-use App\Models\ProtocoloDocumento;
 use App\Models\ProtocoloProcesso;
 use App\Models\ProtocoloTipoDocumento;
 use App\Models\Reuniao\Reuniao;
 use App\Models\User;
 use App\Services\AprovacaoService;
+use App\Services\Busca\BuscaService;
 use App\Services\Documentos\DocumentoAssociadoService;
 use App\Services\Juridico\CasoService;
 use App\Services\Protocolo\ProtocoloService;
@@ -30,13 +30,6 @@ use Illuminate\Support\Str;
  */
 class ConectorFerramentas
 {
-    /** Perfis que veem a lista e a ficha dos associados (os mesmos das telas de Associados) */
-    private const VEEM_ASSOCIADOS = ['presidente', 'presidente_deliberativo', 'admin', 'moderador'];
-
-    /** Palavras que não ajudam a achar um documento ("quero o ofício do Comando" procura "ofício" e "Comando") */
-    private const PALAVRAS_VAZIAS = ['de', 'do', 'da', 'dos', 'das', 'ao', 'aos', 'no', 'na', 'nos', 'nas', 'em', 'os', 'as', 'um', 'uma',
-        'para', 'com', 'por', 'pelo', 'pela', 'que', 'sobre', 'quero', 'ver', 'documento', 'documentos'];
-
     /** A reunião preparada fica guardada por um dia, só para quem pediu, até a pessoa conferir e marcar */
     private const HORAS_REUNIAO_PREPARADA = 24;
 
@@ -138,7 +131,7 @@ class ConectorFerramentas
 
     private function exigirVerAssociados(User $u): void
     {
-        if (!$u->hasAnyRole(self::VEEM_ASSOCIADOS)) {
+        if (!$u->hasAnyRole(BuscaService::VEEM_ASSOCIADOS)) {
             throw new DomainException('Seu perfil não vê a lista de associados.');
         }
     }
@@ -270,25 +263,12 @@ class ConectorFerramentas
 
     private function buscarDocumentos(User $u, string $texto): array
     {
-        $palavras = collect(preg_split('/[^\p{L}\p{N}\/]+/u', $texto, -1, PREG_SPLIT_NO_EMPTY))
-            ->filter(fn ($p) => mb_strlen($p) >= 2 && !in_array(mb_strtolower($p), self::PALAVRAS_VAZIAS, true))->unique()->take(8);
+        $palavras = BuscaService::palavras($texto);
         if ($palavras->isEmpty()) {
             throw new DomainException('Diga pelo menos uma palavra do título, o tipo ou o número do documento.');
         }
-        $tipos = ProtocoloTipoDocumento::pluck('nome', 'chave');
-        $q = ProtocoloDocumento::query()->with('processo')->whereNull('cancelado_em')
-            ->whereIn('processo_id', $this->protocolo->visiveis($u)->where('nivel_acesso', '!=', 'sigiloso')->select('id'));
-        foreach ($palavras as $p) {
-            $simples = mb_strtolower(Str::ascii($p));
-            $doTipo = mb_strlen($p) >= 3 ? $tipos->filter(fn ($nome) => str_contains(mb_strtolower(Str::ascii($nome)), $simples))->keys() : collect();
-            $q->where(fn ($q) => $q->where('titulo', 'like', "%{$p}%")->orWhereIn('especie', $doTipo)
-                ->when(preg_match('/^\d{7}$/', $p), fn ($q) => $q->orWhere('id', (int) $p))
-                ->orWhereHas('processo', fn ($pr) => $pr->where(fn ($pr) => $pr->where('assunto', 'like', "%{$p}%")->orWhere('numero', 'like', "%{$p}%")
-                    ->orWhere('interessado_nome', 'like', "%{$p}%")
-                    ->orWhereHas('interessado', fn ($a) => $a->withoutGlobalScopes()->where('nome', 'like', "%{$p}%")))));
-        }
 
-        return $q->latest('id')->limit(20)->get()->map(fn ($d) => [
+        return app(BuscaService::class)->documentos($u, $palavras, semSigilosos: true)->limit(20)->get()->map(fn ($d) => [
             'numero' => $d->numeroDocumento(), 'tipo' => $d->tipoExternoDescricao() ?? $d->especieDescricao(), 'titulo' => $d->titulo, 'situacao' => $d->statusDescricao(),
             'em' => $d->created_at?->format('d/m/Y'), 'processo' => $d->processo->numero, 'assunto_do_processo' => $d->processo->assunto,
             'link' => $this->link('protocolo.documentos.show', $d),

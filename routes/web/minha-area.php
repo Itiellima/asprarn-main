@@ -148,6 +148,10 @@ Route::middleware(['auth'])->prefix('reunioes')->name('reunioes.')->group(functi
     Route::delete('/{reuniao}/gravacoes/{n}', [$c, 'excluirGravacao'])->whereNumber('n')->name('gravacao.excluir');
 });
 
+// Busca do painel ("O que você quer fazer?"): equipe; o BuscaService mostra só o que cada um já pode abrir
+Route::post('/busca', \App\Http\Controllers\BuscaController::class)
+    ->middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|coordenador_juridico|advogado|estagiario|secretaria_juridica|comissao_eleitoral|comissao|membro_setor', 'throttle:60,1,busca'])->name('busca');
+
 // Recados da equipe: conversa rápida dentro do sistema (no lugar dos grupos de celular); o serviço confere quem participa
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|coordenador_juridico|advogado|estagiario|secretaria_juridica|comissao_eleitoral|comissao|membro_setor'])->prefix('recados')->name('recados.')->group(function () {
     $c = \App\Http\Controllers\RecadosController::class;

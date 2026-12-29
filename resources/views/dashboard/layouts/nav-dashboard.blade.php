@@ -9,7 +9,10 @@
 
 @auth
     {{-- Cada botão aparece só para os perfis que as rotas dele aceitam (ver routes/web/) --}}
-    <div class="row g-2 justify-content-center">
+    @hasanyrole('presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|coordenador_juridico|advogado|estagiario|secretaria_juridica|comissao_eleitoral|comissao|membro_setor')
+        @include('dashboard.layouts._busca')
+    @endhasanyrole
+    <div class="row g-2 justify-content-center" id="menu-painel">
 
         <div class="col-12 col-sm-6 col-lg-3">
             <a href="{{ route('dashboard') }}" class="btn btn-success w-100">
