@@ -24,6 +24,7 @@
             <div style="font-size:3rem;color:#0a499c"><i class="bi bi-hourglass-split"></i></div>
             <h4 id="v-espera-titulo">Você está na sala de espera</h4>
             <p class="fs-5 mb-1" id="v-na-frente"></p>
+            <div class="alert alert-warning py-2 my-2 d-none" id="v-sem-plantonista" role="status"></div>
             <p class="text-muted small">Pode deixar esta página aberta: quando chegar a sua vez, a chamada começa aqui. Se fechar a página, você sai da fila.</p>
         </div>
 
@@ -158,7 +159,8 @@
         const espera = !ATD && e.status === 'espera';
         $('v-espera').classList.toggle('d-none', !espera);
         $('v-chamada').classList.toggle('d-none', espera || !['em_andamento', 'chamando'].includes(e.status));
-        if (espera) $('v-na-frente').innerHTML = e.na_frente === 0 ? '<b>Você é o(a) próximo(a)!</b> Aguarde, já vamos atender.' : 'Há <b>' + e.na_frente + '</b> pessoa' + (e.na_frente > 1 ? 's' : '') + ' na sua frente no setor ' + e.setor + '.';
+        $('v-sem-plantonista').classList.toggle('d-none', !e.aviso_plantao); $('v-sem-plantonista').textContent = e.aviso_plantao || '';
+        if (espera) $('v-na-frente').innerHTML = e.na_frente === 0 && e.aviso_plantao ? 'Você é o(a) primeiro(a) da fila.' : e.na_frente === 0 ? '<b>Você é o(a) próximo(a)!</b> Aguarde, já vamos atender.' : 'Há <b>' + e.na_frente + '</b> pessoa' + (e.na_frente > 1 ? 's' : '') + ' na sua frente no setor ' + e.setor + '.';
         if (ATD && e.status === 'chamando') aviso('Aguardando o associado entrar…');
         $('v-ausente').classList.toggle('d-none', !e.outro_ausente || conectado);
         $('v-tempo').textContent = e.duracao ? e.duracao : '';

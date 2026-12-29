@@ -64,6 +64,18 @@ class PlantaoService
         return Escala::agora()->with('usuario:id,name')->get()->pluck('usuario')->filter()->unique('id')->values();
     }
 
+    /** Aviso ao associado quando não há ninguém de plantão para atender a chamada (null = há plantonista) */
+    public function avisoSemPlantonista(): ?string
+    {
+        if (Escala::agora()->exists()) {
+            return null;
+        }
+
+        return 'Não há ninguém de plantão agora. ' . ($this->foraDoExpediente()
+            ? 'Você pode aguardar, mas o atendimento só começa se alguém da equipe entrar de plantão.'
+            : 'A ASPRA está em horário de expediente: para ser atendido, escolha o setor do seu assunto.');
+    }
+
     public function deServico(User $u): bool
     {
         return Escala::agora()->where('user_id', $u->id)->exists();

@@ -188,4 +188,25 @@ class PlantaoTest extends TestCase
         $this->assertSame(1, \App\Models\Juridico\Caso::count());
         $this->assertSame('distribuido', $caso->fresh()->status);
     }
+
+    public function test_associado_e_avisado_quando_nao_ha_plantonista(): void
+    {
+        $a = Associado::forceCreate(['nome' => 'JOSE PLANTAO', 'cpf' => '52998224725']);
+        $assoc = $this->u(['associado'], ['associado_id' => $a->id]);
+        $this->travelTo('2027-01-09 10:00:00'); // sábado
+        $this->actingAs($assoc)->get(route('minha-area.video'))->assertOk()->assertSee('Não há ninguém de plantão agora')->assertSee('Você pode aguardar');
+
+        // Só avisa: ainda pode entrar na fila, e o aviso some quando alguém entra de plantão
+        $this->actingAs($assoc)->post(route('minha-area.video.entrar'), ['area' => 'plantao'])->assertRedirect();
+        $sala = Sala::firstOrFail();
+        $aviso = $this->actingAs($assoc)->getJson(route('video.estado', $sala))->assertOk()->json('aviso_plantao');
+        $this->assertStringContainsString('ninguém de plantão', $aviso);
+        app(PlantaoService::class)->entrar($this->u(['financeiro']));
+        $this->actingAs($assoc)->getJson(route('video.estado', $sala))->assertJsonPath('aviso_plantao', null);
+        $this->actingAs($assoc)->get(route('minha-area.video'))->assertDontSee('Não há ninguém de plantão agora');
+
+        // No expediente, orienta a escolher o setor
+        $this->travelTo('2027-01-12 10:00:00'); // terça, com o plantão pelo botão já terminado
+        $this->actingAs($assoc)->get(route('minha-area.video'))->assertSee('escolha o setor do seu assunto');
+    }
 }

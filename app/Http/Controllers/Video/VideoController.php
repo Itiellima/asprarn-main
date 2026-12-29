@@ -37,6 +37,7 @@ class VideoController extends Controller
 
         return view('video.minha', [
             'areas' => Sala::AREAS,
+            'semPlantonista' => app(\App\Services\Plantao\PlantaoService::class)->avisoSemPlantonista(),
             'naFila' => collect(Sala::AREAS)->map(fn ($n, $a) => $this->video->filaViva($a)->count()),
             'aberta' => Sala::where('user_id', $u->id)->whereIn('status', ['espera', 'chamando', 'em_andamento'])->latest('id')->first()
                 ?? Sala::where('associado_id', $u->associado_id)->where('status', 'chamando')->latest('id')->first(),

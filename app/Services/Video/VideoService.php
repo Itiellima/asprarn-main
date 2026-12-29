@@ -176,6 +176,7 @@ class VideoService
         return [
             'status' => $s->status,
             'na_frente' => $this->posicao($s),
+            'aviso_plantao' => $s->status === 'espera' && $s->area === 'plantao' ? app(\App\Services\Plantao\PlantaoService::class)->avisoSemPlantonista() : null,
             'atendente' => $s->atendente?->name,
             'setor' => $this->nomeArea($s->area),
             'gravacao' => $s->gravacao,

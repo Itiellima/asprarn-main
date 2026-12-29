@@ -20,7 +20,8 @@
                 <div class="row g-2 mb-3">
                     @foreach ($areas as $k => $n)
                         <div class="col-md-4"><label class="card h-100 p-2" style="cursor:pointer"><span><input type="radio" name="area" value="{{ $k }}" required @checked($loop->first)> <b>{{ $n }}</b></span>
-                            <span class="small text-muted">{{ $naFila[$k] ? $naFila[$k] . ' pessoa(s) aguardando agora' : 'Ninguém aguardando agora' }}</span></label></div>
+                            <span class="small text-muted">{{ $naFila[$k] ? $naFila[$k] . ' pessoa(s) aguardando agora' : 'Ninguém aguardando agora' }}</span>
+                            @if ($k === 'plantao' && $semPlantonista)<span class="small text-danger"><i class="bi bi-exclamation-triangle"></i> {{ $semPlantonista }}</span>@endif</label></div>
                     @endforeach
                 </div>
                 <label class="form-label">Assunto (opcional)</label>
