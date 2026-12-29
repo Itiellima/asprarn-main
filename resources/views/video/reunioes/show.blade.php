@@ -50,7 +50,8 @@
                                     @if ($p->externo && $p->nome_informado && $p->nome_informado !== $p->nome)<div class="small text-muted">convite em nome de {{ $p->nome }}</div>@endif</td>
                                 <td class="small">{{ $p->vinculo() }}</td>
                                 <td class="small font-monospace">{{ $p->cpfMascarado() ?? '—' }}</td>
-                                <td><span class="badge text-bg-{{ $p->dentro() ? 'success' : $P::STATUS[$p->status][1] }}">{{ $p->dentro() ? 'Na sala agora' : $P::STATUS[$p->status][0] }}</span></td>
+                                @php [$sitTexto, $sitCor] = $p->situacao($reuniao); @endphp
+                                <td><span class="badge text-bg-{{ $sitCor }}">{{ $sitTexto }}</span></td>
                                 <td class="small">{{ $p->segundos ? $p->minutos() . ' min' : '' }}</td>
                                 <td class="text-end">
                                     @if ($gestor && !$reuniao->encerrada() && $p->papel !== 'organizador' && !in_array($p->status, ['removido']))
