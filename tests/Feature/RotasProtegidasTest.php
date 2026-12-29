@@ -116,6 +116,7 @@ class RotasProtegidasTest extends TestCase
         'POST reunioes/{reuniao}/gravacao',
         'POST reunioes/{reuniao}/parar-gravacao',
         'GET reunioes/{reuniao}/gravacao',
+        'DELETE reunioes/{reuniao}/gravacoes/{n}',
     ];
 
     /** Rotas definidas pelo projeto (ignora as do Jetstream, Fortify, Livewire etc.) */

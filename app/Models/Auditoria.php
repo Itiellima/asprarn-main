@@ -56,6 +56,10 @@ class Auditoria extends Model
         'reuniao_recusado' => ['Recusou participante na reunião', 'warning'],
         'reuniao_votacao_aberta' => ['Abriu votação na reunião', 'primary'],
         'reuniao_encerrada' => ['Encerrou reunião por vídeo', 'dark'],
+        'video_gravacao_autorizada' => ['Autorizou a gravação do atendimento', 'success'],
+        'video_gravacao_recusada' => ['Não autorizou a gravação do atendimento', 'warning'],
+        'video_gravacao_assistida' => ['Assistiu à gravação do atendimento', 'info'],
+        'gravacao_excluida' => ['Excluiu gravação de vídeo', 'danger'],
         'auditoria_iniciada' => ['Início da auditoria oficial (testes apagados)', 'dark'],
     ];
 

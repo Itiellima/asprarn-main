@@ -103,6 +103,7 @@ Route::middleware(['auth', $equipeVideo])->prefix('videoatendimento')->name('vid
     Route::post('/{sala}/anotacoes', [\App\Http\Controllers\Video\VideoController::class, 'anotacoes'])->name('anotacoes');
     Route::post('/{sala}/gravar', [\App\Http\Controllers\Video\VideoController::class, 'pedirGravacao'])->name('gravar');
     Route::post('/{sala}/gravacao', [\App\Http\Controllers\Video\VideoController::class, 'pedaco'])->name('pedaco');
+    Route::delete('/{sala}/gravacoes/{n}', [\App\Http\Controllers\Video\VideoController::class, 'excluirGravacao'])->whereNumber('n')->name('gravacao.excluir');
     Route::post('/{sala}/parar-gravacao', [\App\Http\Controllers\Video\VideoController::class, 'pararGravacao'])->name('parar');
 });
 Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|membro_setor'])->prefix('transmissoes')->name('transmissoes.')->group(function () {
@@ -144,6 +145,7 @@ Route::middleware(['auth'])->prefix('reunioes')->name('reunioes.')->group(functi
     Route::post('/{reuniao}/gravacao', [$c, 'pedaco'])->middleware('throttle:30,1,reuniao-pedaco')->name('pedaco');
     Route::post('/{reuniao}/parar-gravacao', [$c, 'pararGravacao'])->name('parar');
     Route::get('/{reuniao}/gravacao', [$c, 'gravacao'])->name('gravacao');
+    Route::delete('/{reuniao}/gravacoes/{n}', [$c, 'excluirGravacao'])->whereNumber('n')->name('gravacao.excluir');
 });
 
 // Recados da equipe: conversa rápida dentro do sistema (no lugar dos grupos de celular); o serviço confere quem participa

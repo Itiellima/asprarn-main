@@ -12,6 +12,9 @@
         <h3><i class="bi bi-people"></i> Reuniões por vídeo</h3>
         <p class="text-muted small mb-3">Reuniões fechadas, só com os convidados: Diretoria e Conselhos, setores e regionais, conveniadas e Jurídico. Quem é de fora entra com nome, CPF e código e aguarda na sala de espera até você aceitar.</p>
         @endif
+        @if ($usoGravacoes)
+            <p class="small text-muted"><i class="bi bi-hdd"></i> Espaço das gravações: atendimentos {{ \App\Services\Whatsapp\ArquivoAtendimento::tamanho($usoGravacoes['atendimentos']) }} · reuniões {{ \App\Services\Whatsapp\ArquivoAtendimento::tamanho($usoGravacoes['reunioes']) }}. Não há prazo: elas ficam guardadas até alguém excluir.</p>
+        @endif
         @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
         @if ($tipos)

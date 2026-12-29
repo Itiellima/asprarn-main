@@ -37,6 +37,9 @@
             <ul class="list-group shadow-sm mb-3">@foreach ($emAndamento as $s)<li class="list-group-item d-flex justify-content-between"><span>{{ $s->associado?->nome }} · {{ \App\Models\Video\Sala::AREAS[$s->area] }} · com {{ $s->atendente?->name }} {{ $s->status === 'chamando' ? '(aguardando o associado entrar)' : '' }}</span>@if ($s->atendente_id === auth()->id())<a href="{{ route('video.sala', $s) }}" class="btn btn-sm btn-primary">Voltar à sala</a>@endif</li>@endforeach</ul>
         @endif
         <h5>Últimos atendimentos</h5>
+        @if ($usoGravacoes)
+            <p class="small text-muted"><i class="bi bi-hdd"></i> Espaço das gravações: atendimentos {{ \App\Services\Whatsapp\ArquivoAtendimento::tamanho($usoGravacoes['atendimentos']) }} · reuniões {{ \App\Services\Whatsapp\ArquivoAtendimento::tamanho($usoGravacoes['reunioes']) }}. Não há prazo: elas ficam guardadas até alguém excluir.</p>
+        @endif
         <table class="table table-sm bg-white shadow-sm">
             <thead><tr><th>Data</th><th>Associado</th><th>Setor</th><th>Atendente</th><th>Duração</th><th>Gravação</th></tr></thead>
             <tbody>@forelse ($recentes as $s)<tr><td>{{ $s->iniciada_em?->format('d/m/Y H:i') }}</td><td>{{ $s->associado?->nome }}</td><td>{{ \App\Models\Video\Sala::AREAS[$s->area] }}</td><td>{{ $s->atendente?->name }}</td><td>{{ $s->duracao() }}</td>

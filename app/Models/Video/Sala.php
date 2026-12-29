@@ -49,6 +49,11 @@ class Sala extends Model
         return in_array($this->status, ['espera', 'chamando', 'em_andamento'], true);
     }
 
+    public function descricaoAuditoria(): string
+    {
+        return "Videoatendimento {$this->codigo} (" . (self::AREAS[$this->area] ?? $this->area) . ')';
+    }
+
     public function duracao(): ?string
     {
         if (!$this->iniciada_em) {

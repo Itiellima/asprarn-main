@@ -13,7 +13,10 @@ trait TemGravacoes
         $this->mergeCasts(['gravacoes' => 'array', 'gravacao_parada_em' => 'datetime']);
     }
 
-    /** Uma linha por gravação: ['parte' => onde começa, 'em' => data e hora ou null] */
+    /**
+     * Uma linha por gravação: ['parte' => onde começa, 'em' => data e hora ou null].
+     * A excluída continua na lista, com excluida_em, excluida_por e motivo: a numeração das outras não muda
+     */
     public function gravacoesSalvas(): array
     {
         if (!$this->gravacao_arquivo || $this->gravacao_partes < 1) {
@@ -23,11 +26,17 @@ trait TemGravacoes
         return $this->gravacoes ?: [['parte' => 1, 'em' => null]];
     }
 
-    /** Partes da gravação nº $n (a primeira é 1), ou vazio se ela não existe */
+    /** Tem ao menos uma gravação que não foi excluída */
+    public function temGravacaoGuardada(): bool
+    {
+        return (bool) array_filter($this->gravacoesSalvas(), fn ($g) => empty($g['excluida_em']));
+    }
+
+    /** Partes da gravação nº $n (a primeira é 1), ou vazio se ela não existe ou foi excluída */
     public function partesDaGravacao(int $n): array
     {
         $lista = $this->gravacoesSalvas();
-        if (!isset($lista[$n - 1])) {
+        if (!isset($lista[$n - 1]) || !empty($lista[$n - 1]['excluida_em'])) {
             return [];
         }
 

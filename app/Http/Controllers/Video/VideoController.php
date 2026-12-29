@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Video;
 use App\Http\Controllers\Controller;
 use App\Models\Associado;
 use App\Models\Video\Sala;
+use App\Services\Video\GravacaoService;
 use App\Services\Video\VideoService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -63,6 +64,7 @@ class VideoController extends Controller
             'areas' => $areas,
             'filas' => collect($areas)->mapWithKeys(fn ($a) => [$a => $this->video->filaViva($a)]),
             'emAndamento' => Sala::with(['associado', 'atendente'])->whereIn('area', $areas)->whereIn('status', ['chamando', 'em_andamento'])->latest('id')->get(),
+            'usoGravacoes' => $r->user()->hasAnyRole(['presidente', 'presidente_deliberativo']) ? app(GravacaoService::class)->uso() : null,
             'recentes' => Sala::with(['associado', 'atendente'])->whereIn('area', $areas)->whereIn('status', ['encerrada'])->latest('id')->limit(25)->get(),
         ]);
     }
@@ -187,11 +189,30 @@ class VideoController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function gravacao(Request $r, Sala $sala)
+    public function excluirGravacao(Request $r, Sala $sala, int $n, GravacaoService $gravacoes)
+    {
+        abort_unless($gravacoes->podeExcluir($r->user(), $sala), 403);
+        $d = $r->validate(['motivo' => ['required', 'string', 'min:5', 'max:200']], ['motivo.*' => 'Escreva o motivo da exclusão (de 5 a 200 letras).']);
+        try {
+            $gravacoes->excluir($r->user(), $sala, $n, $d['motivo']);
+        } catch (DomainException $e) {
+            return redirect()->route('video.painel')->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('video.painel')->with('success', 'Gravação excluída.');
+    }
+
+    public function gravacao(Request $r, Sala $sala, GravacaoService $gravacoes)
     {
         $n = max(1, $r->integer('n', 1));
-        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $sala->partesDaGravacao($n), 404);
-        app(\App\Services\AuditoriaService::class)->registrar('video_gravacao_assistida', ['sala' => $sala->codigo, 'gravacao' => $n, 'associado_id' => $sala->associado_id], $r->user());
+        $gravacao = $sala->gravacoesSalvas()[$n - 1] ?? null;
+        abort_unless($this->video->podeVerGravacao($r->user(), $sala) && $gravacao, 404);
+        if (!$gravacoes->existe($sala, $n)) {
+            return response()->view('video.gravacao-indisponivel', ['gravacao' => $gravacao, 'detalhes' => $this->video->podeAtender($r->user(), $sala->area),
+                'excluir' => $gravacoes->podeExcluir($r->user(), $sala) ? route('video.gravacao.excluir', [$sala, $n]) : null], 404);
+        }
+        app(\App\Services\AuditoriaService::class)->registrar('video_gravacao_assistida', ['recurso_tipo' => 'Sala', 'recurso_id' => $sala->id,
+            'recurso_descricao' => "Gravação {$n}: " . $sala->descricaoAuditoria()], $r->user());
 
         return response()->stream(fn () => $this->video->transmitirGravacao($sala, $n), 200, ['Content-Type' => 'video/webm', 'Cache-Control' => 'private, no-store']);
     }

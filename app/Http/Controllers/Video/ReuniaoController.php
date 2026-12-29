@@ -10,6 +10,7 @@ use App\Models\Reuniao\Participante;
 use App\Models\Reuniao\Reuniao;
 use App\Models\Reuniao\Votacao;
 use App\Models\User;
+use App\Services\Video\GravacaoService;
 use App\Services\Video\ReuniaoService;
 use App\Services\Video\VideoService;
 use DomainException;
@@ -38,6 +39,7 @@ class ReuniaoController extends Controller
             'setores' => $this->reunioes->setoresDe($u),
             'casos' => in_array('juridico', $tipos, true) ? $this->reunioes->casosDe($u)->orderByDesc('id')->limit(300)->get(['id', 'numero', 'titulo']) : collect(),
             'regionais' => Regional::orderByDesc('matriz')->orderBy('nome')->get(['id', 'nome']),
+            'usoGravacoes' => $u->hasAnyRole(['presidente', 'presidente_deliberativo']) ? app(GravacaoService::class)->uso() : null,
             'servidorProprio' => (bool) config('services.video.servidor_reunioes'),
         ]);
     }
@@ -241,11 +243,29 @@ class ReuniaoController extends Controller
         return $r->expectsJson() ? response()->json(['ok' => true]) : back()->with('success', 'Gravação encerrada.');
     }
 
-    public function gravacao(Request $r, Reuniao $reuniao)
+    public function excluirGravacao(Request $r, Reuniao $reuniao, int $n, GravacaoService $gravacoes)
+    {
+        abort_unless($gravacoes->podeExcluir($r->user(), $reuniao), 403);
+        $d = $r->validate(['motivo' => ['required', 'string', 'min:5', 'max:200']], ['motivo.*' => 'Escreva o motivo da exclusão (de 5 a 200 letras).']);
+        try {
+            $gravacoes->excluir($r->user(), $reuniao, $n, $d['motivo']);
+        } catch (DomainException $e) {
+            return redirect()->route('reunioes.show', $reuniao)->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('reunioes.show', $reuniao)->with('success', 'Gravação excluída.');
+    }
+
+    public function gravacao(Request $r, Reuniao $reuniao, GravacaoService $gravacoes)
     {
         $this->gerir($r, $reuniao);
         $n = max(1, $r->integer('n', 1));
-        abort_unless((bool) $reuniao->partesDaGravacao($n), 404);
+        $gravacao = $reuniao->gravacoesSalvas()[$n - 1] ?? null;
+        abort_unless((bool) $gravacao, 404);
+        if (!$gravacoes->existe($reuniao, $n)) {
+            return response()->view('video.gravacao-indisponivel', ['gravacao' => $gravacao, 'detalhes' => true,
+                'excluir' => $gravacoes->podeExcluir($r->user(), $reuniao) ? route('reunioes.gravacao.excluir', [$reuniao, $n]) : null], 404);
+        }
         app(\App\Services\AuditoriaService::class)->registrar('baixou', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $reuniao->id,
             'recurso_descricao' => "Gravação {$n}: " . $reuniao->descricaoAuditoria()]);
 

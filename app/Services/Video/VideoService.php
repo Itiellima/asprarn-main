@@ -252,7 +252,8 @@ class VideoService
     public function transmitirGravacao(Sala|\App\Models\Reuniao\Reuniao $s, int $n = 1): void
     {
         foreach ($s->partesDaGravacao($n) as $i) {
-            $parte = Storage::disk(self::DISCO)->readStream($s->gravacao_arquivo . '/' . self::nomeParte($i));
+            // Falta um trecho no meio: o resto ainda pode ser visto
+            $parte = rescue(fn () => Storage::disk(self::DISCO)->readStream($s->gravacao_arquivo . '/' . self::nomeParte($i)));
             if ($parte) {
                 fpassthru($parte);
                 fclose($parte);

@@ -60,7 +60,7 @@
 
     <h2>Ata / resumo</h2>
     <div class="ata">{{ $reuniao->ata ?: 'Sem ata registrada.' }}</div>
-    @if ($reuniao->gravacoesSalvas())<p>A reunião foi gravada com a concordância de todos os presentes. A gravação está guardada no sistema da ASPRA.</p>@endif
+    @if ($reuniao->gravacoesSalvas())<p>A reunião foi gravada com a concordância de todos os presentes. {{ $reuniao->temGravacaoGuardada() ? 'A gravação está guardada no sistema da ASPRA.' : 'A gravação foi excluída depois, com registro na auditoria.' }}</p>@endif
 
     <div class="caixa">Código de conferência deste relatório: <b class="codigo" style="font-size:14px">{{ $reuniao->codigo_relatorio }}</b><br>
         Emitido em {{ $reuniao->relatorio_em?->format('d/m/Y \à\s H:i') }} por {{ $emissor?->name }}. Confira a autenticidade, a presença e os votos em {{ route('transmissao.conferir') }}.</div>
