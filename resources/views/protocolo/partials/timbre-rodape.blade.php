@@ -10,9 +10,10 @@
 <div class="timbre-rod">
     <div class="tr-bloco"></div><div class="tr-faixa"></div>
     <div class="tr-branco">
-        <div class="tr-linha">@foreach ($t['emails'] as $e)<span class="tr-item">{!! $ico['email'] !!}{{ $e }}</span>@endforeach</div>
+        {{-- Duas linhas, como no timbre em Word: e-mail(s) e Instagram em cima; site e telefone(s) embaixo --}}
+        <div class="tr-linha">@foreach ($t['emails'] as $e)<span class="tr-item">{!! $ico['email'] !!}{{ $e }}</span>@endforeach
+            @if ($t['instagram'])<span class="tr-item">{!! $ico['insta'] !!}{{ $t['instagram'] }}</span>@endif</div>
         <div class="tr-linha"><span class="tr-item">{!! $ico['site'] !!}{{ $t['site'] }}</span>
             @foreach ($t['telefones'] as $f)<span class="tr-item">{!! $ico['tel'] !!}{{ $f }}</span>@endforeach</div>
-        @if ($t['instagram'])<div class="tr-linha"><span class="tr-item">{!! $ico['insta'] !!}{{ $t['instagram'] }}</span></div>@endif
     </div>
 </div>
