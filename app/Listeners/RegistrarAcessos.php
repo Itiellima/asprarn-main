@@ -41,7 +41,7 @@ class RegistrarAcessos
             'user_agent' => mb_substr((string) $request->userAgent(), 0, 500) ?: null,
             'entrou_em' => $agora,
             'ultima_atividade_em' => $agora,
-        ]);
+        ] + $this->aparelho($request));
 
         // O id da sessão do Laravel muda logo depois do login; o nosso fica guardado na sessão
         if ($request->hasSession()) {
@@ -53,6 +53,18 @@ class RegistrarAcessos
             'recurso_id' => $sessao->id,
             'recurso_descricao' => $event->remember ? 'Entrou (lembrar-me)' : 'Entrou',
         ], $event->user);
+    }
+
+    /** Marca do navegador e nomes dados ao aparelho e ao IP (Acessos ao sistema) */
+    private function aparelho($request): array
+    {
+        try {
+            return app(\App\Services\EquipamentoAcessoService::class)->identificar($request);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 
     public function handleLogout(Logout $event): void
