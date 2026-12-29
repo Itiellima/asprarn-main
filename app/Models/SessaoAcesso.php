@@ -22,6 +22,22 @@ class SessaoAcesso extends Model
         'saiu_em' => 'datetime',
     ];
 
+    public function equipamento()
+    {
+        return $this->belongsTo(EquipamentoAcesso::class, 'equipamento_id');
+    }
+
+    public function rede()
+    {
+        return $this->belongsTo(EquipamentoAcesso::class, 'rede_id');
+    }
+
+    /** Celular/tablet ou computador, pelo navegador */
+    public function ehCelular(): bool
+    {
+        return (bool) preg_match('/Android|iPhone|iPad|Mobile/i', (string) $this->user_agent);
+    }
+
     public function usuario()
     {
         return $this->belongsTo(User::class, 'user_id');

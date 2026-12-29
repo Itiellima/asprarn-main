@@ -34,6 +34,14 @@
                     <div class="form-text">Use a barra para negrito, listas, alinhamento e tabela. @if (!$doc && $tipo?->modelo) O texto começou pelo modelo do tipo "{{ $tipo->nome }}": troque os trechos com "..." e "___". @endif Depois de assinado, o texto não pode mais ser alterado.</div>
                 </div>
                 <label><input type="checkbox" name="visivel_interessado" value="1" @checked(old('visivel_interessado', $doc?->visivel_interessado))> O interessado pode ver este documento depois de assinado</label>
+                @php $unTimbre = $doc?->unidade ?? ($unidadeAtual ?? null); @endphp
+                <div class="mt-1">
+                    <input type="hidden" name="timbre_departamento" value="0">
+                    <label><input type="checkbox" name="timbre_departamento" value="1"
+                        @checked(old('timbre_departamento', $doc?->timbre_departamento ?? ($unTimbre?->timbre_mostrar_departamento ?? true)))>
+                        Mostrar no timbre o nome do setor{{ $unTimbre ? ' (' . ($unTimbre->timbre_departamento ?: $unTimbre->nome) . ')' : '' }}</label>
+                    @if ($unTimbre)<a href="{{ route('protocolo.timbre.edit', $unTimbre) }}" class="small ms-2" target="_blank">Editar o timbre do setor</a>@endif
+                </div>
             </div>
             <div class="card-footer text-end"><button class="btn btn-primary">Salvar rascunho</button></div>
         </form>

@@ -199,6 +199,12 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin'])->gr
     Route::get('/auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
     Route::get('/auditoria/exportar', [AuditoriaController::class, 'exportar'])->name('auditoria.exportar');
     Route::get('/auditoria/acessos', [AuditoriaController::class, 'acessos'])->name('auditoria.acessos');
+    // Nomes dos aparelhos e dos IPs (da ASPRA ou pessoais)
+    Route::get('/auditoria/equipamentos', [\App\Http\Controllers\Admin\Controle\EquipamentosAcessoController::class, 'index'])->name('auditoria.equipamentos');
+    Route::post('/auditoria/acessos/{sessao}/nome-aparelho', [\App\Http\Controllers\Admin\Controle\EquipamentosAcessoController::class, 'nomearAparelho'])->name('auditoria.nomearAparelho');
+    Route::post('/auditoria/acessos/{sessao}/nome-ip', [\App\Http\Controllers\Admin\Controle\EquipamentosAcessoController::class, 'nomearIp'])->name('auditoria.nomearIp');
+    Route::put('/auditoria/equipamentos/{equipamento}', [\App\Http\Controllers\Admin\Controle\EquipamentosAcessoController::class, 'update'])->name('auditoria.equipamentos.update');
+    Route::post('/auditoria/equipamentos/{equipamento}/ativo', [\App\Http\Controllers\Admin\Controle\EquipamentosAcessoController::class, 'ativar'])->name('auditoria.equipamentos.ativar');
     Route::get('/auditoria/{auditoria}', [AuditoriaController::class, 'show'])->whereNumber('auditoria')->name('auditoria.show');
 
     //////////////////////////////// ********* REGIONAIS ********* \\\\\\\\\\\\\\\\\\\

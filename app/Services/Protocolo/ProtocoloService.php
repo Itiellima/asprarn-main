@@ -199,6 +199,20 @@ class ProtocoloService
     }
 
     /** O associado protocola um requerimento pela área dele */
+    /** Distribuição do Plantão: o processo nasce no setor PLANTÃO e já vai para o setor de destino (a receber) */
+    public function abrirPeloPlantao(User $user, ProtocoloUnidade $plantao, ProtocoloUnidade $destino, ProtocoloTipo $tipo, array $dados, ?string $despacho): ProtocoloProcesso
+    {
+        return DB::transaction(function () use ($user, $plantao, $destino, $tipo, $dados, $despacho) {
+            $p = $this->novoProcesso($dados + ['tipo_id' => $tipo->id, 'nivel_acesso' => $tipo->nivel_acesso_padrao, 'unidade_geradora_id' => $plantao->id, 'aberto_por' => $user->id]);
+            $p->tramitou()->syncWithoutDetaching([$plantao->id]);
+            $this->abrirNaUnidade($p, $destino, $user, recebido: false);
+            $this->andamento($p, 'abertura', "Processo aberto pela distribuição do Plantão por {$user->name}.", $user, $plantao, null, true);
+            $this->andamento($p, 'envio', "Enviado ao setor {$destino->sigla}" . ($despacho ? ": {$despacho}" : '.'), $user, $plantao, $destino);
+
+            return $p;
+        });
+    }
+
     public function abrirPeloAssociado(User $user, array $dados, array $anexos, string $senha): ProtocoloProcesso
     {
         if (!$user->associado_id) {
@@ -257,6 +271,7 @@ class ProtocoloService
             'unidade_id' => $unidade->id,
             'autor_id' => $user->id,
             'visivel_interessado' => (bool) ($dados['visivel_interessado'] ?? false),
+            'timbre_departamento' => array_key_exists('timbre_departamento', $dados) ? (bool) $dados['timbre_departamento'] : null,
             'status' => 'rascunho',
         ]);
 
@@ -277,6 +292,7 @@ class ProtocoloService
             'conteudo' => \App\Support\HtmlSeguro::limpar($dados['conteudo']),
             'formato' => 'html',
             'visivel_interessado' => (bool) ($dados['visivel_interessado'] ?? false),
+            'timbre_departamento' => array_key_exists('timbre_departamento', $dados) ? (bool) $dados['timbre_departamento'] : null,
         ]);
     }
 

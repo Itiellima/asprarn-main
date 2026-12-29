@@ -418,6 +418,7 @@ class AprovacaoService
         $depois = collect($dados['roles'] ?? [])->sort()->values()->all();
 
         $user->syncRoles($depois);
+        $this->acertarSetores($user, $antes, $depois, $ator);
 
         // Troca de perfil não passa pelos eventos do model: registra aqui
         $this->auditoria->registrar('perfis_alterados', [
@@ -427,6 +428,36 @@ class AprovacaoService
             'antes' => ['perfis' => implode(', ', $antes) ?: '(nenhum)'],
             'depois' => ['perfis' => implode(', ', $depois) ?: '(nenhum)'],
         ], $ator);
+    }
+
+    /**
+     * Quem tira o perfil "membro de setor" de uma conta tira também os setores dela; senão, no próximo login
+     * (ou na conferência diária dos cargos), o sistema via a conta num setor e marcava o perfil de novo.
+     * Se o setor vinha do cargo na Diretoria, a conta passa a "cargo na outra conta" (o cargo não volta a dar
+     * setor a ela). Marcar o perfil de novo desfaz isso e confere os setores do cargo.
+     */
+    private function acertarSetores(User $user, array $antes, array $depois, User $ator): void
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('protocolo_unidade_user')) {
+            return;
+        }
+        $temColuna = \Illuminate\Support\Facades\Schema::hasColumn('users', 'cargo_em_outra_conta');
+        if (in_array('membro_setor', $antes, true) && !in_array('membro_setor', $depois, true)) {
+            $vinculos = \Illuminate\Support\Facades\DB::table('protocolo_unidade_user')->where('user_id', $user->id);
+            $siglas = \App\Models\ProtocoloUnidade::whereIn('id', (clone $vinculos)->pluck('unidade_id'))->pluck('sigla')->join(', ');
+            $porCargo = \Illuminate\Support\Facades\Schema::hasColumn('protocolo_unidade_user', 'por_cargo') && (clone $vinculos)->where('por_cargo', true)->exists();
+            $vinculos->delete();
+            if ($porCargo && $temColuna && $user->associado_id) {
+                $user->forceFill(['cargo_em_outra_conta' => true])->save();
+            }
+            if ($siglas) {
+                $this->auditoria->registrar('setor_removido', ['recurso_tipo' => 'User', 'recurso_id' => $user->id,
+                    'recurso_descricao' => "{$user->name} retirado dos setores {$siglas}: perfil \"membro de setor\" desmarcado" . ($porCargo ? ' (o cargo não volta a dar setor a esta conta)' : '')], $ator);
+            }
+        } elseif (!in_array('membro_setor', $antes, true) && in_array('membro_setor', $depois, true) && $temColuna && $user->cargo_em_outra_conta) {
+            $user->forceFill(['cargo_em_outra_conta' => false])->save();
+            app(\App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar($user->fresh());
+        }
     }
 
     private function alterarRegional(array $dados): void

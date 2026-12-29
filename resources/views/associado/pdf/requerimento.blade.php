@@ -122,7 +122,7 @@
 
 @section('rodape')
     <strong>
-        <a href="https://www.asprarn.com">www.asprarn.com</a>, e-mail: asprarn@gmail.com, contatoasprarn@gmail.com
+        <a href="https://www.asprarn.com.br">www.asprarn.com.br</a>, e-mail: asprarn@gmail.com, contatoasprarn@gmail.com
         <br>
         FONES: (84) 3201-0100 / 9.8823-0100
     </strong>

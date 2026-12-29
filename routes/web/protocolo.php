@@ -36,6 +36,8 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|modera
     Route::post('/documentos/{documento}/assinar', [ProtocoloDocumentoController::class, 'assinar'])->name('protocolo.documentos.assinar');
     Route::post('/documentos/{documento}/cancelar', [ProtocoloDocumentoController::class, 'cancelar'])->name('protocolo.documentos.cancelar');
     Route::get('/documentos/{documento}/arquivo', [ProtocoloDocumentoController::class, 'arquivo'])->name('protocolo.documentos.arquivo');
+    Route::get('/setores/{unidade}/timbre', [\App\Http\Controllers\Protocolo\TimbreSetorController::class, 'edit'])->name('protocolo.timbre.edit');
+    Route::put('/setores/{unidade}/timbre', [\App\Http\Controllers\Protocolo\TimbreSetorController::class, 'update'])->name('protocolo.timbre.update');
     Route::get('/documentos/{documento}/imprimir', [ProtocoloDocumentoController::class, 'imprimir'])->name('protocolo.documentos.imprimir');
 
     // Ferramentas no estilo do SEI

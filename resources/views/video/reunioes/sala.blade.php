@@ -42,6 +42,7 @@
             <b>Quem organiza pediu para gravar esta reunião.</b> A gravação só acontece se <b>todos</b> os presentes concordarem. Ela fica guardada no sistema da ASPRA e só quem organiza a reunião pode assistir.
             <div class="mt-2 d-flex gap-2"><button class="btn btn-sm btn-success" id="r-aceito">Concordo com a gravação</button><button class="btn btn-sm btn-outline-secondary" id="r-recuso">Não concordo</button></div>
         </div>
+        <div id="r-resposta-gravacao" class="alert alert-success small py-2 d-none"></div>
 
         <div class="row g-3" id="r-reuniao">
             <div class="col-lg-8">
@@ -252,7 +253,10 @@
         $('r-reuniao').classList.toggle('d-none', espera);
         $('r-pessoas').textContent = e.participantes.length + ' na reunião';
         $('r-gravando').classList.toggle('d-none', e.gravacao !== 'gravando');
-        $('r-consentimento').classList.toggle('d-none', !e.pedido_gravacao);
+        // Depois de responder, não mostra de novo o mesmo pedido (uma consulta antiga podia trazê-lo de volta)
+        if (e.gravacao !== 'pedida') respondiGravacao = false;
+        $('r-consentimento').classList.toggle('d-none', !e.pedido_gravacao || respondiGravacao);
+        if (e.gravacao === 'gravando' && !$('r-resposta-gravacao').classList.contains('d-none')) $('r-resposta-gravacao').textContent = 'Todos concordaram: a reunião está sendo gravada.';
         const nomes = {}; e.participantes.forEach((p) => { nomes[p.id] = p.nome; });
         $('r-lista-presentes').innerHTML = e.participantes.map((p) => '<li class="list-group-item py-1">' + esc(p.nome) + (p.id === EU ? ' (você)' : '') + (p.papel === 'organizador' ? ' <span class="badge text-bg-primary">organiza</span>' : '') + '</li>').join('');
 
@@ -386,7 +390,30 @@
             pares.forEach((p) => limitarBanda(p.pc));
         };
     }
-    const resp = async (aceito) => { await post(D.respGravacao, {aceito}); $('r-consentimento').classList.add('d-none'); logo(); };
+    let respondiGravacao = false;
+    const resp = async (aceito) => {
+        // Um clique só: trava os botões, avisa o resultado e, se der errado, explica e deixa tentar de novo
+        $('r-aceito').disabled = $('r-recuso').disabled = true;
+        const caixa = $('r-resposta-gravacao');
+        try {
+            const r = await post(D.respGravacao, {aceito}); const j = await r.json().catch(() => ({}));
+            if (r.ok) {
+                respondiGravacao = true; $('r-consentimento').classList.add('d-none');
+                caixa.className = 'alert alert-success small py-2'; caixa.textContent = aceito ? 'Sua concordância foi registrada. A gravação começa quando todos os presentes concordarem.' : 'Registrado: você não concorda. A reunião não será gravada.';
+            } else if (r.status === 422) {
+                respondiGravacao = true; $('r-consentimento').classList.add('d-none');
+                caixa.className = 'alert alert-info small py-2'; caixa.textContent = (j.erro || 'Este pedido de gravação já foi respondido.') + ' Não é preciso clicar de novo.';
+            } else {
+                caixa.className = 'alert alert-danger small py-2';
+                caixa.textContent = r.status === 419 ? 'A página ficou muito tempo aberta. Atualize a página (F5) e responda de novo.' : (r.status === 429 ? 'Muitos cliques seguidos. Aguarde um minuto e responda de novo.' : 'Não foi possível registrar agora. Tente de novo.');
+            }
+        } catch (e) {
+            caixa.className = 'alert alert-danger small py-2'; caixa.textContent = 'Sem conexão no momento. Tente de novo.';
+        } finally {
+            $('r-aceito').disabled = $('r-recuso').disabled = false; logo();
+            clearTimeout(caixa._t); caixa._t = setTimeout(() => caixa.classList.add('d-none'), 12000);
+        }
+    };
     $('r-aceito').onclick = () => resp(true); $('r-recuso').onclick = () => resp(false);
     if (GESTOR) {
         if ($('r-gravar')) $('r-gravar').onclick = async () => {

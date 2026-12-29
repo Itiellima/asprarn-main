@@ -92,8 +92,11 @@ class AuditoriaController extends Controller
         $ate = $this->data($request->input('ate'))?->endOfDay();
 
         $sessoes = SessaoAcesso::query()
-            ->with('usuario:id,name,email,regional_id')
+            ->with(['usuario:id,name,email,regional_id', 'equipamento', 'rede'])
             ->when($request->filled('usuario'), fn ($q) => $q->where('user_id', $request->integer('usuario')))
+            ->when($request->input('equipamento') === 'aspra', fn ($q) => $q->whereHas('equipamento', fn ($e) => $e->where('da_aspra', true)))
+            ->when($request->input('equipamento') === 'pessoal', fn ($q) => $q->whereHas('equipamento', fn ($e) => $e->where('da_aspra', false)))
+            ->when($request->input('equipamento') === 'sem_nome', fn ($q) => $q->whereNull('equipamento_id'))
             ->where('entrou_em', '>=', $de)
             ->when($ate, fn ($q) => $q->where('entrou_em', '<=', $ate))
             ->orderByDesc('entrou_em')
@@ -102,7 +105,7 @@ class AuditoriaController extends Controller
 
         // Tempo total por usuário no período (para o quadro-resumo)
         $porUsuario = SessaoAcesso::query()
-            ->with('usuario:id,name')
+            ->with(['usuario:id,name', 'equipamento'])
             ->where('entrou_em', '>=', $de)
             ->when($ate, fn ($q) => $q->where('entrou_em', '<=', $ate))
             ->when($request->filled('usuario'), fn ($q) => $q->where('user_id', $request->integer('usuario')))
@@ -111,6 +114,8 @@ class AuditoriaController extends Controller
             ->map(fn ($lista) => [
                 'usuario' => $lista->first()->usuario?->name ?? '—',
                 'acessos' => $lista->count(),
+                'na_aspra' => $lista->filter(fn ($s) => $s->equipamento?->da_aspra === true)->count(),
+                'pessoal' => $lista->filter(fn ($s) => $s->equipamento?->da_aspra === false)->count(),
                 'minutos' => $lista->sum(fn (SessaoAcesso $s) => $s->duracaoMinutos()),
                 'ultimo' => $lista->max('entrou_em'),
             ])

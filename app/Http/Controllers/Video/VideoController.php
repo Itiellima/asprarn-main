@@ -58,7 +58,11 @@ class VideoController extends Controller
     public function painel(Request $r)
     {
         $areas = $this->video->areasDe($r->user());
-        abort_if(!$areas, 403, 'Você não atende por vídeo.');
+        if (!$areas) {
+            // Quem não atende nenhum setor por vídeo só atende o Plantão, quando entra de plantão
+            return redirect()->route(\Illuminate\Support\Facades\Route::has('plantao.index') ? 'plantao.index' : 'dashboard')
+                ->with('error', 'Você não atende chamadas de vídeo agora. Para atender as chamadas do Plantão, clique em "Entrar de plantão".');
+        }
 
         return view('video.painel', [
             'areas' => $areas,
@@ -73,9 +77,9 @@ class VideoController extends Controller
     {
         $areas = $this->video->areasDe($r->user());
 
-        return response()->json(collect($areas)->mapWithKeys(fn ($a) => [$a => $this->video->filaViva($a)->map(fn ($s) => [
+        return response()->json(collect($areas)->mapWithKeys(fn ($a) => [$a => $this->video->filaViva($a)->sortBy('entrou_espera_em')->map(fn ($s) => [
             'codigo' => $s->codigo, 'nome' => $s->associado?->nome ?? $s->usuario?->name, 'assunto' => $s->assunto,
-            'espera' => $s->entrou_espera_em->diffForHumans(null, true),
+            'espera' => $s->entrou_espera_em->copy()->locale('pt_BR')->diffForHumans(null, true),
         ])->values()]));
     }
 

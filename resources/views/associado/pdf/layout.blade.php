@@ -213,7 +213,7 @@
                 <strong>
                     SEDE PRÓPRIA: Rua João Pessoa, 267, SL 111, Cidade Alta, Natal/RN, CEP.: 59.025-500
                     <br>
-                    Site: <a href="https://www.asprarn.com">www.asprarn.com</a>, e-mail:asprarn@gmail.com,
+                    Site: <a href="https://www.asprarn.com.br">www.asprarn.com.br</a>, e-mail:asprarn@gmail.com,
                     presidencia@asprarn.com
                     <br>
                     Fone: (84) 3201-0100 / 0800-286-0190 / 9.8823-0100

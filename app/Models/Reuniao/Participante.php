@@ -66,6 +66,27 @@ class Participante extends Model
             return 'Convidado(a) de fora';
         }
 
+        // Quem é da equipe aparece como equipe, mesmo sendo também associado(a)
+        if ($this->user && $this->user->hasAnyRole(\App\Services\Plantao\PlantaoService::PERFIS_EQUIPE)) {
+            return 'Equipe';
+        }
+
         return $this->user?->associado_id ? 'Associado(a)' : 'Equipe';
+    }
+
+    /** Situação para a lista: depois de encerrada a reunião, quem entrou "participou" e quem não entrou "não entrou" */
+    public function situacao(Reuniao $r): array
+    {
+        if ($this->dentro() && !$r->encerrada()) {
+            return ['Na sala agora', 'success'];
+        }
+        if ($this->status === 'admitido') {
+            return $r->encerrada() || $this->saiu_em ? ['Participou', 'success'] : ['Entrou (fora da sala agora)', 'secondary'];
+        }
+        if ($r->encerrada() && in_array($this->status, ['convidado', 'espera'], true)) {
+            return ['Não entrou', 'light text-dark border'];
+        }
+
+        return self::STATUS[$this->status] ?? [$this->status, 'secondary'];
     }
 }
