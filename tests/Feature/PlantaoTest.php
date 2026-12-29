@@ -116,4 +116,76 @@ class PlantaoTest extends TestCase
         $this->assertFalse($s->foraDoExpediente(\Illuminate\Support\Carbon::parse('2027-02-08 10:00')));
         $this->actingAs($dadm)->get(route('plantao.index', ['ano' => 2027]))->assertOk()->assertSee('Mártires de Cunhaú')->assertSee('a ASPRA trabalha');
     }
+
+    public function test_chamada_do_plantao_encerrada_sozinha_tambem_vira_caso(): void
+    {
+        $a = Associado::forceCreate(['nome' => 'JOSE PLANTAO', 'cpf' => '52998224725']);
+        $assoc = $this->u(['associado'], ['associado_id' => $a->id]);
+        $plantonista = $this->u(['financeiro']);
+        app(PlantaoService::class)->entrar($plantonista);
+        $sala = app(VideoService::class)->entrarNaEspera($assoc, 'plantao', 'Prisão em flagrante');
+        app(VideoService::class)->atender($plantonista, $sala);
+
+        $this->travel(20)->minutes(); // os dois fecharam a página
+        app(\App\Services\Video\EncerramentoAutomatico::class)->executar();
+        $this->assertSame('encerrada', $sala->fresh()->status);
+        $caso = Caso::where('video_sala_id', $sala->id)->firstOrFail();
+        $this->assertSame('aguardando', $caso->status);
+        $this->assertSame($plantonista->id, $caso->atendido_por);
+    }
+
+    public function test_plantao_pelo_botao_termina_em_24_horas(): void
+    {
+        $u = $this->u(['financeiro']);
+        $s = app(PlantaoService::class);
+        $s->entrar($u);
+        $this->travel(23)->hours();
+        $this->assertTrue($s->deServico($u));
+        $this->travel(2)->hours();
+        $this->assertFalse($s->deServico($u));
+        $s->entrar($u); // pode entrar de novo
+        $this->assertTrue($s->deServico($u));
+    }
+
+    public function test_plantonista_so_registra_conversa_do_plantao(): void
+    {
+        $canal = \App\Models\Whatsapp\Canal::firstOrFail();
+        $conversa = function (string $fila, int $n) use ($canal) {
+            $f = \App\Models\Whatsapp\Fila::where('nome', $fila)->firstOrFail();
+            $c = \App\Models\Whatsapp\Conversa::create(['ano' => 2026, 'sequencial' => $n, 'numero' => "ATD-{$n}", 'canal_id' => $canal->id,
+                'fila_id' => $f->id, 'telefone' => '5584000000000', 'status' => 'fila', 'ultima_mensagem_em' => now()]);
+            $c->mensagens()->create(['direcao' => 'entrada', 'texto' => "relato {$n}"]);
+
+            return $c;
+        };
+        $juridico = $conversa('Jurídico', 1);
+        $plantao = $conversa('Plantão jurídico', 2);
+        $u = $this->u(['financeiro']);
+        app(PlantaoService::class)->entrar($u);
+
+        $this->actingAs($u)->post(route('plantao.daConversa', $juridico))->assertForbidden();
+        $this->assertSame(0, Caso::count());
+        $this->actingAs($u)->get(route('plantao.index'))->assertOk()->assertSee(route('plantao.daConversa', $plantao))->assertDontSee(route('plantao.daConversa', $juridico));
+        $this->actingAs($u)->post(route('plantao.daConversa', $plantao))->assertRedirect();
+        $this->assertStringContainsString('relato 2', Caso::firstOrFail()->relato);
+    }
+
+    public function test_segundo_clique_nao_distribui_de_novo(): void
+    {
+        $pres = $this->u(['presidente']);
+        $adv = $this->u(['advogado'], ['oab' => '1234']);
+        $s = app(PlantaoService::class);
+        $caso = $s->novoCaso($pres, ['canal' => 'telefone', 'nome' => 'Fulano', 'assunto' => 'Acidente']);
+        $antigo = Caso::find($caso->id); // o segundo pedido leu o caso antes de o primeiro terminar
+        $s->distribuir($pres, $caso, 'advogado', $adv->id, null);
+        foreach ([fn () => $s->distribuir($pres, $antigo, 'advogado', $adv->id, null), fn () => $s->arquivar($pres, $antigo, 'x')] as $f) {
+            try {
+                $f();
+                $this->fail('Distribuiu ou arquivou de novo');
+            } catch (\DomainException) {
+            }
+        }
+        $this->assertSame(1, \App\Models\Juridico\Caso::count());
+        $this->assertSame('distribuido', $caso->fresh()->status);
+    }
 }

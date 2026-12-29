@@ -30,6 +30,9 @@ class PlantaoService
 
     public const FECHA = 16;
 
+    /** Quem entra pelo botão e esquece de sair não fica de plantão para sempre */
+    public const HORAS_BOTAO = 24;
+
     public const PERFIS_EQUIPE = ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'conselho_fiscal',
         'coordenador_juridico', 'advogado', 'estagiario', 'secretaria_juridica', 'membro_setor'];
 
@@ -114,7 +117,7 @@ class PlantaoService
         if ($aberta = Escala::agora()->where('user_id', $u->id)->where('origem', 'botao')->first()) {
             return $aberta;
         }
-        $e = Escala::create(['user_id' => $u->id, 'inicio' => now(), 'fim' => null, 'origem' => 'botao', 'criado_por' => $u->id]);
+        $e = Escala::create(['user_id' => $u->id, 'inicio' => now(), 'fim' => now()->addHours(self::HORAS_BOTAO), 'origem' => 'botao', 'criado_por' => $u->id]);
         $this->registrar('plantao_entrou', "{$u->name} entrou de plantão", $u, $e->id);
 
         return $e;
@@ -171,15 +174,24 @@ class PlantaoService
         ]);
     }
 
+    /** Conversas do setor Plantão do WhatsApp, as únicas que o plantonista pode registrar como caso */
+    public function conversasDoPlantao(): \Illuminate\Database\Eloquent\Builder
+    {
+        return \App\Models\Whatsapp\Conversa::whereIn('fila_id', \App\Models\Whatsapp\Fila::where('nome', 'like', '%lant%')->select('id'));
+    }
+
     /** Conversa do WhatsApp do Plantão vira caso */
     public function casoDaConversa(User $u, \App\Models\Whatsapp\Conversa $c): Caso
     {
         if ($existe = Caso::where('conversa_id', $c->id)->first()) {
             return $existe;
         }
+        if (!$this->conversasDoPlantao()->whereKey($c->id)->exists()) {
+            throw new DomainException('Esta conversa não é do Plantão.');
+        }
         $a = $c->associado_id ? Associado::withoutGlobalScopes()->find($c->associado_id) : null;
         $ultimas = $c->mensagens()->latest('id')->take(15)->get()->reverse()
-            ->map(fn ($m) => ($m->direcao === 'entrada' ? 'Contato' : ($m->autor_nome ?: 'ASPRA')) . ' (' . $m->created_at?->format('d/m H:i') . '): ' . mb_substr((string) $m->texto, 0, 400))->implode("\n");
+            ->map(fn ($m) => ($m->direcao === 'entrada' ? 'Contato' : ($m->autor_nome ?: 'ASPRA')) . ' (' . $m->created_at?->format('d/m H:i') . '): ' . mb_substr($m->emTexto(), 0, 400))->implode("\n");
 
         return $this->novoCaso($c->atendente_id ? User::find($c->atendente_id) : $u, [
             'canal' => 'whatsapp', 'associado_id' => $a?->id, 'nome' => $a?->nome ?? ($c->nome_contato ?: $c->telefone),
@@ -195,10 +207,8 @@ class PlantaoService
         if (!$this->gerencia($por)) {
             throw new DomainException('Só a Presidência, a Diretoria Administrativa ou a Coordenação Jurídica distribuem os casos do plantão.');
         }
-        if ($caso->status !== 'aguardando') {
-            throw new DomainException("O caso {$caso->numero} já foi {$caso->status}.");
-        }
         DB::transaction(function () use ($por, $caso, $tipo, $destino, $despacho, $tipoCasoId) {
+            $caso = $this->travarAguardando($caso);
             $texto = $this->resumo($caso) . ($despacho ? "\n\nDespacho da distribuição: {$despacho}" : '');
             if ($tipo === 'advogado') {
                 $adv = User::findOrFail($destino);
@@ -237,11 +247,25 @@ class PlantaoService
 
     public function arquivar(User $por, Caso $caso, string $motivo): void
     {
-        if (!$this->gerencia($por) || $caso->status !== 'aguardando') {
+        if (!$this->gerencia($por)) {
             throw new DomainException('Não é possível arquivar este caso.');
         }
-        $caso->update(['status' => 'arquivado', 'despacho' => $motivo, 'distribuido_por' => $por->id, 'distribuido_em' => now()]);
-        $this->registrar('plantao_arquivado', "Caso de plantão {$caso->numero} arquivado sem distribuir: {$motivo}", $por, $caso->id, 'PlantaoCaso');
+        DB::transaction(function () use ($por, $caso, $motivo) {
+            $caso = $this->travarAguardando($caso);
+            $caso->update(['status' => 'arquivado', 'despacho' => $motivo, 'distribuido_por' => $por->id, 'distribuido_em' => now()]);
+            $this->registrar('plantao_arquivado', "Caso de plantão {$caso->numero} arquivado sem distribuir: {$motivo}", $por, $caso->id, 'PlantaoCaso');
+        });
+    }
+
+    /** Relê o caso com trava: dois cliques ao mesmo tempo não abrem dois casos ou processos */
+    private function travarAguardando(Caso $caso): Caso
+    {
+        $atual = Caso::lockForUpdate()->findOrFail($caso->id);
+        if ($atual->status !== 'aguardando') {
+            throw new DomainException("O caso {$atual->numero} já foi {$atual->status}.");
+        }
+
+        return $atual;
     }
 
     private function resumo(Caso $c): string

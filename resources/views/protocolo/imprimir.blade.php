@@ -21,19 +21,29 @@
         .texto-doc.formatado blockquote { margin-left: 4cm; font-size: 10.5pt; }
         .assin { font-size: 9.5pt; border-top: 1px solid #999; margin-top: 1.5rem; padding-top: .5rem; margin-bottom: .6cm; }
         .assin p { margin: 0 0 .35rem; }
+        .folha { width: 100%; border-collapse: collapse; }
+        .folha > * > tr > td { padding: 0; }
         @page { size: A4; margin: 0; }
         @media print {
             body { background: #fff; }
             .barra-acoes { display: none; }
-            .pagina { margin: 0; border: 0; width: 21cm; min-height: 29.7cm; }
+            /* O timbre e o rodapé se repetem em todas as páginas, com espaço reservado para o texto não passar por cima */
+            .pagina { display: block; margin: 0; border: 0; width: 21cm; min-height: 0; padding-top: 0; padding-bottom: 0; overflow: visible; }
+            .timbre-cab { margin-top: 0; }
+            .timbre-rod { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; }
+            .espaco-rodape { height: 3cm; }
+            .texto-doc p { orphans: 2; widows: 2; }
+            .assin { break-inside: avoid; }
         }
     </style>
 </head>
 <body>
     <div class="barra-acoes"><button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Imprimir / salvar em PDF</button></div>
     <div class="pagina" id="documento">
-        @include('protocolo.partials.timbre-cabecalho')
-
+        <table class="folha" role="presentation">
+        <thead><tr><td>@include('protocolo.partials.timbre-cabecalho')</td></tr></thead>
+        <tfoot><tr><td><div class="espaco-rodape"></div></td></tr></tfoot>
+        <tbody><tr><td>
         <div class="titulo-documento">{{ mb_strtoupper($doc->especieDescricao()) }} – {{ $doc->titulo }}</div>
         <p style="font-size: 10pt; margin-bottom: .6rem">Processo nº <strong>{{ $doc->processo->numero }}</strong> · Documento nº <strong>{{ $doc->numeroDocumento() }}</strong>
             @if ($doc->cancelado()) · <strong style="color:#b00">CANCELADO</strong> ({{ $doc->cancelado_motivo }}) @endif</p>
@@ -52,6 +62,9 @@
                 <p>A autenticidade pode ser conferida em {{ url('/verificar-documento') }}/<em>código</em>.</p>
             @endif
         </div>
+
+        </td></tr></tbody>
+        </table>
 
         @include('protocolo.partials.timbre-rodape')
     </div>

@@ -29,8 +29,7 @@ class PlantaoController extends Controller
             ->when(!$gerencia, fn ($q) => $q->where('atendido_por', $u->id))
             ->when($r->input('ver', 'aguardando') !== 'todos', fn ($q) => $q->where('status', 'aguardando'))
             ->orderByDesc('urgente')->orderByDesc('atendido_em')->paginate(30)->withQueryString();
-        $filaPlantao = \Illuminate\Support\Facades\Schema::hasTable('wpp_filas') ? \App\Models\Whatsapp\Fila::where('nome', 'like', '%lant%')->pluck('id') : collect();
-        $conversas = $filaPlantao->isEmpty() ? collect() : Conversa::whereIn('fila_id', $filaPlantao)->where('created_at', '>=', now()->subDays(7))
+        $conversas = $this->plantao->conversasDoPlantao()->where('created_at', '>=', now()->subDays(7))
             ->whereNotIn('id', Caso::whereNotNull('conversa_id')->pluck('conversa_id'))->latest('id')->take(20)->get();
 
         return view('plantao.index', [
@@ -59,7 +58,7 @@ class PlantaoController extends Controller
 
     public function entrar(Request $r)
     {
-        return $this->exec(fn () => $this->plantao->entrar($r->user()), 'Você está de plantão. As chamadas do Plantão aparecem para você em qualquer tela do sistema.');
+        return $this->exec(fn () => $this->plantao->entrar($r->user()), 'Você está de plantão por até ' . PlantaoService::HORAS_BOTAO . ' horas, ou até clicar em sair. As chamadas do Plantão aparecem para você em qualquer tela do sistema.');
     }
 
     public function sair(Request $r)
@@ -102,7 +101,11 @@ class PlantaoController extends Controller
     {
         $u = $r->user();
         abort_unless($this->plantao->deServico($u) || $this->plantao->gerencia($u), 403);
-        $c = $this->plantao->casoDaConversa($u, $conversa);
+        try {
+            $c = $this->plantao->casoDaConversa($u, $conversa);
+        } catch (DomainException $e) {
+            abort(403, $e->getMessage());
+        }
 
         return redirect()->route('plantao.caso', $c)->with('success', "Conversa registrada como {$c->numero}.");
     }

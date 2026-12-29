@@ -192,13 +192,7 @@ class VideoService
         }
         $s->update(['status' => $s->status === 'espera' ? 'cancelada' : 'encerrada', 'encerrada_em' => now()] + $s->camposAoParar());
         $s->sinais()->create(['de' => $lado, 'tipo' => 'sair']);
-        if ($s->area === 'plantao') {
-            try {
-                app(\App\Services\Plantao\PlantaoService::class)->casoDaChamada($s->fresh());
-            } catch (\Throwable $e) {
-                report($e);
-            }
-        }
+        $this->registrarNoPlantao($s);
         $this->auditoria->registrar('video_atendimento_encerrado', ['sala' => $s->codigo, 'por' => $lado, 'duracao' => $s->duracao()], $u);
     }
 
@@ -208,6 +202,15 @@ class VideoService
         $s->update(['status' => $s->status === 'em_andamento' ? 'encerrada' : 'cancelada', 'encerrada_em' => $fim] + $s->camposAoParar());
         $this->auditoria->registrar('video_encerrado_automatico', ['recurso_tipo' => 'Sala', 'recurso_id' => $s->id,
             'recurso_descricao' => $s->descricaoAuditoria() . ": {$motivo}"], null, false);
+        $this->registrarNoPlantao($s);
+    }
+
+    /** Chamada do Plantão encerrada vira caso para distribuir. Um erro aqui não desfaz o encerramento */
+    private function registrarNoPlantao(Sala $s): void
+    {
+        if ($s->area === 'plantao') {
+            DB::afterCommit(fn () => rescue(fn () => app(\App\Services\Plantao\PlantaoService::class)->casoDaChamada($s->fresh())));
+        }
     }
 
     // ---------------------------------------------------------------- gravação (só com consentimento)
