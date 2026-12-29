@@ -6,8 +6,10 @@ use App\Models\Aprovacao;
 use App\Models\Associado;
 use App\Models\DocumentoAssociadoPedido;
 use App\Models\Juridico\Caso;
+use App\Models\ProtocoloDocumento;
 use App\Models\ProtocoloProcesso;
 use App\Models\ProtocoloTipoDocumento;
+use App\Models\Reuniao\Reuniao;
 use App\Models\User;
 use App\Services\AprovacaoService;
 use App\Services\Documentos\DocumentoAssociadoService;
@@ -15,7 +17,10 @@ use App\Services\Juridico\CasoService;
 use App\Services\Protocolo\ProtocoloService;
 use App\Support\Opcoes;
 use App\Services\Ia\IaService;
+use App\Services\Video\ReuniaoService;
+use Carbon\Carbon;
 use DomainException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -27,6 +32,13 @@ class ConectorFerramentas
 {
     /** Perfis que veem a lista e a ficha dos associados (os mesmos das telas de Associados) */
     private const VEEM_ASSOCIADOS = ['presidente', 'presidente_deliberativo', 'admin', 'moderador'];
+
+    /** Palavras que não ajudam a achar um documento ("quero o ofício do Comando" procura "ofício" e "Comando") */
+    private const PALAVRAS_VAZIAS = ['de', 'do', 'da', 'dos', 'das', 'ao', 'aos', 'no', 'na', 'nos', 'nas', 'em', 'os', 'as', 'um', 'uma',
+        'para', 'com', 'por', 'pelo', 'pela', 'que', 'sobre', 'quero', 'ver', 'documento', 'documentos'];
+
+    /** A reunião preparada fica guardada por um dia, só para quem pediu, até a pessoa conferir e marcar */
+    private const HORAS_REUNIAO_PREPARADA = 24;
 
     public function __construct(private ProtocoloService $protocolo)
     {
@@ -50,11 +62,22 @@ class ConectorFerramentas
             ['name' => 'minhas_pendencias', 'description' => 'O que está esperando a pessoa: processos do Protocolo nos setores dela, autorizações e pedidos de documentos para decidir.', 'inputSchema' => $obj()],
             ['name' => 'buscar_processos', 'description' => 'Procura processos do Protocolo ASPRA que a pessoa pode ver, por número, assunto ou interessado.', 'inputSchema' => $obj(['texto' => $txt('Número (ex.: 000012/2026), assunto ou nome do interessado')], ['texto'])],
             ['name' => 'ver_processo', 'description' => 'Dados, andamentos e documentos de um processo do Protocolo (não sigiloso).', 'inputSchema' => $obj(['numero' => $txt('Número do processo, ex.: 000012/2026')], ['numero'])],
+            ['name' => 'buscar_documentos', 'description' => 'Procura documentos do Protocolo (ofícios, despachos, pareceres, arquivos juntados...) que a pessoa pode ver, pelo título, tipo, número do documento, ou assunto, número e interessado do processo. Não procura dentro do texto do documento. Traz o link para abrir. Mostra no máximo 20, dos mais novos para os mais antigos.', 'inputSchema' => $obj([
+                'texto' => $txt('Palavras do documento, ex.: "ofício Comando-Geral audiência". Todas precisam combinar; se não achar, tente com menos palavras.'),
+            ], ['texto'])],
             ['name' => 'tipos_de_documento', 'description' => 'Lista os tipos de documento interno do Protocolo (ofício, despacho, memorando...) com a chave usada em rascunhar_documento.', 'inputSchema' => $obj()],
             ['name' => 'rascunhar_documento', 'description' => 'Cria um RASCUNHO de documento dentro de um processo do Protocolo, no setor da pessoa. Não assina nem tramita: a pessoa confere, ajusta e assina no sistema.', 'inputSchema' => $obj([
                 'numero' => $txt('Número do processo'), 'tipo' => $txt('Chave do tipo de documento (veja tipos_de_documento)'),
                 'titulo' => $txt('Título curto do documento'), 'texto' => $txt('Texto do documento. Separe os parágrafos com uma linha em branco.'),
             ], ['numero', 'tipo', 'titulo', 'texto'])],
+            ['name' => 'preparar_reuniao', 'description' => 'Prepara uma reunião por vídeo e devolve um link para a tela de marcar já preenchida. NÃO marca nem convida ninguém: a pessoa abre o link, confere, clica em Marcar e depois escolhe os convidados. Sempre entregue o link. Agora são ' . now()->format('d/m/Y H:i') . ' (horário do sistema).', 'inputSchema' => $obj([
+                'titulo' => $txt('Assunto da reunião'),
+                'tipo' => ['type' => 'string', 'enum' => array_values(array_diff(array_keys(Reuniao::TIPOS), ['saude'])), 'description' => 'diretoria = Diretoria e Conselhos; setor = setor ou regional; convenio = conveniadas; juridico = ligada a um caso. Sem ele, usa o primeiro que a pessoa pode marcar.'],
+                'inicio' => $txt('Data e hora no formato AAAA-MM-DD HH:MM. Sem ela, a reunião é para agora.'),
+                'setor' => $txt('Sigla ou nome do setor (só no tipo setor)'),
+                'caso' => $txt('Número do caso (obrigatório no tipo juridico)'),
+                'pauta' => $txt('Pauta (opcional)'),
+            ], ['titulo'])],
             ['name' => 'buscar_casos_juridicos', 'description' => 'Procura casos do Jurídico que a pessoa pode ver, por número, título ou número do processo judicial.', 'inputSchema' => $obj(['texto' => $txt('Número do caso, título ou número do processo judicial')], ['texto'])],
             ['name' => 'ver_caso_juridico', 'description' => 'Dados, etapa e andamentos de um caso do Jurídico (não sigiloso).', 'inputSchema' => $obj(['numero' => $txt('Número do caso')], ['numero'])],
         ];
@@ -70,6 +93,8 @@ class ConectorFerramentas
             'minhas_pendencias' => $this->pendencias($user),
             'buscar_processos' => $this->buscarProcessos($user, (string) ($args['texto'] ?? '')),
             'ver_processo' => $this->verProcesso($user, (string) ($args['numero'] ?? '')),
+            'buscar_documentos' => $this->buscarDocumentos($user, (string) ($args['texto'] ?? '')),
+            'preparar_reuniao' => $this->prepararReuniao($user, $args),
             'tipos_de_documento' => ProtocoloTipoDocumento::where('grupo', 'interno')->where('ativo', true)->orderBy('ordem')->get(['chave', 'nome'])->toArray(),
             'rascunhar_documento' => $this->rascunhar($user, $args),
             'buscar_casos_juridicos' => $this->buscarCasos($user, (string) ($args['texto'] ?? '')),
@@ -241,6 +266,108 @@ class ConectorFerramentas
             ])->values(),
             'link' => $this->link('protocolo.show', $p),
         ];
+    }
+
+    private function buscarDocumentos(User $u, string $texto): array
+    {
+        $palavras = collect(preg_split('/[^\p{L}\p{N}\/]+/u', $texto, -1, PREG_SPLIT_NO_EMPTY))
+            ->filter(fn ($p) => mb_strlen($p) >= 2 && !in_array(mb_strtolower($p), self::PALAVRAS_VAZIAS, true))->unique()->take(8);
+        if ($palavras->isEmpty()) {
+            throw new DomainException('Diga pelo menos uma palavra do título, o tipo ou o número do documento.');
+        }
+        $tipos = ProtocoloTipoDocumento::pluck('nome', 'chave');
+        $q = ProtocoloDocumento::query()->with('processo')->whereNull('cancelado_em')
+            ->whereIn('processo_id', $this->protocolo->visiveis($u)->where('nivel_acesso', '!=', 'sigiloso')->select('id'));
+        foreach ($palavras as $p) {
+            $simples = mb_strtolower(Str::ascii($p));
+            $doTipo = mb_strlen($p) >= 3 ? $tipos->filter(fn ($nome) => str_contains(mb_strtolower(Str::ascii($nome)), $simples))->keys() : collect();
+            $q->where(fn ($q) => $q->where('titulo', 'like', "%{$p}%")->orWhereIn('especie', $doTipo)
+                ->when(preg_match('/^\d{7}$/', $p), fn ($q) => $q->orWhere('id', (int) $p))
+                ->orWhereHas('processo', fn ($pr) => $pr->where(fn ($pr) => $pr->where('assunto', 'like', "%{$p}%")->orWhere('numero', 'like', "%{$p}%")
+                    ->orWhere('interessado_nome', 'like', "%{$p}%")
+                    ->orWhereHas('interessado', fn ($a) => $a->withoutGlobalScopes()->where('nome', 'like', "%{$p}%")))));
+        }
+
+        return $q->latest('id')->limit(20)->get()->map(fn ($d) => [
+            'numero' => $d->numeroDocumento(), 'tipo' => $d->tipoExternoDescricao() ?? $d->especieDescricao(), 'titulo' => $d->titulo, 'situacao' => $d->statusDescricao(),
+            'em' => $d->created_at?->format('d/m/Y'), 'processo' => $d->processo->numero, 'assunto_do_processo' => $d->processo->assunto,
+            'link' => $this->link('protocolo.documentos.show', $d),
+        ])->all();
+    }
+
+    /** Só prepara: quem marca é a pessoa, na tela de Reuniões, que confere tudo de novo */
+    private function prepararReuniao(User $u, array $args): array
+    {
+        $reunioes = app(ReuniaoService::class);
+        $tipos = array_values(array_diff($reunioes->tiposQuePodeMarcar($u), ['saude']));
+        if ($tipos === []) {
+            throw new DomainException('Seu perfil não marca reuniões.');
+        }
+        $texto = fn (string $k) => is_scalar($args[$k] ?? null) ? trim((string) $args[$k]) : '';
+        $tipo = $texto('tipo') ?: $tipos[0];
+        if (!in_array($tipo, $tipos, true)) {
+            throw new DomainException('Você não pode marcar este tipo de reunião. Tipos que pode: ' . implode(', ', $tipos) . '.');
+        }
+        if (($titulo = mb_substr($texto('titulo'), 0, 200)) === '') {
+            throw new DomainException('Diga o assunto da reunião.');
+        }
+        $inicio = now();
+        if ($texto('inicio') !== '') {
+            $quando = str_replace('T', ' ', substr($texto('inicio'), 0, 16));
+            if (!Carbon::hasFormat($quando, 'Y-m-d H:i')) {
+                throw new DomainException('Data inválida. Use AAAA-MM-DD HH:MM, ex.: ' . now()->addDay()->format('Y-m-d') . ' 09:00.');
+            }
+            $inicio = Carbon::createFromFormat('Y-m-d H:i', $quando);
+            if ($inicio->lt(now()->startOfMinute())) {
+                throw new DomainException('Essa data já passou. Agora são ' . now()->format('d/m/Y H:i') . '.');
+            }
+        }
+
+        $setor = null;
+        if ($tipo === 'setor') {
+            $setores = $reunioes->setoresDe($u);
+            if ($busca = mb_strtolower(Str::ascii($texto('setor')))) {
+                $nome = fn ($s) => mb_strtolower(Str::ascii($s->nome));
+                $achados = $setores->filter(fn ($s) => mb_strtolower(Str::ascii($s->sigla)) === $busca || $nome($s) === $busca);
+                $achados = $achados->isNotEmpty() ? $achados : $setores->filter(fn ($s) => str_contains($nome($s), $busca));
+                if ($achados->count() !== 1) {
+                    throw new DomainException(($achados->isEmpty() ? 'Setor não encontrado entre os seus.' : 'Mais de um setor com esse nome.') . ' Escolha pela sigla: '
+                        . ($achados->isEmpty() ? $setores : $achados)->map(fn ($s) => "{$s->sigla} ({$s->nome})")->join(', ') . '.');
+                }
+                $setor = $achados->first();
+            } elseif ($setores->count() === 1) {
+                $setor = $setores->first();
+            }
+        }
+        $caso = null;
+        if ($tipo === 'juridico') {
+            $caso = $texto('caso') !== '' ? $reunioes->casosDe($u)->where('numero', $texto('caso'))->first() : null;
+            if (!$caso) {
+                throw new DomainException('A reunião do Jurídico precisa do número de um caso em andamento em que você possa marcar reunião.');
+            }
+        }
+
+        $chave = Str::random(24);
+        Cache::put(self::chaveReuniao($u, $chave), [
+            'titulo' => $titulo, 'tipo' => $tipo, 'inicio_previsto' => $inicio->format('Y-m-d\TH:i'), 'pauta' => mb_substr($texto('pauta'), 0, 5000),
+            'unidade_id' => $setor?->id, 'caso_id' => $caso?->id,
+        ], now()->addHours(self::HORAS_REUNIAO_PREPARADA));
+
+        return ['marcada' => false, 'titulo' => $titulo, 'tipo' => Reuniao::TIPOS[$tipo], 'inicio' => $inicio->format('d/m/Y H:i'),
+            'setor' => $setor?->nome, 'caso' => $caso?->numero,
+            'link' => route('reunioes.index', ['preparada' => $chave]) . '#nova-reuniao',
+            'aviso' => 'A reunião AINDA NÃO foi marcada e ninguém foi convidado. Abra o link (vale por ' . self::HORAS_REUNIAO_PREPARADA . ' horas, só para você), confira, clique em Marcar e escolha os convidados.'];
+    }
+
+    private static function chaveReuniao(User $u, string $chave): string
+    {
+        return "reuniao_preparada:{$u->id}:{$chave}";
+    }
+
+    /** O que a tela de Reuniões usa para preencher o formulário (null = link vencido ou de outra pessoa) */
+    public static function reuniaoPreparada(User $u, mixed $chave): ?array
+    {
+        return is_string($chave) && preg_match('/^[A-Za-z0-9]{24}$/', $chave) ? Cache::get(self::chaveReuniao($u, $chave)) : null;
     }
 
     private function rascunhar(User $u, array $args): array

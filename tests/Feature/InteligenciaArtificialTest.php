@@ -10,6 +10,7 @@ use App\Models\ProtocoloDocumento;
 use App\Models\ProtocoloProcesso;
 use App\Models\ProtocoloTipo;
 use App\Models\ProtocoloUnidade;
+use App\Models\Reuniao\Reuniao;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -109,7 +110,9 @@ class InteligenciaArtificialTest extends TestCase
         $this->actingAs($this->atendente)->get(route('protocolo.documentos.create', [$p, 'especie' => 'despacho']))->assertOk()->assertSee('Redigir com IA')->assertSee('Revisar o texto com IA');
         $this->actingAs($this->atendente)->get(route('ia.assistente'))->assertOk()->assertSee('Assistente de IA');
 
-        $this->actingAs($this->presidente)->get(route('ia.config'))->assertOk()->assertSee('configurada');
+        // A senha é pedida ao abrir a tela, para não perder o que foi marcado ao salvar
+        $this->actingAs($this->presidente)->get(route('ia.config'))->assertRedirect(route('password.confirm'));
+        $this->actingAs($this->presidente)->withSession(['auth.password_confirmed_at' => time()])->get(route('ia.config'))->assertOk()->assertSee('configurada');
         $this->actingAs($this->presidente)->withSession(['auth.password_confirmed_at' => time()])->post(route('ia.config.salvar'), [
             'ativo' => 1, 'conector_ativo' => 0, 'provedor' => 'openai', 'modelo' => 'gpt-x', 'perfis' => ['presidente', 'associado'],
             'funcoes' => ['assistente'], 'limite_mensal' => 50, 'mascarar_dados' => 1, 'conector_validade_dias' => 30, 'nivel_dados' => 2, 'perfis_liberam_dados' => ['presidente', 'estagiario'],
@@ -200,6 +203,7 @@ class InteligenciaArtificialTest extends TestCase
         $chamadas = [
             ['quem_sou_eu', []], ['resumo_da_associacao', []], ['buscar_associados', ['texto' => 'Maria']], ['ver_associado', ['id' => $a->id]],
             ['minhas_pendencias', []], ['buscar_processos', ['texto' => 'audiência']], ['ver_processo', ['numero' => $p->numero]],
+            ['buscar_documentos', ['texto' => 'ofício']], ['preparar_reuniao', ['titulo' => 'Reunião de teste']],
             ['tipos_de_documento', []], ['buscar_casos_juridicos', ['texto' => 'xyz']], ['ver_caso_juridico', ['numero' => 'nao-existe']],
         ];
         foreach ($chamadas as $i => [$nome, $args]) {
@@ -207,5 +211,70 @@ class InteligenciaArtificialTest extends TestCase
             $r->assertOk();
             $this->assertStringNotContainsString('Erro interno', (string) $r->json('result.content.0.text'), $nome . ': ' . $r->json('result.content.0.text'));
         }
+    }
+
+    private function ferramenta(User $u, string $nome, array $args): array
+    {
+        [, $chave] = IaConectorToken::gerar($u, 'Claude', 90);
+        $r = $this->mcp($chave, ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $nome, 'arguments' => $args]])->assertOk();
+
+        return [$r->json('result.isError'), $r->json('result.content.0.text')];
+    }
+
+    public function test_conector_busca_documentos_so_do_que_a_pessoa_ve(): void
+    {
+        $p = $this->abrir();
+        $sig = $this->abrir('sigiloso');
+        $cria = fn ($proc, $titulo, $extra = []) => ProtocoloDocumento::forceCreate($extra + ['processo_id' => $proc->id, 'ordem' => 50 + ProtocoloDocumento::count(),
+            'especie' => 'oficio', 'titulo' => $titulo, 'conteudo' => 'x', 'status' => 'assinado']);
+        $doc = $cria($p, 'Pedido ao Comando Geral');
+        $cria($sig, 'Segredo ao Comando Geral');
+        $cria($p, 'Anulado ao Comando Geral', ['status' => 'cancelado', 'cancelado_em' => now()]);
+
+        // Acha pelo tipo + título, sem ligar para hífen, acento do tipo e palavras como "quero o"
+        foreach (['quero o ofício do Comando-Geral', 'oficio comando', $doc->numeroDocumento()] as $busca) {
+            [$erro, $texto] = $this->ferramenta($this->atendente, 'buscar_documentos', ['texto' => $busca]);
+            $this->assertFalse($erro, $texto);
+            $this->assertCount(1, json_decode($texto, true), $busca);
+            $this->assertStringContainsString('Pedido ao Comando Geral', $texto);
+        }
+        // Sigiloso não sai nem para a Presidência
+        $this->assertStringNotContainsString('Segredo', $this->ferramenta($this->presidente, 'buscar_documentos', ['texto' => 'Comando'])[1]);
+        // Quem é de outro setor não acha
+        $fora = $this->membro('Tesoureiro', 'financeiro', ProtocoloUnidade::whereNotIn('id', $p->tramitou()->pluck('protocolo_unidades.id'))->firstOrFail());
+        $this->assertSame([], json_decode($this->ferramenta($fora, 'buscar_documentos', ['texto' => 'Comando'])[1], true));
+        $this->assertTrue($this->ferramenta($this->atendente, 'buscar_documentos', ['texto' => 'o de'])[0]);
+    }
+
+    public function test_conector_prepara_reuniao_sem_marcar_e_a_tela_abre_preenchida(): void
+    {
+        $quando = now()->addDays(3)->setTime(15, 30);
+        [$erro, $texto] = $this->ferramenta($this->presidente, 'preparar_reuniao', ['titulo' => 'Promoções de 2027', 'tipo' => 'diretoria',
+            'inicio' => $quando->format('Y-m-d H:i'), 'pauta' => 'Quadro de vagas']);
+        $this->assertFalse($erro, $texto);
+        $this->assertSame(0, Reuniao::count()); // só prepara
+        $link = json_decode($texto, true)['link'];
+
+        $this->actingAs($this->presidente)->get($link)->assertOk()->assertSee('Reunião preparada pelo Claude')->assertSee('value="Promoções de 2027"', false)
+            ->assertSee($quando->format('Y-m-d\TH:i'))->assertSee('Quadro de vagas');
+
+        // O link é só de quem pediu
+        $outro = $this->membro('Outro presidente', 'presidente_deliberativo', $this->protocolo);
+        $this->actingAs($outro)->get($link)->assertOk()->assertDontSee('Promoções de 2027')->assertSee('venceu ou foi pedida por outra pessoa');
+
+        // Recusas: data passada, data inválida, Jurídico sem caso, setor inexistente e perfil que não marca
+        foreach ([['inicio' => '2020-01-01 09:00'], ['inicio' => 'amanhã'], ['tipo' => 'juridico'], ['tipo' => 'setor', 'setor' => 'zzz'], ['tipo' => 'saude']] as $args) {
+            $this->assertTrue($this->ferramenta($this->presidente, 'preparar_reuniao', $args + ['titulo' => 'X'])[0], json_encode($args));
+        }
+        $this->assertTrue($this->ferramenta($this->atendente, 'preparar_reuniao', ['titulo' => 'X'])[0]);
+        [$erro, $texto] = $this->ferramenta($this->presidente, 'preparar_reuniao', ['titulo' => 'X', 'tipo' => 'setor', 'setor' => 'protocolo']);
+        $this->assertFalse($erro, $texto);
+    }
+
+    public function test_menu_mostra_o_conector_mesmo_com_o_assistente_ligado(): void
+    {
+        $this->actingAs($this->atendente)->get(route('ia.assistente'))->assertOk()
+            ->assertSee('bi-plug me-1"></i> Conectar ao Claude', false);
+        $this->actingAs($this->atendente)->get(route('ia.conector'))->assertRedirect(route('password.confirm'));
     }
 }

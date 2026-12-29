@@ -17,24 +17,31 @@
         @endif
         @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
+        @if ($tipos && $pediuPreparada)
+            @if ($preparada)
+                <div class="alert alert-info small"><i class="bi bi-stars"></i> <b>Reunião preparada pelo Claude.</b> Ela ainda não foi marcada: confira os campos abaixo e clique em "Marcar e convidar participantes".</div>
+            @else
+                <div class="alert alert-warning small">Esta reunião preparada pelo Claude venceu ou foi pedida por outra pessoa. Preencha os campos abaixo ou peça de novo.</div>
+            @endif
+        @endif
         @if ($tipos)
             <form method="POST" action="{{ route('reunioes.store') }}" class="card shadow-sm mb-4" id="nova-reuniao">@csrf
                 <div class="card-header" style="background:#0a499c;color:#fff"><b><i class="bi bi-plus-circle"></i> Marcar reunião</b></div>
                 <div class="card-body row g-2">
-                    <div class="col-md-6 r-campo" data-tipos="diretoria setor convenio juridico"><label class="form-label small">Assunto</label><input name="titulo" class="form-control form-control-sm" maxlength="200" value="{{ old('titulo') }}" placeholder="Ex.: Reunião com os diretores das regionais"></div>
+                    <div class="col-md-6 r-campo" data-tipos="diretoria setor convenio juridico"><label class="form-label small">Assunto</label><input name="titulo" class="form-control form-control-sm" maxlength="200" value="{{ old('titulo', $preparada['titulo'] ?? '') }}" placeholder="Ex.: Reunião com os diretores das regionais"></div>
                     <div class="col-md-3"><label class="form-label small">Tipo</label>
-                        <select name="tipo" id="r-tipo" class="form-select form-select-sm">@foreach ($tipos as $k)<option value="{{ $k }}" @selected(old('tipo') === $k)>{{ \App\Models\Reuniao\Reuniao::TIPOS[$k] }}</option>@endforeach</select></div>
-                    <div class="col-md-3"><label class="form-label small">Data e hora</label><input type="datetime-local" name="inicio_previsto" class="form-control form-control-sm" value="{{ old('inicio_previsto', now()->addDay()->setTime(9, 0)->format('Y-m-d\TH:i')) }}"></div>
+                        <select name="tipo" id="r-tipo" class="form-select form-select-sm">@foreach ($tipos as $k)<option value="{{ $k }}" @selected(old('tipo', $preparada['tipo'] ?? null) === $k)>{{ \App\Models\Reuniao\Reuniao::TIPOS[$k] }}</option>@endforeach</select></div>
+                    <div class="col-md-3"><label class="form-label small">Data e hora</label><input type="datetime-local" name="inicio_previsto" class="form-control form-control-sm" value="{{ old('inicio_previsto', $preparada['inicio_previsto'] ?? now()->addDay()->setTime(9, 0)->format('Y-m-d\TH:i')) }}"></div>
 
                     <div class="col-md-6 r-campo" data-tipos="setor"><label class="form-label small">Setor</label>
                         <select name="unidade_id" class="form-select form-select-sm">@if (auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo']))<option value="">— nenhum —</option>@endif
-                            @foreach ($setores as $s)<option value="{{ $s->id }}" @selected(old('unidade_id') == $s->id)>{{ $s->rotulo() }}</option>@endforeach</select></div>
+                            @foreach ($setores as $s)<option value="{{ $s->id }}" @selected(old('unidade_id', $preparada['unidade_id'] ?? null) == $s->id)>{{ $s->rotulo() }}</option>@endforeach</select></div>
                     @if (auth()->user()->hasAnyRole(['presidente', 'presidente_deliberativo']))
                         <div class="col-md-3 r-campo" data-tipos="setor diretoria"><label class="form-label small">Regional (opcional)</label>
                             <select name="regional_id" class="form-select form-select-sm"><option value="">—</option>@foreach ($regionais as $rg)<option value="{{ $rg->id }}">{{ $rg->nome }}</option>@endforeach</select></div>
                     @endif
                     <div class="col-md-9 r-campo" data-tipos="juridico"><label class="form-label small">Caso do Jurídico</label>
-                        <select name="caso_id" class="form-select form-select-sm"><option value="">Escolha o caso…</option>@foreach ($casos as $c)<option value="{{ $c->id }}" @selected(old('caso_id') == $c->id)>{{ $c->numero }} – {{ \Illuminate\Support\Str::limit($c->titulo, 80) }}</option>@endforeach</select>
+                        <select name="caso_id" class="form-select form-select-sm"><option value="">Escolha o caso…</option>@foreach ($casos as $c)<option value="{{ $c->id }}" @selected(old('caso_id', $preparada['caso_id'] ?? null) == $c->id)>{{ $c->numero }} – {{ \Illuminate\Support\Str::limit($c->titulo, 80) }}</option>@endforeach</select>
                         <div class="form-text">A reunião fica ligada ao caso, com o mesmo sigilo, e é registrada no andamento.</div></div>
 
                     <div class="col-12 r-campo" data-tipos="saude">
@@ -60,7 +67,7 @@
                             <div class="form-text">Enquanto a ASPRA não tiver servidor de vídeo próprio. Presença, sala de espera, votação e ata continuam aqui no sistema.</div>
                         @endif
                     </div>
-                    <div class="col-12 r-campo" data-tipos="diretoria setor convenio juridico"><textarea name="pauta" class="form-control form-control-sm" rows="2" maxlength="5000" placeholder="Pauta (opcional)">{{ old('pauta') }}</textarea></div>
+                    <div class="col-12 r-campo" data-tipos="diretoria setor convenio juridico"><textarea name="pauta" class="form-control form-control-sm" rows="2" maxlength="5000" placeholder="Pauta (opcional)">{{ old('pauta', $preparada['pauta'] ?? '') }}</textarea></div>
                     <div class="col-12 small r-campo" data-tipos="diretoria setor convenio juridico"><label><input type="checkbox" name="gravacao_permitida" value="1" id="r-grav" @checked(old('gravacao_permitida'))> Permitir pedir gravação durante a reunião (só grava se <b>todos</b> os presentes concordarem na hora)</label>
                         <div class="text-muted r-campo" data-tipos="juridico">No Jurídico, a gravação vem desligada. Marque só se for realmente necessário.</div></div>
                 </div>

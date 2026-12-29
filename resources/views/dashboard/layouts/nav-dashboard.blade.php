@@ -64,11 +64,14 @@
             $iaAssistente = $iaCfg && app(\App\Services\Ia\IaService::class)->pode(auth()->user(), 'assistente');
             $iaConector = $iaCfg && $iaCfg->conector_ativo && auth()->user()->hasAnyRole($iaCfg->perfis ?? []);
         @endphp
-        @if ($iaAssistente || $iaConector)
+        @if ($iaAssistente)
             <div class="col-12 col-sm-6 col-lg-3">
-                <a href="{{ $iaAssistente ? route('ia.assistente') : route('ia.conector') }}" class="btn btn-primary w-100">
-                    <i class="bi bi-stars me-1"></i> {{ $iaAssistente ? 'Assistente de IA' : 'Conectar ao Claude' }}
-                </a>
+                <a href="{{ route('ia.assistente') }}" class="btn btn-primary w-100"><i class="bi bi-stars me-1"></i> Assistente de IA</a>
+            </div>
+        @endif
+        @if ($iaConector)
+            <div class="col-12 col-sm-6 col-lg-3">
+                <a href="{{ route('ia.conector') }}" class="btn btn-primary w-100"><i class="bi bi-plug me-1"></i> Conectar ao Claude</a>
             </div>
         @endif
 

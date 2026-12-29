@@ -10,6 +10,7 @@ use App\Models\Reuniao\Participante;
 use App\Models\Reuniao\Reuniao;
 use App\Models\Reuniao\Votacao;
 use App\Models\User;
+use App\Services\Ia\ConectorFerramentas;
 use App\Services\Video\GravacaoService;
 use App\Services\Video\ReuniaoService;
 use App\Services\Video\VideoService;
@@ -36,6 +37,8 @@ class ReuniaoController extends Controller
 
         return view('video.reunioes.index', [
             'lista' => $lista, 'tipos' => $tipos,
+            // Reunião preparada pelo Claude (conector): só preenche o formulário; quem marca é a pessoa
+            'preparada' => ConectorFerramentas::reuniaoPreparada($u, $r->query('preparada')), 'pediuPreparada' => $r->filled('preparada'),
             'setores' => $this->reunioes->setoresDe($u),
             'casos' => in_array('juridico', $tipos, true) ? $this->reunioes->casosDe($u)->orderByDesc('id')->limit(300)->get(['id', 'numero', 'titulo']) : collect(),
             'regionais' => Regional::orderByDesc('matriz')->orderBy('nome')->get(['id', 'nome']),
