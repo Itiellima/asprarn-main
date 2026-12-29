@@ -14,7 +14,7 @@
                 <span class="badge fs-6 bg-{{ $g->valida() ? 'success' : ($g->status === 'pendente' ? 'warning text-dark' : 'secondary') }}">{{ $g->situacao() }}</span>
                 <hr>
                 <div class="fs-5">{{ $g->servico?->nome }}</div>
-                <div>{{ $g->empresa?->nome }}</div>
+                <div>{{ $g->empresa?->nome }}@if ($g->empresa?->registroProfissional()) <span class="small text-muted">· {{ $g->empresa->registroProfissional() }}</span>@endif</div>
                 <div class="mt-2">Para: <strong>{{ $g->beneficiario }}</strong>{{ $g->parentesco ? ' (' . $g->parentesco . ')' : ' (titular)' }}</div>
                 @if ($g->validade)<div>Válida até <strong>{{ $g->validade->format('d/m/Y') }}</strong></div>@endif
                 @if ($g->valor !== null)<div>Valor a pagar na empresa: R$ {{ number_format($g->valor, 2, ',', '.') }}</div>@endif

@@ -41,7 +41,7 @@
                             <tr>
                                 <th scope="col">Id</th>
                                 <th scope="col">Nome</th>
-                                <th scope="col">CNPJ</th>
+                                <th scope="col">CNPJ / CPF</th>
                                 <th scope="col">Telefone</th>
                                 <th scope="col">Email</th>
                                 <th scope="col">Ações</th>
@@ -53,7 +53,7 @@
                                 <tr>
                                     <td>{{ $empresa->id }}</td>
                                     <td>{{ $empresa->nome }}</td>
-                                    <td id="cnpj" name="cnpj">{{ $empresa->cnpj }}</td>
+                                    <td class="text-nowrap">{{ $empresa->documento() }}@if ($empresa->registroProfissional())<br><span class="small text-muted">{{ $empresa->registroProfissional() }}</span>@endif</td>
                                     <td id="telefone" name="telefone">{{ $empresa->telefone }}</td>
                                     <td>{{ $empresa->email }}</td>
 

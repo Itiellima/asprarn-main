@@ -8,7 +8,7 @@
         <div class="card shadow-sm">
             <div class="card-header text-white" style="background:#0a499c">
                 <h5 class="mb-0"><i class="bi bi-camera-video"></i> {{ $reuniao->privada() ? 'Atendimento por vídeo' : 'Reunião por vídeo' }} – ASPRA PM/RN</h5>
-                <div class="small">{{ $reuniao->privada() ? ($reuniao->empresa?->nome ?? 'Profissional conveniado') : ($reuniao->sigilosa() ? 'Reunião do setor Jurídico' : $reuniao->titulo) }}{{ $reuniao->inicio_previsto ? ' · ' . $reuniao->inicio_previsto->format('d/m/Y \à\s H:i') : '' }}</div>
+                <div class="small">{{ $reuniao->privada() ? (($reuniao->empresa?->nome ?? 'Profissional conveniado') . ($reuniao->empresa?->registroProfissional() ? ' – ' . $reuniao->empresa->registroProfissional() : '')) : ($reuniao->sigilosa() ? 'Reunião do setor Jurídico' : $reuniao->titulo) }}{{ $reuniao->inicio_previsto ? ' · ' . $reuniao->inicio_previsto->format('d/m/Y \à\s H:i') : '' }}</div>
             </div>
             <form method="POST" action="{{ route('reuniao.entrar', $reuniao->codigo) }}" class="card-body">@csrf
                 @if ($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif

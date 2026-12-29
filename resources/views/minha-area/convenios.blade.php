@@ -9,7 +9,7 @@
         <p class="text-muted">Escolha o serviço e peça a guia. Na empresa, mostre o código da guia (no celular ou impresso). A empresa só vê a guia, nada mais do seu cadastro.</p>
         @forelse ($empresas as $e)
             <div class="card shadow-sm mb-3">
-                <div class="card-header bg-primary text-white"><strong>{{ $e->nome }}</strong>@if ($e->tipo_convenio) <span class="small">· {{ $e->tipo_convenio }}</span>@endif
+                <div class="card-header bg-primary text-white"><strong>{{ $e->nome }}</strong>@if ($e->registroProfissional()) <span class="small">· {{ $e->registroProfissional() }}</span>@endif @if ($e->tipo_convenio) <span class="small">· {{ $e->tipo_convenio }}</span>@endif
                     @if ($e->descricao_publica)<div class="small">{{ $e->descricao_publica }}</div>@endif
                     <div class="small">@if ($e->endereco)<i class="bi bi-geo-alt"></i> {{ $e->endereco }} @endif @if ($e->telefone)· <i class="bi bi-telephone"></i> {{ $e->telefone }}@endif</div></div>
                 <ul class="list-group list-group-flush">

@@ -26,7 +26,7 @@
         @forelse ($empresas as $e)
             <div class="card shadow-sm mb-3">
                 <div class="card-header d-flex flex-wrap justify-content-between gap-2 align-items-center">
-                    <div><strong>{{ $e->nome }}</strong> <span class="small text-muted">{{ $e->tipo_convenio }} · {{ ($mes[$e->id] ?? collect())->count() }} atendimento(s) confirmado(s) neste mês @if (($video[$e->id] ?? 0) > 0) · {{ $video[$e->id] }} atendimento(s) por vídeo neste mês (sem nomes: o conteúdo é privado)@endif</span></div>
+                    <div><strong>{{ $e->nome }}</strong>@if ($e->registroProfissional()) <span class="badge text-bg-light border">{{ $e->registroProfissional() }}</span>@endif <span class="small text-muted">{{ $e->tipo_convenio }} · {{ ($mes[$e->id] ?? collect())->count() }} atendimento(s) confirmado(s) neste mês @if (($video[$e->id] ?? 0) > 0) · {{ $video[$e->id] }} atendimento(s) por vídeo neste mês (sem nomes: o conteúdo é privado)@endif</span></div>
                     <form method="POST" action="{{ route('convenios.empresas.update', $e) }}" class="d-flex gap-1 small">@csrf @method('PUT')
                         <input name="descricao_publica" value="{{ $e->descricao_publica }}" class="form-control form-control-sm" placeholder="O que o associado vê sobre a empresa" maxlength="500" style="min-width: 280px">
                         <label class="text-nowrap align-self-center"><input type="hidden" name="convenio_ativo" value="0"><input type="checkbox" name="convenio_ativo" value="1" @checked($e->convenio_ativo)> ativo</label>

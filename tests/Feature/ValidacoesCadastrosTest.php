@@ -69,6 +69,24 @@ class ValidacoesCadastrosTest extends TestCase
         $this->assertSame('Empresa A Ltda', $empresa->fresh()->nome);
     }
 
+    public function test_profissional_autonomo_com_cpf_sem_cnpj(): void
+    {
+        // Psicóloga autônoma: CPF no lugar do CNPJ
+        $this->post('/empresas/store', ['nome' => 'Psicóloga Ana', 'tipo_documento' => 'cpf', 'cpf' => '529.982.247-25',
+            'registro_conselho' => 'crp', 'registro_numero' => '17/12345', 'registro_uf' => 'rn'])->assertSessionHasNoErrors();
+        $e = Empresa::where('nome', 'Psicóloga Ana')->firstOrFail();
+        $this->assertSame('52998224725', $e->cpf);
+        $this->assertNull($e->cnpj);
+        $this->assertStringContainsString('CPF', $e->documento());
+        $this->assertSame('CRP/RN 17/12345', $e->registroProfissional());
+        $this->post('/empresas/store', ['nome' => 'Sem número', 'cnpj' => '11222333000181', 'registro_conselho' => 'CRM'])
+            ->assertSessionHasErrors(['registro_numero' => 'Informe o número do registro profissional.']);
+
+        $this->post('/empresas/store', ['nome' => 'Outra', 'tipo_documento' => 'cpf', 'cpf' => '111.111.111-12'])->assertSessionHasErrors('cpf');
+        $this->post('/empresas/store', ['nome' => 'Repetida', 'tipo_documento' => 'cpf', 'cpf' => '52998224725'])->assertSessionHasErrors(['cpf' => 'Já existe um conveniado com esse CPF.']);
+        $this->post('/empresas/store', ['nome' => 'Sem nada', 'tipo_documento' => 'cpf'])->assertSessionHasErrors(['cpf' => 'Informe o CPF do profissional.']);
+    }
+
     // ---------- Funcionário e prestador ----------
 
     public function test_funcionario_recusa_cpf_invalido(): void

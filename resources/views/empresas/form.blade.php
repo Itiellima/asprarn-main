@@ -20,11 +20,29 @@
                     value="{{ old('nome', $empresa->nome) }}" required>
             </div>
 
+            @php $tipoDoc = old('tipo_documento', $empresa->cpf ? 'cpf' : 'cnpj'); @endphp
             <div class="col-md-6 col-sm-12 mb-3">
-                <label for="cnpj">CNPJ:</label>
-                <input type="text" class="form-control" id="cnpj" name="cnpj"
-                    placeholder="00.000.000/0000-00"
-                    value="{{ old('cnpj', $empresa->cnpj) }}">
+                <label class="d-block">É empresa ou profissional autônomo?</label>
+                <label class="me-3"><input type="radio" name="tipo_documento" value="cnpj" @checked($tipoDoc === 'cnpj') onchange="trocarDocumento()"> Empresa (CNPJ)</label>
+                <label><input type="radio" name="tipo_documento" value="cpf" @checked($tipoDoc === 'cpf') onchange="trocarDocumento()"> Profissional autônomo (CPF)</label>
+                <div id="campo-cnpj" class="mt-1" @if ($tipoDoc === 'cpf') hidden @endif>
+                    <input type="text" class="form-control" id="cnpj" name="cnpj" placeholder="CNPJ: 00.000.000/0000-00" value="{{ old('cnpj', $empresa->cnpj) }}">
+                </div>
+                <div id="campo-cpf" class="mt-1" @if ($tipoDoc !== 'cpf') hidden @endif>
+                    <input type="text" class="form-control" id="cpf" name="cpf" placeholder="CPF: 000.000.000-00" value="{{ old('cpf', $empresa->cpf) }}">
+                    <small class="text-muted">Ex.: psicóloga que atende os associados como autônoma.</small>
+                </div>
+            </div>
+
+            <div class="col-md-6 col-sm-12 mb-3">
+                <label class="d-block">Registro profissional (opcional)</label>
+                <div class="d-flex gap-2">
+                    <input list="conselhos" class="form-control" name="registro_conselho" maxlength="20" style="max-width:130px" placeholder="Conselho" value="{{ old('registro_conselho', $empresa->registro_conselho) }}">
+                    <datalist id="conselhos">@foreach (['CRP', 'CRM', 'CRO', 'OAB', 'CREFITO', 'CRN', 'COREN', 'CRFa', 'CREF', 'CRESS', 'CRF', 'CRMV', 'CRC', 'CREA'] as $cs)<option value="{{ $cs }}">@endforeach</datalist>
+                    <input class="form-control" name="registro_numero" maxlength="30" placeholder="Número (ex.: 17/12345)" value="{{ old('registro_numero', $empresa->registro_numero) }}">
+                    <input class="form-control text-uppercase" name="registro_uf" maxlength="2" style="max-width:70px" placeholder="UF" value="{{ old('registro_uf', $empresa->registro_uf ?? 'RN') }}">
+                </div>
+                <small class="text-muted">Ex.: CRP (psicologia), CRM (medicina), CRO (odontologia), OAB (advocacia). Aparece para o associado no convênio.</small>
             </div>
 
             <div class="col-md-12 col-sm-12 mb-3">
@@ -108,6 +126,12 @@
 
 
 @push('scripts')
+<script>
+    function trocarDocumento() {
+        const cpf = document.querySelector('input[name=tipo_documento][value=cpf]').checked;
+        document.getElementById('campo-cpf').hidden = !cpf; document.getElementById('campo-cnpj').hidden = cpf;
+    }
+</script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery.mask/1.14.16/jquery.mask.min.js"></script>
 
@@ -115,6 +139,7 @@
     $(document).ready(function() {
 
         $('#cnpj').mask('00.000.000/0000-00');
+        $('#cpf').mask('000.000.000-00');
 
         $('#telefone').mask('(00) 00000-0000');
 

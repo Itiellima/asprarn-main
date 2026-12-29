@@ -25,7 +25,7 @@ class EmpresaController extends Controller
 
     public function store(EmpresaRequest $request)
     {
-        Empresa::create($request->only(EmpresaRequest::CAMPOS));
+        Empresa::create($request->dadosEmpresa());
 
         return redirect()->route('empresas.index')->with('success', 'Empresa criada com sucesso.');
     }
@@ -49,7 +49,7 @@ class EmpresaController extends Controller
     {
         $empresa = Empresa::findOrFail($id);
 
-        $empresa->update($request->only(EmpresaRequest::CAMPOS));
+        $empresa->update($request->dadosEmpresa());
 
         return redirect()->route('empresas.index')->with('success', 'Empresa atualizada com sucesso.');
     }
