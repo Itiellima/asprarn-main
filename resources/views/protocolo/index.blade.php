@@ -50,6 +50,9 @@
                 @else
                     <span class="small text-warning">Você não está em nenhum setor: pode pesquisar processos, mas não tramitar.</span>
                 @endif
+                @if ($unidade && \Illuminate\Support\Facades\Route::has('protocolo.timbre.edit'))
+                    <a href="{{ route('protocolo.timbre.edit', $unidade) }}" class="small ms-2" title="Cabeçalho e rodapé dos documentos deste setor"><i class="bi bi-file-earmark-richtext"></i> Timbre do setor</a>
+                @endif
             </div>
             <div class="col-md-7">
                 <form action="{{ route('protocolo.index') }}" method="GET" class="d-flex gap-2">

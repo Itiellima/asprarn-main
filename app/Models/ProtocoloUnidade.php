@@ -15,7 +15,34 @@ class ProtocoloUnidade extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['ativa' => 'boolean', 'recebe_do_associado' => 'boolean', 'cargos' => 'array'];
+    protected $casts = ['ativa' => 'boolean', 'recebe_do_associado' => 'boolean', 'cargos' => 'array', 'timbre_mostrar_departamento' => 'boolean', 'timbre_mostrar_instagram' => 'boolean'];
+
+    /** Contatos padrão do rodapé do timbre (atendimento administrativo da ASPRA) */
+    public const TIMBRE_PADRAO = [
+        'emails' => 'asprarn@gmail.com, contatoasprarn@gmail.com',
+        'telefones' => '(84) 98823-0100',
+        'instagram' => '@associacaosdospracas',
+        'site' => 'www.asprarn.com.br',
+    ];
+
+    /**
+     * Dados do timbre deste setor, com os padrões da ASPRA no que estiver vazio.
+     * $mostrarDepartamento: escolha do documento (null = padrão do setor).
+     */
+    public function timbre(?bool $mostrarDepartamento = null): array
+    {
+        $lista = fn (?string $v, string $padrao) => array_values(array_filter(array_map('trim', preg_split('/[,;\n]+/', $v ?: $padrao))));
+
+        return [
+            'brasao' => $this->timbre_brasao === 'juridico' ? 'juridico' : 'geral',
+            'departamento' => ($mostrarDepartamento ?? $this->timbre_mostrar_departamento ?? true)
+                ? ($this->timbre_departamento ?: $this->nome) : null,
+            'emails' => array_slice($lista($this->timbre_emails, self::TIMBRE_PADRAO['emails']), 0, 2),
+            'telefones' => array_slice($lista($this->timbre_telefones, self::TIMBRE_PADRAO['telefones']), 0, 2),
+            'instagram' => ($this->timbre_mostrar_instagram ?? true) ? ($this->timbre_instagram ?: self::TIMBRE_PADRAO['instagram']) : null,
+            'site' => self::TIMBRE_PADRAO['site'],
+        ];
+    }
 
     public const TIPOS = ['diretoria' => 'Diretoria', 'secretaria' => 'Secretaria', 'assessoria' => 'Assessoria', 'apoio' => 'Órgão de apoio',
         'conselho' => 'Conselho / colegiado', 'regional' => 'Regional', 'setor' => 'Setor'];

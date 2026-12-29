@@ -29,7 +29,7 @@ class ProtocoloDocumentoController extends Controller
         $unidade = ProtocoloController::unidadeAtual($request, $this->servico, $processo);
 
         return view('protocolo.documento-form', ['p' => $processo, 'doc' => null, 'especie' => $tipo->chave, 'tipo' => $tipo,
-            'modelo' => $tipo->modeloPreenchido($processo, $unidade, $request->user())]);
+            'modelo' => $tipo->modeloPreenchido($processo, $unidade, $request->user()), 'unidadeAtual' => $unidade]);
     }
 
     public function store(Request $request, ProtocoloProcesso $processo)
@@ -130,7 +130,7 @@ class ProtocoloDocumentoController extends Controller
 
     public function imprimir(Request $request, ProtocoloDocumento $documento)
     {
-        $documento->load('processo.tipo', 'assinaturas');
+        $documento->load('processo.tipo', 'assinaturas', 'unidade');
         abort_unless($this->servico->podeVer($request->user(), $documento->processo), 403);
 
         return view('protocolo.imprimir', ['doc' => $documento]);
@@ -169,6 +169,7 @@ class ProtocoloDocumentoController extends Controller
             'titulo' => ['required', 'string', 'max:200'],
             'conteudo' => ['required', 'string', 'max:60000'],
             'visivel_interessado' => ['nullable', 'boolean'],
+            'timbre_departamento' => ['nullable', 'boolean'],
         ], ['conteudo.required' => 'Escreva o texto do documento.']);
     }
 
