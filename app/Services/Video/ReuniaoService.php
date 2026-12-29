@@ -609,7 +609,7 @@ class ReuniaoService
         return $v;
     }
 
-    public function encerrarVotacao(User $u, Votacao $v): void
+    public function encerrarVotacao(?User $u, Votacao $v): void
     {
         if ($v->status !== 'aberta') {
             throw new DomainException('Esta votação já foi encerrada.');
@@ -617,7 +617,7 @@ class ReuniaoService
         $v->update(['status' => 'encerrada', 'encerrada_em' => now()]);
         $res = collect($v->resultado())->map(fn ($n, $o) => "{$o}: {$n}")->join('; ');
         $this->auditoria->registrar('reuniao_votacao_encerrada', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $v->reuniao_id,
-            'recurso_descricao' => "{$v->pergunta} – resultado: {$res}"], $u);
+            'recurso_descricao' => "{$v->pergunta} – resultado: {$res}"], $u, $u !== null);
     }
 
     public function votar(Reuniao $r, Participante $p, Votacao $v, string $opcao): Voto
@@ -694,7 +694,7 @@ class ReuniaoService
         app(VideoService::class)->guardarPedaco($r, $pedaco, $inicio, 'reunioes', self::LIMITE_GRAVACAO_BYTES);
     }
 
-    public function pararGravacao(User $u, Reuniao $r): void
+    public function pararGravacao(?User $u, Reuniao $r): void
     {
         $r->update($r->camposAoParar());
     }
@@ -707,26 +707,29 @@ class ReuniaoService
         $r->update(['ata' => $ata !== null ? mb_substr($ata, 0, 60000) : null]);
     }
 
-    public function encerrar(User $u, Reuniao $r): void
+    /** Sem $u: encerrada pelo sistema porque ficou vazia, com o fim em $fim (o último sinal) */
+    public function encerrar(?User $u, Reuniao $r, ?\DateTimeInterface $fim = null): void
     {
         if ($r->encerrada()) {
             return;
         }
-        DB::transaction(function () use ($u, $r) {
+        DB::transaction(function () use ($u, $r, $fim) {
             $r->votacoes()->where('status', 'aberta')->get()->each(fn ($v) => $this->encerrarVotacao($u, $v));
             $this->pararGravacao($u, $r);
-            $r->participantes()->where('status', 'admitido')->whereNull('saiu_em')->update(['saiu_em' => now()]);
+            $r->participantes()->where('status', 'admitido')->whereNull('saiu_em')
+                ->update(['saiu_em' => $fim ? DB::raw('visto_em') : now()]);
             $r->privada() ? null : $r->participantes()->where('status', 'admitido')->whereNull('codigo_presenca')->get()
                 ->each(fn ($p) => $p->update(['codigo_presenca' => $this->codigoLivre(Participante::class, 'codigo_presenca')]));
-            $r->update(['status' => $r->aberta_em ? 'encerrada' : 'cancelada', 'encerrada_em' => now()]);
+            $r->update(['status' => $r->aberta_em ? 'encerrada' : 'cancelada', 'encerrada_em' => $fim ?? now()]);
             Sinal::where('reuniao_id', $r->id)->delete(); // mensagens de conexão não servem mais
         });
         $presentes = $r->participantes()->where('status', 'admitido')->count();
-        $this->auditoria->registrar('reuniao_encerrada', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
-            'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? '' : " – {$presentes} participante(s)")], $u);
+        $this->auditoria->registrar($u ? 'reuniao_encerrada' : 'reuniao_encerrada_automatica', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
+            'recurso_descricao' => $r->descricaoAuditoria() . ($r->privada() ? '' : " – {$presentes} participante(s)")], $u, $u !== null);
         if ($r->caso) {
-            $this->casos->andamento($r->caso, 'reuniao', "Reunião por vídeo realizada: {$r->titulo}, com {$presentes} participante(s). "
+            $andamento = $this->casos->andamento($r->caso, 'reuniao', "Reunião por vídeo realizada: {$r->titulo}, com {$presentes} participante(s). "
                 . 'O relatório de presença, votações e ata está na reunião (Reuniões por vídeo).', $u);
+            $u ?: $andamento->update(['user_nome' => 'Sistema']);
         }
     }
 

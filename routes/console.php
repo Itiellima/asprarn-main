@@ -33,6 +33,14 @@ Artisan::command('aspra:limpar-arquivos-whatsapp', function () {
 
 Illuminate\Support\Facades\Schedule::command('aspra:limpar-arquivos-whatsapp')->dailyAt('03:40')->withoutOverlapping()->onOneServer();
 
+// Vídeo: encerra atendimentos e reuniões que ficaram vazios (a trava vence em 5 minutos, caso o contêiner caia no meio)
+Artisan::command('aspra:encerrar-chamadas-vazias', function () {
+    $n = app(App\Services\Video\EncerramentoAutomatico::class)->executar();
+    $this->info("Encerrados: {$n['atendimentos']} atendimento(s) e {$n['reunioes']} reunião(ões).");
+})->purpose('Encerra as chamadas de vídeo sem ninguém');
+
+Illuminate\Support\Facades\Schedule::command('aspra:encerrar-chamadas-vazias')->everyMinute()->withoutOverlapping(5)->onOneServer();
+
 // Acerta na hora os setores pelo cargo na Diretoria e o perfil de setor (a rotina diária faz isso às 00:10)
 Illuminate\Support\Facades\Artisan::command('aspra:sincronizar-setores', function () {
     $n = app(App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar();

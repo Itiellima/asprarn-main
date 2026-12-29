@@ -59,6 +59,8 @@ class Auditoria extends Model
         'video_gravacao_autorizada' => ['Autorizou a gravação do atendimento', 'success'],
         'video_gravacao_recusada' => ['Não autorizou a gravação do atendimento', 'warning'],
         'video_gravacao_assistida' => ['Assistiu à gravação do atendimento', 'info'],
+        'video_encerrado_automatico' => ['Atendimento por vídeo encerrado automaticamente', 'dark'],
+        'reuniao_encerrada_automatica' => ['Reunião por vídeo encerrada automaticamente', 'dark'],
         'gravacao_excluida' => ['Excluiu gravação de vídeo', 'danger'],
         'auditoria_iniciada' => ['Início da auditoria oficial (testes apagados)', 'dark'],
     ];

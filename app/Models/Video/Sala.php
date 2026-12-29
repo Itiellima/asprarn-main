@@ -14,7 +14,7 @@ class Sala extends Model
 
     protected $guarded = ['id'];
 
-    protected $casts = ['entrou_espera_em' => 'datetime', 'visto_associado_em' => 'datetime', 'iniciada_em' => 'datetime',
+    protected $casts = ['entrou_espera_em' => 'datetime', 'visto_associado_em' => 'datetime', 'visto_atendente_em' => 'datetime', 'iniciada_em' => 'datetime',
         'encerrada_em' => 'datetime', 'consentimento_em' => 'datetime'];
 
     public const AREAS = ['juridico' => 'Jurídico', 'administrativo' => 'Administrativo (dúvidas)', 'convenios' => 'Convênios'];
@@ -47,6 +47,14 @@ class Sala extends Model
     public function aberta(): bool
     {
         return in_array($this->status, ['espera', 'chamando', 'em_andamento'], true);
+    }
+
+    /** Quando a página deste lado deu sinal pela última vez, contando do começo da chamada */
+    public function ultimoSinal(string $lado): \Illuminate\Support\Carbon
+    {
+        $inicio = $this->iniciada_em ?? $this->created_at;
+
+        return max($this->{"visto_{$lado}_em"} ?? $inicio, $inicio);
     }
 
     public function descricaoAuditoria(): string

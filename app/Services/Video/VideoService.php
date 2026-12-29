@@ -23,6 +23,9 @@ class VideoService
     /** Quem saiu da página da sala de espera há mais que isto não conta na fila */
     public const SEGUNDOS_VIVO = 45;
 
+    /** Sem sinal há mais que isto, o outro lado é avisado de que a pessoa saiu */
+    public const SEGUNDOS_AUSENTE = 30;
+
     /** SeaweedFS (privado): o disco do contêiner se perde a cada deploy */
     public const DISCO = 'documentos';
 
@@ -163,6 +166,9 @@ class VideoService
                 $s->update(['status' => 'em_andamento', 'iniciada_em' => now()]); // associado atendeu ao chamado
             }
         }
+        if ($lado === 'atendente' && $s->aberta()) {
+            $s->forceFill(['visto_atendente_em' => now()])->saveQuietly();
+        }
         $outro = $lado === 'atendente' ? 'associado' : 'atendente';
 
         return [
@@ -171,6 +177,7 @@ class VideoService
             'atendente' => $s->atendente?->name,
             'setor' => $this->nomeArea($s->area),
             'gravacao' => $s->gravacao,
+            'outro_ausente' => $s->status === 'em_andamento' && $s->ultimoSinal($outro)->lt(now()->subSeconds(self::SEGUNDOS_AUSENTE)),
             'duracao' => $s->duracao(),
             'sinais' => $s->sinais()->where('de', $outro)->where('id', '>', $depois)->orderBy('id')->get(['id', 'tipo', 'dados'])->toArray(),
         ];
@@ -184,6 +191,14 @@ class VideoService
         $s->update(['status' => $s->status === 'espera' ? 'cancelada' : 'encerrada', 'encerrada_em' => now()] + $s->camposAoParar());
         $s->sinais()->create(['de' => $lado, 'tipo' => 'sair']);
         $this->auditoria->registrar('video_atendimento_encerrado', ['sala' => $s->codigo, 'por' => $lado, 'duracao' => $s->duracao()], $u);
+    }
+
+    /** Sem ninguém clicar em encerrar (EncerramentoAutomatico): o fim é o do último sinal */
+    public function encerrarVazia(Sala $s, \DateTimeInterface $fim, string $motivo): void
+    {
+        $s->update(['status' => $s->status === 'em_andamento' ? 'encerrada' : 'cancelada', 'encerrada_em' => $fim] + $s->camposAoParar());
+        $this->auditoria->registrar('video_encerrado_automatico', ['recurso_tipo' => 'Sala', 'recurso_id' => $s->id,
+            'recurso_descricao' => $s->descricaoAuditoria() . ": {$motivo}"], null, false);
     }
 
     // ---------------------------------------------------------------- gravação (só com consentimento)

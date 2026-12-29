@@ -40,6 +40,7 @@
                     <div id="v-aviso" class="position-absolute top-50 start-50 translate-middle text-white text-center px-3"><div class="spinner-border mb-2"></div><div id="v-aviso-texto">Preparando…</div></div>
                     <video id="v-local" autoplay playsinline muted class="position-absolute rounded border border-2 border-white" style="width:22%;max-width:220px;right:10px;bottom:10px;background:#000"></video>
                 </div>
+                <div id="v-ausente" class="alert alert-warning py-2 mt-2 mb-0 d-none" role="status">{{ $lado === 'atendente' ? 'O associado' : 'A equipe' }} não está na chamada agora. Se ninguém voltar em {{ \App\Services\Video\EncerramentoAutomatico::MINUTOS_SOZINHO }} minutos, o atendimento é encerrado.</div>
                 <div id="v-sem-camera" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status"></div>
                 <div id="v-falha-gravacao" class="alert alert-danger small py-2 mt-2 mb-0 d-none" role="alert">Um trecho da gravação não foi salvo. Pare a gravação e peça de novo.</div>
                 <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
@@ -159,6 +160,7 @@
         $('v-chamada').classList.toggle('d-none', espera || !['em_andamento', 'chamando'].includes(e.status));
         if (espera) $('v-na-frente').innerHTML = e.na_frente === 0 ? '<b>Você é o(a) próximo(a)!</b> Aguarde, já vamos atender.' : 'Há <b>' + e.na_frente + '</b> pessoa' + (e.na_frente > 1 ? 's' : '') + ' na sua frente no setor ' + e.setor + '.';
         if (ATD && e.status === 'chamando') aviso('Aguardando o associado entrar…');
+        $('v-ausente').classList.toggle('d-none', !e.outro_ausente || conectado);
         $('v-tempo').textContent = e.duracao ? e.duracao : '';
         const grav = ['aceita', 'gravando'].includes(e.gravacao);
         $('v-gravando').classList.toggle('d-none', !grav);
