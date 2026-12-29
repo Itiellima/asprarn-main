@@ -17,7 +17,7 @@ class Sala extends Model
     protected $casts = ['entrou_espera_em' => 'datetime', 'visto_associado_em' => 'datetime', 'iniciada_em' => 'datetime',
         'encerrada_em' => 'datetime', 'consentimento_em' => 'datetime'];
 
-    public const AREAS = ['juridico' => 'Jurídico', 'administrativo' => 'Administrativo (dúvidas)', 'convenios' => 'Convênios'];
+    public const AREAS = ['juridico' => 'Jurídico', 'administrativo' => 'Administrativo (dúvidas)', 'convenios' => 'Convênios', 'plantao' => 'Plantão (urgências fora do expediente)'];
 
     public function getRouteKeyName(): string
     {

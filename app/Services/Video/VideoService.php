@@ -42,6 +42,8 @@ class VideoService
             'juridico' => $u->hasAnyRole(['advogado', 'estagiario', 'secretaria_juridica']),
             'administrativo' => $u->hasRole('moderador') || ($u->hasRole('membro_setor') && $u->unidadesProtocolo()->whereIn('sigla', ['SEC', 'DADM', 'ASSADM'])->exists()),
             'convenios' => $u->hasRole('membro_setor') && $u->unidadesProtocolo()->where('sigla', 'DSOC')->exists(),
+            // Plantão: quem estiver de plantão agora (escala ou botão), de qualquer setor
+            'plantao' => \Illuminate\Support\Facades\Schema::hasTable('plantao_escalas') && app(\App\Services\Plantao\PlantaoService::class)->deServico($u),
             default => false,
         };
     }
@@ -183,6 +185,13 @@ class VideoService
         }
         $s->update(['status' => $s->status === 'espera' ? 'cancelada' : 'encerrada', 'encerrada_em' => now()] + $s->camposAoParar());
         $s->sinais()->create(['de' => $lado, 'tipo' => 'sair']);
+        if ($s->area === 'plantao') {
+            try {
+                app(\App\Services\Plantao\PlantaoService::class)->casoDaChamada($s->fresh());
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         $this->auditoria->registrar('video_atendimento_encerrado', ['sala' => $s->codigo, 'por' => $lado, 'duracao' => $s->duracao()], $u);
     }
 

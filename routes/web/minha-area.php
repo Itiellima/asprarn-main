@@ -94,7 +94,7 @@ Route::middleware(['auth', 'role:associado'])->prefix('minha-area')->group(funct
     Route::post('/transmissoes/{transmissao}/entrar', [\App\Http\Controllers\Video\TransmissaoController::class, 'entrar'])->middleware('throttle:10,1,minha-area-transmissao-entrar')->name('minha-area.transmissao.entrar');
     Route::post('/transmissoes/{transmissao}/votacoes/{votacao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'votar'])->middleware('throttle:20,1,minha-area-transmissao-votar')->name('minha-area.transmissao.votar');
 });
-$equipeVideo = 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica|moderador|membro_setor';
+$equipeVideo = 'role:presidente|presidente_deliberativo|advogado|estagiario|secretaria_juridica|moderador|membro_setor|admin|financeiro|coordenador_juridico|conselho_fiscal';
 Route::middleware(['auth', $equipeVideo])->prefix('videoatendimento')->name('video.')->group(function () {
     Route::get('/', [\App\Http\Controllers\Video\VideoController::class, 'painel'])->name('painel');
     Route::get('/fila', [\App\Http\Controllers\Video\VideoController::class, 'filaJson'])->name('fila');
@@ -166,3 +166,20 @@ Route::middleware(['auth', 'role:associado|presidente|presidente_deliberativo|ad
     Route::post('/sair', [\App\Http\Controllers\AppCelularController::class, 'desinscrever'])->name('sair');
     Route::post('/testar', [\App\Http\Controllers\AppCelularController::class, 'testar'])->name('testar');
 });
+
+// PLANTÃO: escala, casos fora do expediente e distribuição manual a advogado ou setor
+Route::middleware(['auth', 'role:presidente|presidente_deliberativo|admin|moderador|financeiro|conselho_fiscal|coordenador_juridico|advogado|estagiario|secretaria_juridica|membro_setor'])
+    ->prefix('plantao')->name('plantao.')->controller(\App\Http\Controllers\Plantao\PlantaoController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/entrar', 'entrar')->name('entrar');
+        Route::post('/sair', 'sair')->name('sair');
+        Route::post('/escala', 'escalar')->name('escalar');
+        Route::delete('/escala/{escala}', 'tirarDaEscala')->name('escala.tirar');
+        Route::post('/casos', 'registrar')->name('registrar');
+        Route::post('/whatsapp/{conversa}', 'daConversa')->name('daConversa');
+        Route::get('/casos/{caso}', 'caso')->name('caso');
+        Route::post('/casos/{caso}/distribuir', 'distribuir')->name('distribuir');
+        Route::post('/casos/{caso}/arquivar', 'arquivar')->name('arquivar');
+        Route::post('/feriados', 'feriado')->name('feriado');
+        Route::delete('/feriados/{data}', 'desfazerFeriado')->where('data', '\d{4}-\d{2}-\d{2}')->name('feriado.desfazer');
+    });

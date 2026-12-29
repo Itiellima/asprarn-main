@@ -132,6 +132,7 @@
 
     {{-- Chat do site com a equipe (visitante ou associado logado) --}}
     @include('chat._widget')
+    @include('video._aviso_chamada')
 
     <!-- Botão Flutuante WhatsApp HTML -->
     <a href="https://wa.me/message/ABFVUULB5HXIK1" class="whatsapp-btn" target="_blank">

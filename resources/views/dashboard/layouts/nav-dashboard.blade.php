@@ -109,6 +109,16 @@
             @endif
         @endif
 
+        {{-- Plantão: qualquer pessoa da equipe (escala, chamadas fora do expediente e distribuição dos casos) --}}
+        @if (\Illuminate\Support\Facades\Schema::hasTable('plantao_casos') && auth()->user()->hasAnyRole(\App\Services\Plantao\PlantaoService::PERFIS_EQUIPE))
+            @php
+                $plServ = app(\App\Services\Plantao\PlantaoService::class);
+                $plAguardando = $plServ->gerencia(auth()->user()) ? \App\Models\Plantao\Caso::where('status', 'aguardando')->count() : 0;
+                $plDeServico = $plServ->deServico(auth()->user());
+            @endphp
+            <div class="col-12 col-sm-6 col-lg-3"><a href="{{ route('plantao.index') }}" class="btn {{ $plDeServico ? 'btn-success' : 'btn-primary' }} w-100"><i class="bi bi-shield-plus me-1"></i> Plantão{{ $plDeServico ? ' (você está de plantão)' : '' }} @if ($plAguardando)<span class="badge bg-danger" title="casos aguardando distribuição">{{ $plAguardando }}</span>@endif</a></div>
+        @endif
+
         {{-- Loja da ASPRA (Presidência, Financeiro e setores Financeiro/Administrativo) --}}
         @if (\Illuminate\Support\Facades\Schema::hasTable('loja_vendas') && app(\App\Services\Loja\LojaService::class)->podeVender(auth()->user()))
             @php $lojaEntregar = \App\Models\Loja\Venda::where('status', 'paga')->whereNull('entregue_em')->count(); @endphp
