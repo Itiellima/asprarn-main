@@ -109,6 +109,15 @@ class Associado extends Model
             ->withTimestamps();
     }
 
+    /** Plano em vigor hoje (ativo e dentro das datas), ou null */
+    public function planoAtual(): ?Plano
+    {
+        return $this->planos()->wherePivot('ativo', true)
+            ->where(fn ($q) => $q->whereNull('associado_plano.data_fim')->orWhere('associado_plano.data_fim', '>=', now()->toDateString()))
+            ->where(fn ($q) => $q->whereNull('associado_plano.data_inicio')->orWhere('associado_plano.data_inicio', '<=', now()->toDateString()))
+            ->orderByDesc('associado_plano.data_inicio')->first();
+    }
+
     public function situacoes()
     {
         return $this->belongsToMany(Situacao::class, 'associado_situacao')

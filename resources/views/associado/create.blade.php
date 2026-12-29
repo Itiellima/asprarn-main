@@ -511,6 +511,10 @@
 
                 </div>
 
+                @if ($associado->id && isset($regionais))
+                    @include('associado._plano')
+                @endif
+
             </div>
         </div>
 

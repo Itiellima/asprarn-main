@@ -303,6 +303,16 @@
                         @endforeach
                     </select>
                 </div>
+                {{-- Só para consulta: quem define a categoria e o plano é a ASPRA --}}
+                @php $planoAtual = $associado->planoAtual(); @endphp
+                <div class="mb-3 col-md-4 col-sm-6">
+                    <label class="form-label">Categoria:</label>
+                    <input class="form-control" value="{{ \App\Support\Opcoes::de('categoria_associado')[$associado->categoria ?? 'efetivo'] ?? ucfirst($associado->categoria ?? 'efetivo') }}" readonly disabled>
+                </div>
+                <div class="mb-3 col-md-4 col-sm-6">
+                    <label class="form-label">Plano:</label>
+                    <input class="form-control" value="{{ $planoAtual ? $planoAtual->nome . ' (desde ' . \Illuminate\Support\Carbon::parse($planoAtual->pivot->data_inicio)->format('d/m/Y') . ')' : 'Nenhum plano' }}" readonly disabled>
+                </div>
             </div>
 
             {{-- Dependentes --}}

@@ -121,4 +121,23 @@ class AreaAssociadoConveniosTest extends TestCase
         $this->actingAs($this->ua)->get(route('minha-area.jogos'))->assertSee('Sargento');
         $this->assertSame(1, JogoPontuacao::count());
     }
+
+    public function test_plano_do_associado_libera_servico_por_plano(): void
+    {
+        $plano = \App\Models\Plano::forceCreate(['nome' => 'Plano Família', 'preco' => 30, 'ativo' => true]);
+        $s = ConvenioServico::create(['empresa_id' => $this->clinica->id, 'nome' => 'Consulta psicológica', 'planos' => [$plano->id], 'validade_dias' => 30, 'ativo' => true, 'exige_em_dia' => false]);
+        $this->actingAs($this->ua)->get(route('minha-area.convenios'))->assertSee('Este serviço faz parte de um plano que você não tem.');
+
+        $sec = User::factory()->create(); $sec->assignRole('moderador');
+        $this->actingAs($sec)->get(route('associado.edit', $this->a->id))->assertOk()->assertSee('Plano do associado')->assertSee('Plano Família');
+        $this->actingAs($sec)->post(route('associado.plano.store', $this->a->id), ['plano_id' => $plano->id, 'data_inicio' => now()->toDateString()])->assertSessionHas('success');
+        $this->assertSame('Plano Família', $this->a->fresh()->planoAtual()?->nome);
+        $this->actingAs($this->ua)->get(route('minha-area.convenios'))->assertDontSee('Este serviço faz parte de um plano que você não tem.');
+        $this->actingAs($this->ua)->get(route('associado.informacoes', $this->a->id))->assertOk()->assertSee('Plano Família')->assertSee('Categoria');
+
+        // Encerrar hoje: o plano deixa de valer amanhã (fim = hoje)
+        $v = \Illuminate\Support\Facades\DB::table('associado_plano')->where('associado_id', $this->a->id)->value('id');
+        $this->actingAs($sec)->post(route('associado.plano.encerrar', [$this->a->id, $v]))->assertSessionHas('success');
+        $this->assertNull($this->a->fresh()->planoAtual());
+    }
 }
