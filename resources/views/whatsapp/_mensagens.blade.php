@@ -12,6 +12,7 @@
                 @if ($sai)<div class="small fw-bold">{{ $m->autor_nome }}</div>@endif
                 @if ($m->texto)<div style="white-space:pre-line">{{ $m->texto }}</div>@endif
                 @if ($m->midia_url)<div><a href="{{ $m->midia_url }}" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> {{ $m->midia_tipo ?: 'arquivo' }}</a></div>@endif
+                @if ($m->temArquivo() || $m->arquivo_aviso)@include('whatsapp._arquivo')@endif
                 <div class="text-end text-muted" style="font-size:.72rem">{{ $m->created_at->format('d/m H:i') }}
                     @if ($sai)
                         @if ($m->envio === 'enviada')<i class="bi bi-check2-all text-primary" title="Entregue ao WhatsApp"></i>

@@ -7,9 +7,13 @@ use App\Models\Associado;
 use App\Models\User;
 use App\Models\Whatsapp\Conversa;
 use App\Models\Whatsapp\Fila;
+use App\Models\Whatsapp\Mensagem;
+use App\Services\Whatsapp\ArquivoAtendimento;
 use App\Services\Whatsapp\AtendimentoService;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Caixa de atendimento pelo WhatsApp (equipe) */
 class AtendimentoWhatsappController extends Controller
@@ -73,8 +77,11 @@ class AtendimentoWhatsappController extends Controller
         abort_unless($this->servico->podeVer($request->user(), $conversa), 403);
         $this->servico->marcarLida($conversa);
 
+        $html = view('whatsapp._mensagens', ['c' => $conversa->load('mensagens')])->render();
+
         return response()->json([
-            'html' => view('whatsapp._mensagens', ['c' => $conversa->load('mensagens')])->render(),
+            'html' => $html,
+            'versao' => md5($html), // muda também quando a mensagem passa de "enviando" para "entregue"
             'ultima' => $conversa->mensagens->last()?->id,
             'status' => $conversa->status,
         ]);
@@ -87,9 +94,39 @@ class AtendimentoWhatsappController extends Controller
 
     public function responder(Request $request, Conversa $conversa)
     {
-        $d = $request->validate(['texto' => ['required', 'string', 'max:4000']], ['texto.required' => 'Escreva a mensagem.']);
+        $mb = ArquivoAtendimento::MAX_KB / 1024;
+        $d = $request->validate([
+            'texto' => ['required_without:arquivo', 'nullable', 'string', 'max:4000'],
+            'arquivo' => ['nullable', 'file', 'max:' . ArquivoAtendimento::MAX_KB],
+        ], ['texto.required_without' => 'Escreva a mensagem ou escolha um arquivo.', 'arquivo.max' => "O arquivo passa de {$mb} MB.", 'arquivo.uploaded' => "O arquivo não chegou inteiro ou passa de {$mb} MB."]);
 
-        return $this->executar(fn () => $this->servico->responder($request->user(), $conversa, $d['texto']), null);
+        return $this->executar(fn () => $this->servico->responder($request->user(), $conversa, $d['texto'] ?? null, $request->file('arquivo'), $request->boolean('gravado')), null);
+    }
+
+    /** Foto, documento ou áudio da conversa: só para quem pode ver a conversa */
+    public function arquivo(Request $request, Conversa $conversa, Mensagem $mensagem)
+    {
+        abort_unless($this->servico->podeVer($request->user(), $conversa), 403);
+        abort_unless((int) $mensagem->conversa_id === (int) $conversa->id, 404);
+        $disco = Storage::disk(ArquivoAtendimento::DISCO);
+        abort_unless($mensagem->arquivo_caminho && $disco->exists($mensagem->arquivo_caminho), 404);
+
+        // Cópia temporária: o tocador de áudio (Safari) pede o arquivo em pedaços, e assim a resposta atende
+        $tmp = tempnam(sys_get_temp_dir(), 'wpp');
+        file_put_contents($tmp, $disco->get($mensagem->arquivo_caminho));
+        $naTela = $mensagem->arquivo_tipo !== 'documento' || $mensagem->arquivo_mime === 'application/pdf';
+        $baixar = $request->boolean('baixar') || !$naTela;
+
+        return response()->file($tmp, ['Content-Type' => $mensagem->arquivo_mime, 'X-Content-Type-Options' => 'nosniff'])
+            ->setContentDisposition($baixar ? 'attachment' : 'inline', $mensagem->arquivo_nome, str_replace('%', '', Str::ascii($mensagem->arquivo_nome)))
+            ->setPrivate()->setMaxAge(600)->deleteFileAfterSend();
+    }
+
+    public function guardarArquivo(Request $request, Conversa $conversa, Mensagem $mensagem)
+    {
+        abort_unless((int) $mensagem->conversa_id === (int) $conversa->id, 404);
+
+        return $this->executar(fn () => $this->servico->guardarArquivo($request->user(), $conversa, $mensagem), 'Arquivo atualizado.');
     }
 
     public function nota(Request $request, Conversa $conversa)

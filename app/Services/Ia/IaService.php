@@ -199,7 +199,7 @@ class IaService
             }
             $linhas[] = 'CONVERSA NO WHATSAPP' . ($c->fila ? " – setor {$c->fila->nome}" : '');
             foreach ($c->mensagens()->whereIn('direcao', ['entrada', 'saida'])->latest('id')->limit(25)->get()->reverse() as $m) {
-                $linhas[] = ($m->direcao === 'entrada' ? 'Associado: ' : 'ASPRA: ') . trim((string) $m->texto);
+                $linhas[] = ($m->direcao === 'entrada' ? 'Associado: ' : 'ASPRA: ') . $m->emTexto();
             }
         } elseif ($tipo === 'juridico_caso') {
             $caso = Caso::with(['tipo', 'andamentos', 'associados'])->findOrFail($id);

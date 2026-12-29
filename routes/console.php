@@ -25,6 +25,14 @@ Illuminate\Support\Facades\Schedule::call(fn () => app(App\Services\Protocolo\Se
 // Jurídico: dados públicos dos processos pelo CNJ (DataJud), de madrugada
 Illuminate\Support\Facades\Schedule::command('juridico:atualizar-processos')->dailyAt('03:20')->withoutOverlapping()->onOneServer();
 
+// Atendimento por WhatsApp: apaga fotos, documentos e áudios dos atendimentos encerrados há mais tempo que o prazo
+Artisan::command('aspra:limpar-arquivos-whatsapp', function () {
+    $n = app(App\Services\Whatsapp\ArquivoAtendimento::class)->limpar();
+    $this->info("Arquivos do atendimento apagados: {$n}.");
+})->purpose('Apaga os arquivos do WhatsApp depois do prazo (os guardados ficam)');
+
+Illuminate\Support\Facades\Schedule::command('aspra:limpar-arquivos-whatsapp')->dailyAt('03:40')->withoutOverlapping()->onOneServer();
+
 // Acerta na hora os setores pelo cargo na Diretoria e o perfil de setor (a rotina diária faz isso às 00:10)
 Illuminate\Support\Facades\Artisan::command('aspra:sincronizar-setores', function () {
     $n = app(App\Services\Protocolo\SetoresPorCargoService::class)->sincronizar();

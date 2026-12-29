@@ -31,9 +31,23 @@
                                     <span class="small text-muted ms-2">O associado recebe: "Olá! Meu nome é {{ auth()->user()->name }}…"</span>
                                 </form>
                             @endif
-                            <form method="POST" action="{{ route('atendimento.responder', $c) }}" class="d-flex gap-2">@csrf
-                                <textarea name="texto" rows="2" class="form-control" placeholder="Escreva a resposta. O associado vê o seu nome e o setor no começo da mensagem." required></textarea>
-                                <button class="btn btn-primary"><i class="bi bi-send"></i></button>
+                            <form method="POST" action="{{ route('atendimento.responder', $c) }}" enctype="multipart/form-data" id="responder">@csrf
+                                <div class="d-flex gap-2">
+                                    <textarea name="texto" rows="2" maxlength="4000" class="form-control" placeholder="Escreva a resposta. O associado vê o seu nome e o setor no começo da mensagem." required>{{ old('texto') }}</textarea>
+                                    <button class="btn btn-primary" id="enviar" title="Enviar" aria-label="Enviar"><i class="bi bi-send"></i></button>
+                                </div>
+                                @if ($c->origem !== 'site')
+                                    <input type="file" name="arquivo" id="arquivo" class="d-none" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.odt,.ods,.txt,.mp3,.ogg,.m4a,.aac,.wav">
+                                    <input type="hidden" name="gravado" id="gravado" value="0">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="anexar"><i class="bi bi-paperclip"></i> Anexar arquivo</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" id="gravar"><i class="bi bi-mic"></i> <span>Gravar áudio</span></button>
+                                        <span id="escolhido" class="small d-none"><span></span> <button type="button" class="btn btn-sm btn-link text-danger p-0">Tirar</button></span>
+                                        <audio id="ouvir" controls class="d-none" style="height:34px"></audio>
+                                        <span class="small text-muted">Foto, documento ou áudio, até {{ \App\Services\Whatsapp\ArquivoAtendimento::MAX_KB / 1024 }} MB</span>
+                                    </div>
+                                    <div id="erro-arquivo" class="small text-danger" role="alert"></div>
+                                @endif
                             </form>
                             <div class="small text-muted mt-1">Sai como: <strong>{{ auth()->user()->name }}{{ $c->fila ? ' – ' . $c->fila->nome : '' }}</strong></div>
                             <div class="mt-2">@include('ia._botao', ['funcao' => 'sugerir_resposta', 'rotulo' => 'Sugerir resposta com IA', 'contextoTipo' => 'whatsapp_conversa', 'contextoId' => $c->id,
@@ -108,22 +122,92 @@
         (() => {
             const caixa = document.getElementById('mensagens');
             caixa.scrollTop = caixa.scrollHeight;
-            let ultima = {{ (int) $c->mensagens->last()?->id }};
+            // A foto só ganha altura depois de baixar: se a pessoa estava no fim da conversa, continua no fim
+            let noFinal = true;
+            caixa.addEventListener('scroll', () => { noFinal = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80; });
+            caixa.addEventListener('load', () => { if (noFinal) caixa.scrollTop = caixa.scrollHeight; }, true);
+            let versao = null;
             @if ($c->aberta())
             setInterval(async () => {
                 try {
                     const r = await fetch('{{ route('atendimento.mensagens', $c) }}', {headers: {'Accept': 'application/json'}});
                     if (!r.ok) return;
                     const d = await r.json();
-                    if (d.ultima !== ultima) {
+                    // Redesenhar no meio de um áudio o faria parar: espera terminar
+                    const tocando = [...caixa.querySelectorAll('audio')].some(a => !a.paused && !a.ended);
+                    if (d.versao !== versao && !tocando) {
                         const noFim = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 80;
-                        caixa.innerHTML = d.html; ultima = d.ultima;
+                        caixa.innerHTML = d.html; versao = d.versao;
                         if (noFim) caixa.scrollTop = caixa.scrollHeight;
                     }
                     if (d.status === 'encerrada') location.reload();
                 } catch (e) {}
             }, 5000);
             @endif
+
+            const form = document.getElementById('responder'), campo = document.getElementById('arquivo');
+            if (!form) return;
+            const botaoEnviar = document.getElementById('enviar');
+            form.addEventListener('submit', () => { botaoEnviar.disabled = true; });
+            if (!campo) return;
+            const el = id => document.getElementById(id), texto = form.querySelector('textarea');
+            const MAX = {{ \App\Services\Whatsapp\ArquivoAtendimento::MAX_KB }} * 1024;
+            const rotulo = el('gravar').querySelector('span'), ouvir = el('ouvir'), erro = m => { el('erro-arquivo').textContent = m || ''; };
+            let gravador = null, relogio = null;
+
+            const mostrar = () => {
+                const f = campo.files[0];
+                el('escolhido').classList.toggle('d-none', !f);
+                el('escolhido').querySelector('span').textContent = f ? (el('gravado').value === '1' ? 'Áudio gravado' : f.name) : '';
+                texto.required = !f;
+                if (ouvir.src) { URL.revokeObjectURL(ouvir.src); ouvir.removeAttribute('src'); }
+                const audio = f && el('gravado').value === '1';
+                if (audio) ouvir.src = URL.createObjectURL(f);
+                ouvir.classList.toggle('d-none', !audio);
+            };
+            const limpar = () => { campo.value = ''; el('gravado').value = '0'; mostrar(); };
+            el('escolhido').querySelector('button').onclick = () => { limpar(); erro(); };
+            el('anexar').onclick = () => campo.click();
+            campo.addEventListener('change', () => {
+                el('gravado').value = '0'; erro();
+                if (campo.files[0]?.size > MAX) { limpar(); erro('O arquivo passa do limite de tamanho.'); }
+                mostrar();
+            });
+
+            el('gravar').onclick = async () => {
+                if (gravador) { gravador.stop(); return; }
+                erro();
+                if (!navigator.mediaDevices || !window.MediaRecorder) { erro('Este navegador não grava áudio.'); return; }
+                let som;
+                el('gravar').disabled = true;
+                try { som = await navigator.mediaDevices.getUserMedia({audio: true}); }
+                catch (e) { erro('Não foi possível usar o microfone. Confira a permissão do navegador.'); return; }
+                finally { el('gravar').disabled = false; }
+                limpar();
+                const tipo = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+                const partes = [], inicio = Date.now();
+                gravador = new MediaRecorder(som, {...(tipo ? {mimeType: tipo} : {}), audioBitsPerSecond: 32000});
+                gravador.ondataavailable = e => { if (e.data.size) partes.push(e.data); };
+                gravador.onstop = () => {
+                    clearInterval(relogio); som.getTracks().forEach(t => t.stop());
+                    const mime = (gravador.mimeType || 'audio/webm').split(';')[0], b = new Blob(partes, {type: mime});
+                    gravador = null; rotulo.textContent = 'Gravar áudio';
+                    el('gravar').classList.replace('btn-danger', 'btn-outline-secondary');
+                    botaoEnviar.disabled = el('anexar').disabled = false;
+                    if (!b.size) { erro('Nada foi gravado. Tente de novo.'); return; }
+                    if (b.size > MAX) { erro('O áudio passou do limite de tamanho.'); return; }
+                    const dt = new DataTransfer();
+                    dt.items.add(new File([b], 'audio.' + (mime.split('/')[1] || 'webm'), {type: mime}));
+                    campo.files = dt.files; el('gravado').value = '1'; mostrar();
+                };
+                gravador.start(1000);
+                botaoEnviar.disabled = el('anexar').disabled = true; // primeiro para, ouve e depois envia
+                el('gravar').classList.replace('btn-outline-secondary', 'btn-danger');
+                const passa = () => { const s = Math.floor((Date.now() - inicio) / 1000);
+                    rotulo.textContent = `Parar (${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')})`;
+                    if (s >= 600 && gravador) gravador.stop(); };
+                passa(); relogio = setInterval(passa, 500);
+            };
         })();
     </script>
 @endsection

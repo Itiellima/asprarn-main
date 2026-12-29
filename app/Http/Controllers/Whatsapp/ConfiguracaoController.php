@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Whatsapp;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Whatsapp\Canal;
+use App\Models\Whatsapp\Configuracao;
 use App\Models\Whatsapp\Fila;
+use App\Services\Whatsapp\ArquivoAtendimento;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -13,14 +15,25 @@ use Illuminate\Validation\Rule;
 /** Números de WhatsApp, setores, atendentes e menu do robô (presidentes e admin) */
 class ConfiguracaoController extends Controller
 {
-    public function index()
+    public function index(ArquivoAtendimento $arquivos)
     {
         return view('whatsapp.config', [
             'canais' => Canal::with('filas')->orderBy('nome')->get(),
             'filas' => Fila::with('atendentes:id,name')->orderBy('nome')->get(),
             'equipe' => User::whereHas('roles', fn ($q) => $q->whereIn('name', ['presidente', 'presidente_deliberativo', 'admin', 'moderador', 'financeiro', 'advogado', 'estagiario', 'secretaria_juridica']))
                 ->orderBy('name')->get(['id', 'name']),
+            'arquivosDias' => Configuracao::atual()->arquivos_dias,
+            'uso' => $arquivos->uso(),
         ]);
+    }
+
+    /** Prazo de guarda das fotos, documentos e áudios (vazio = não apaga) */
+    public function arquivos(Request $request)
+    {
+        $d = $request->validate(['arquivos_dias' => ['nullable', 'integer', 'between:7,3650']], ['arquivos_dias.between' => 'O prazo vai de 7 a 3650 dias (ou deixe em branco para não apagar).']);
+        Configuracao::atual()->update(['arquivos_dias' => $d['arquivos_dias'] ?? null]);
+
+        return back()->with('success', 'Prazo dos arquivos salvo.');
     }
 
     public function canal(Request $request, ?Canal $canal = null)

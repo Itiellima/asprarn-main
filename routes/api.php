@@ -22,6 +22,8 @@ Route::middleware(App\Http\Middleware\VerificarTokenN8n::class)->group(function 
             'instancia' => ['required', 'string', 'max:60'], 'numero' => ['required', 'string', 'max:60'],
             'nome' => ['nullable', 'string', 'max:120'], 'texto' => ['nullable', 'string'], 'id' => ['nullable', 'string', 'max:120'],
             'midia_url' => ['nullable', 'string', 'max:500'], 'midia_tipo' => ['nullable', 'string', 'max:30'],
+            // Foto, documento ou áudio em base64; sem ele, a conversa mostra o aviso de ver no celular
+            'arquivo' => ['nullable', 'array'], 'arquivo.base64' => ['nullable', 'string'], 'arquivo.nome' => ['nullable', 'string', 'max:500'], 'arquivo.motivo' => ['nullable', 'string', 'max:80'],
         ]);
         $c = app(App\Services\Whatsapp\AtendimentoService::class)->receber($dados);
 

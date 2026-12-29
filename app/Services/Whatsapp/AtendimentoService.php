@@ -10,6 +10,7 @@ use App\Models\Whatsapp\Conversa;
 use App\Models\Whatsapp\Fila;
 use App\Models\Whatsapp\Mensagem;
 use DomainException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -28,10 +29,18 @@ class AtendimentoService
 
     public const NOME_ROBO = 'Atendimento automático ASPRA';
 
+    /** Legenda maior que isto o WhatsApp corta: o texto vai antes, em mensagem separada */
+    private const LEGENDA_MAX = 900;
+
+    public function __construct(private ArquivoAtendimento $arquivos)
+    {
+    }
+
     // ================================================================= entrada (n8n → sistema)
 
     /**
-     * Mensagem recebida. $dados: instancia, numero, nome?, texto?, midia_url?, midia_tipo?, id? (do WhatsApp).
+     * Mensagem recebida. $dados: instancia, numero, nome?, texto?, midia_url?, midia_tipo?, id? (do WhatsApp),
+     * arquivo? (base64, nome, motivo se não veio).
      *
      * @return Conversa|null null se repetida ou de número desconhecido
      */
@@ -46,7 +55,24 @@ class AtendimentoService
             return null; // o n8n mandou de novo a mesma mensagem
         }
 
-        return DB::transaction(function () use ($canal, $telefone, $dados) {
+        // Mídia sem link: ou veio o arquivo, ou fica o aviso (o fluxo antigo do n8n já manda o aviso no texto)
+        $arquivo = !empty($dados['midia_tipo']) && empty($dados['midia_url']) && !str_starts_with((string) ($dados['texto'] ?? ''), '[Enviou ')
+            ? $this->arquivos->receber($dados['arquivo'] ?? null, $dados['midia_tipo']) : [];
+
+        try {
+            return $this->registrarEntrada($canal, $telefone, $dados, $arquivo);
+        } catch (\Throwable $e) {
+            if (!empty($arquivo['arquivo_caminho'])) {
+                rescue(fn () => $this->arquivos->apagar($arquivo['arquivo_caminho'])); // a mensagem não entrou: não deixa arquivo solto
+            }
+
+            throw $e;
+        }
+    }
+
+    private function registrarEntrada(Canal $canal, string $telefone, array $dados, array $arquivo): Conversa
+    {
+        return DB::transaction(function () use ($canal, $telefone, $dados, $arquivo) {
             $conversa = Conversa::where('canal_id', $canal->id)->where('telefone', $telefone)->where('status', '!=', 'encerrada')
                 ->lockForUpdate()->latest('id')->first();
             $nova = !$conversa;
@@ -59,7 +85,7 @@ class AtendimentoService
                 'midia_tipo' => $dados['midia_tipo'] ?? null,
                 'externo_id' => $dados['id'] ?? null,
                 'autor_nome' => $conversa->nome_contato,
-            ]);
+            ] + $arquivo);
             $conversa->update(['ultima_mensagem_em' => now()]);
 
             if ($conversa->status === 'robo' || ($conversa->etapa && $conversa->status === 'fila')) {
@@ -344,9 +370,23 @@ class AtendimentoService
     }
 
     /** Resposta do atendente: o associado vê o nome e o setor em cada mensagem */
-    public function responder(User $u, Conversa $c, string $texto): Mensagem
+    public function responder(User $u, Conversa $c, ?string $texto, ?UploadedFile $arquivo = null, bool $gravado = false): Mensagem
     {
         $this->exigirAberta($c);
+        $texto = trim((string) $texto);
+        if ($texto === '' && !$arquivo) {
+            throw new DomainException('Escreva a mensagem ou escolha um arquivo.');
+        }
+        if ($arquivo) {
+            if ($c->origem === 'site') {
+                throw new DomainException('O chat do site só aceita texto. Peça um e-mail ou WhatsApp para enviar o arquivo.');
+            }
+            $bytes = (string) $arquivo->get();
+            $info = $this->arquivos->identificar($bytes, $arquivo->getClientOriginalName(), $gravado);
+            if (!$info) {
+                throw new DomainException('Tipo de arquivo não aceito. Envie foto (JPG, PNG), PDF, Word, Excel, LibreOffice, texto ou áudio.');
+            }
+        }
         if ((int) $c->atendente_id !== (int) $u->id) {
             if (!$this->podeVer($u, $c)) {
                 throw new DomainException('Você não atende neste setor.');
@@ -354,7 +394,32 @@ class AtendimentoService
             $this->assumir($u, $c->fresh());
         }
 
-        return $this->falar($c->fresh(), $texto, $u);
+        $c = $c->fresh();
+        if (!$arquivo) {
+            return $this->falar($c, $texto, $u);
+        }
+        if ($texto !== '' && ($info['tipo'] === 'audio' || mb_strlen($texto) > self::LEGENDA_MAX)) {
+            $this->falar($c, $texto, $u); // áudio não tem legenda
+            $texto = '';
+        }
+
+        return $this->falar($c, $texto, $u, $this->arquivos->guardar($bytes, $info, $arquivo->getClientOriginalName()));
+    }
+
+    /** Marca (ou desmarca) o arquivo para ficar fora da limpeza por prazo */
+    public function guardarArquivo(User $u, Conversa $c, Mensagem $m): bool
+    {
+        if (!$this->podeVer($u, $c)) {
+            throw new DomainException('Você não atende neste setor.');
+        }
+        if (!$m->arquivo_caminho) {
+            throw new DomainException('Este arquivo já foi removido.');
+        }
+        $guardar = !$m->arquivo_guardado_em;
+        $m->update(['arquivo_guardado_em' => $guardar ? now() : null, 'arquivo_guardado_por' => $guardar ? $u->id : null]);
+        $this->registro($c, "{$u->name} " . ($guardar ? 'guardou' : 'deixou de guardar') . " o arquivo {$m->arquivo_nome}.", $u);
+
+        return $guardar;
     }
 
     public function nota(User $u, Conversa $c, string $texto): Mensagem
@@ -412,11 +477,11 @@ class AtendimentoService
     // ================================================================= saída (sistema → n8n)
 
     /** Mensagem de uma pessoa da equipe: vai com o nome e o setor no começo */
-    public function falar(Conversa $c, string $texto, User $u): Mensagem
+    public function falar(Conversa $c, string $texto, User $u, array $arquivo = []): Mensagem
     {
         $assinatura = "*{$u->name}" . ($c->fila ? " – {$c->fila->nome}" : '') . '*';
 
-        return $this->enviar($c, $texto, "{$assinatura}\n{$texto}", $u->name, $u);
+        return $this->enviar($c, $texto, trim("{$assinatura}\n{$texto}"), $u->name, $u, $arquivo);
     }
 
     public function falarComoRobo(Conversa $c, string $texto): Mensagem
@@ -424,11 +489,11 @@ class AtendimentoService
         return $this->enviar($c, $texto, '*' . self::NOME_ROBO . "*\n{$texto}", self::NOME_ROBO);
     }
 
-    private function enviar(Conversa $c, string $texto, string $paraEnviar, string $autor, ?User $u = null): Mensagem
+    private function enviar(Conversa $c, string $texto, string $paraEnviar, string $autor, ?User $u = null, array $arquivo = []): Mensagem
     {
         $m = $c->mensagens()->create([
-            'direcao' => 'saida', 'texto' => $texto, 'user_id' => $u?->id, 'autor_nome' => $autor, 'envio' => 'pendente',
-        ]);
+            'direcao' => 'saida', 'texto' => $texto !== '' ? $texto : null, 'user_id' => $u?->id, 'autor_nome' => $autor, 'envio' => 'pendente',
+        ] + $arquivo);
         $c->update(['ultima_mensagem_em' => now()]);
         if ($c->origem === 'site') {
             // Chat do site: a mensagem fica aqui e o navegador do visitante busca; não passa pelo n8n

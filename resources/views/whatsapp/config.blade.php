@@ -86,6 +86,17 @@
                 </div>
             @endforeach
         </div>
+        <h5 class="mt-4">Fotos, documentos e áudios</h5>
+        <div class="card shadow-sm"><div class="card-body">
+            <p class="small mb-2">Em uso: <strong>{{ \App\Services\Whatsapp\ArquivoAtendimento::tamanho($uso['bytes']) }}</strong> em {{ $uso['arquivos'] }} arquivo(s), {{ $uso['guardados'] }} marcado(s) como “Guardado”.</p>
+            <form method="POST" action="{{ route('atendimento.config.arquivos') }}" class="d-flex flex-wrap align-items-end gap-2">@csrf @method('PUT')
+                <div><label class="form-label small" for="arquivos_dias">Apagar quantos dias depois de encerrar o atendimento</label>
+                    <input type="number" min="7" max="3650" id="arquivos_dias" name="arquivos_dias" value="{{ old('arquivos_dias', $arquivosDias) }}" class="form-control form-control-sm" placeholder="não apagar"></div>
+                <button class="btn btn-primary btn-sm">Salvar prazo</button>
+            </form>
+            <p class="small text-muted mt-2 mb-0">Em branco = nunca apaga. O texto da conversa continua, e o que estiver marcado como “Guardado” não é apagado. A limpeza roda de madrugada e o que foi apagado não volta.</p>
+        </div></div>
+
         <p class="small text-muted mt-3">Presidentes e administrador veem e atendem todos os setores. Ctrl + clique para escolher mais de um atendente.</p>
     </div>
 @endsection
