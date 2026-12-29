@@ -68,7 +68,8 @@ class SetoresPorCargoService
             // Perfil de quem é de setor (diretor, secretário, assessor). Vai também para quem já tem outro perfil
             // (ex.: moderador), porque as telas do setor (loja, avisos, vídeo...) conferem este perfil.
             $temSetor = DB::table('protocolo_unidade_user')->where('user_id', $user->id)->exists();
-            if ($temSetor && !$user->hasRole('membro_setor')) {
+            // Conta marcada "cargo na outra conta" (ex.: a pessoal do presidente) nunca recebe o perfil sozinha
+            if ($temSetor && !$user->hasRole('membro_setor') && !$user->cargo_em_outra_conta) {
                 $user->assignRole('membro_setor');
             } elseif (!$temSetor && $user->hasRole('membro_setor')) {
                 $user->removeRole('membro_setor');
