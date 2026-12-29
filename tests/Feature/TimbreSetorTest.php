@@ -33,7 +33,7 @@ class TimbreSetorTest extends TestCase
         $t = $geral->timbre();
         $this->assertSame('geral', $t['brasao']);
         $this->assertSame($geral->nome, $t['departamento']);
-        $this->assertSame(['asprarn@gmail.com', 'contatoasprarn@gmail.com'], $t['emails']);
+        $this->assertSame(['contatoasprarn@gmail.com'], $t['emails']);
         $this->assertSame(['(84) 98823-0100'], $t['telefones']);
         $this->assertSame('@associacaosdospracas', $t['instagram']);
         $this->assertSame('www.asprarn.com.br', $t['site']);

@@ -19,7 +19,7 @@ class ProtocoloUnidade extends Model
 
     /** Contatos padrão do rodapé do timbre (atendimento administrativo da ASPRA) */
     public const TIMBRE_PADRAO = [
-        'emails' => 'asprarn@gmail.com, contatoasprarn@gmail.com',
+        'emails' => 'contatoasprarn@gmail.com',
         'telefones' => '(84) 98823-0100',
         'instagram' => '@associacaosdospracas',
         'site' => 'www.asprarn.com.br',
