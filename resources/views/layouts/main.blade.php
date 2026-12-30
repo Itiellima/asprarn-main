@@ -101,6 +101,11 @@
                 {{ session('error') }}
             </div>
         @endif
+        @if (session('warning'))
+            <div class="container alert alert-warning">
+                {{ session('warning') }}
+            </div>
+        @endif
         @if (session('success'))
             <div class="container alert alert-success">
                 {{ session('success') }}

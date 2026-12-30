@@ -36,7 +36,7 @@ class PecaComIaTest extends TestCase
         config(['services.ia.anthropic_key' => 'chave-de-teste']);
         IaConfiguracao::atual()->update(['ativo' => true, 'conector_ativo' => true]);
 
-        $this->adv = User::factory()->create(['name' => 'Dra. Advogada', 'oab' => '18314', 'oab_uf' => 'RN', 'two_factor_confirmed_at' => now(), 'two_factor_secret' => encrypt('x')]);
+        $this->adv = User::factory()->create(['name' => 'Dra. Advogada', 'oab' => '12345', 'oab_uf' => 'RN', 'two_factor_confirmed_at' => now(), 'two_factor_secret' => encrypt('x')]);
         $this->adv->assignRole('advogado');
         $this->assoc = Associado::forceCreate(['nome' => 'JOSÉ DA SILVA SOUZA', 'cpf' => '52998224725', 'rg' => '1234567', 'graduacao' => '3º Sgt', 'matricula' => '7654321']);
         $this->caso = app(CasoService::class)->abrir($this->adv, ['tipo_id' => TipoCaso::where('categoria', 'individual')->firstOrFail()->id,

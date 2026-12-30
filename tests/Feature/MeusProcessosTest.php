@@ -30,7 +30,7 @@ class MeusProcessosTest extends TestCase
         parent::setUp();
         $this->seed(RoleSeeder::class);
         Storage::fake('documentos');
-        $this->adv = User::factory()->create(['oab' => '18314', 'two_factor_confirmed_at' => now(), 'two_factor_secret' => encrypt('x')]);
+        $this->adv = User::factory()->create(['oab' => '12345', 'two_factor_confirmed_at' => now(), 'two_factor_secret' => encrypt('x')]);
         $this->adv->assignRole('advogado');
         $this->a = Associado::forceCreate(['nome' => 'CABO TESTE', 'cpf' => '52998224725']);
         $this->ua = User::factory()->create(['associado_id' => $this->a->id]);

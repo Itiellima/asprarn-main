@@ -33,12 +33,21 @@
 
                 {{-- Pessoa da equipe que não é associado: só a Presidência cria --}}
                 @hasanyrole('presidente|presidente_deliberativo')
-                    <details class="card border-primary mb-4" @if ($errors->any()) open @endif>
+                    <details class="card border-primary mb-4" @if ($errors->any() || old('email')) open @endif>
                         <summary class="card-header bg-primary text-white" style="cursor:pointer">
                             <i class="bi bi-person-plus me-1"></i> Novo usuário da equipe <small class="opacity-75">(advogado, estagiário, secretaria… que não é associado)</small>
                         </summary>
                         <form method="POST" action="{{ route('usuarios.criarEquipe') }}" class="card-body row g-2">
                             @csrf
+                            {{-- O aviso aparece aqui, junto do botão (antes só aparecia no alto da página e passava despercebido) --}}
+                            @if (session('warning') && old('email'))
+                                <div class="col-12"><div class="alert alert-warning small py-2 mb-1">Senha confirmada, mas o usuário ainda não foi criado: confira os dados e clique em <strong>Criar usuário</strong> para concluir.</div></div>
+                            @endif
+                            @if ($errors->any())
+                                <div class="col-12"><div class="alert alert-danger small py-2 mb-1">
+                                    @foreach ($errors->all() as $erro)<div>{{ $erro }}</div>@endforeach
+                                </div></div>
+                            @endif
                             <div class="col-md-5"><label class="form-label small">Nome completo</label>
                                 <input name="nome" class="form-control form-control-sm" required minlength="5" maxlength="255" value="{{ old('nome') }}"></div>
                             <div class="col-md-4"><label class="form-label small">E-mail (é o login)</label>

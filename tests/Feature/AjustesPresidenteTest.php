@@ -239,32 +239,34 @@ class AjustesPresidenteTest extends TestCase
     {
         \Illuminate\Support\Facades\Http::fake();
         // Associada que veio da carga da planilha: ficha sem login
-        $lucinete = Associado::forceCreate(['nome' => 'MARIA LUCINETE TESTE', 'cpf' => '11144477735']);
-        $lucinete->contato()->create(['email' => 'Lucinete@Exemplo.com']);
+        $associada = Associado::forceCreate(['nome' => 'ASSOCIADA DE TESTE', 'cpf' => '11144477735']);
+        $associada->contato()->create(['email' => 'Associada@Exemplo.com']);
 
-        $this->actingAs($this->moderador)->get(route('associado.show', $lucinete->id))->assertOk()->assertSee('Criar acesso ao sistema');
-        $this->actingAs($this->moderador)->post(route('associado.criarAcesso', $lucinete->id))->assertSessionHas('success');
-        $u = User::where('associado_id', $lucinete->id)->firstOrFail();
-        $this->assertSame('lucinete@exemplo.com', $u->email);
+        $this->actingAs($this->moderador)->get(route('associado.show', $associada->id))->assertOk()->assertSee('Criar acesso ao sistema');
+        $this->actingAs($this->moderador)->post(route('associado.criarAcesso', $associada->id))->assertSessionHas('success');
+        $u = User::where('associado_id', $associada->id)->firstOrFail();
+        $this->assertSame('associada@exemplo.com', $u->email);
         $this->assertTrue($u->hasRole('associado'));
         $this->assertTrue((bool) $u->trocar_senha);
         $this->assertTrue(\Illuminate\Support\Facades\Hash::check('11144477735', $u->password));
-        $this->assertTrue(Auditoria::where('evento', 'acesso_criado')->where('recurso_id', $lucinete->id)->exists());
+        $this->assertTrue(Auditoria::where('evento', 'acesso_criado')->where('recurso_id', $associada->id)->exists());
         // De novo: já tem
-        $this->actingAs($this->moderador)->post(route('associado.criarAcesso', $lucinete->id))->assertSessionHas('error');
+        $this->actingAs($this->moderador)->post(route('associado.criarAcesso', $associada->id))->assertSessionHas('error');
 
         // "Novo usuário da equipe" com CPF de associado sem login: liga à ficha
-        $outro = Associado::forceCreate(['nome' => 'DR SAMUEL ASSOCIADO', 'cpf' => '52998224725']);
+        $outro = Associado::forceCreate(['nome' => 'DR BELTRANO ASSOCIADO', 'cpf' => '52998224725']);
         $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), [
-            'nome' => 'Dr. Samuel', 'email' => 'samuel@adv.test', 'cpf' => '529.982.247-25', 'perfil' => 'advogado', 'oab' => '23817',
+            'nome' => 'Dr. Beltrano', 'email' => 'beltrano@adv.test', 'cpf' => '529.982.247-25', 'perfil' => 'advogado', 'oab' => '7777',
         ])->assertSessionHas('linkAcesso');
-        $samuel = User::where('email', 'samuel@adv.test')->firstOrFail();
-        $this->assertSame((int) $outro->id, (int) $samuel->associado_id);
-        $this->assertTrue($samuel->hasRole('advogado') && $samuel->hasRole('associado'));
+        $beltrano = User::where('email', 'beltrano@adv.test')->firstOrFail();
+        $this->assertSame((int) $outro->id, (int) $beltrano->associado_id);
+        $this->assertTrue($beltrano->hasRole('advogado') && $beltrano->hasRole('associado'));
 
         // Associado que já tem conta: manda marcar o perfil na lista
         $this->confirmado($this->presidente)->post(route('usuarios.criarEquipe'), [
-            'nome' => 'Maria Lucinete', 'email' => 'outro@adv.test', 'cpf' => '111.444.777-35', 'perfil' => 'advogado', 'oab' => '11290',
-        ])->assertSessionHas('error');
+            'nome' => 'Associada de Teste', 'email' => 'outro@adv.test', 'cpf' => '111.444.777-35', 'perfil' => 'advogado', 'oab' => '8888',
+        ])->assertSessionHasErrors('cpf'); // aparece dentro do quadro "Novo usuário da equipe"
+        $this->confirmado($this->presidente)->withSession(['errors' => (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['email' => 'Já existe um usuário com este e-mail.']))])
+            ->get(route('usuarios.index'))->assertSee('Já existe um usuário com este e-mail.');
     }
 }

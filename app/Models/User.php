@@ -269,7 +269,7 @@ class User extends Authenticatable
         if (!$this->oab) {
             return null;
         }
-        // 18314 -> 18.314 (como sai nas peças); números com letras (ex.: 1234-A) ficam como estão
+        // 12345 -> 12.345 (como sai nas peças); números com letras (ex.: 1234-A) ficam como estão
         $num = ctype_digit((string) $this->oab) ? number_format((int) $this->oab, 0, ',', '.') : $this->oab;
 
         return 'OAB/' . ($this->oab_uf ?: 'RN') . " {$num}";

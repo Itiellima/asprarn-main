@@ -59,7 +59,7 @@ class Empresa extends Model
         return strlen($c) === 14 ? 'CNPJ ' . substr($c, 0, 2) . '.' . substr($c, 2, 3) . '.' . substr($c, 5, 3) . '/' . substr($c, 8, 4) . '-' . substr($c, 12) : ($this->cnpj ? 'CNPJ ' . $this->cnpj : '—');
     }
 
-    /** "CRP/RN 12345", "OAB/RN 18.314" ou null */
+    /** "CRP/RN 12345", "OAB/RN 12.345" ou null */
     public function registroProfissional(): ?string
     {
         if (!$this->registro_conselho || !$this->registro_numero) {

@@ -82,7 +82,7 @@ class JuridicoTest extends TestCase
 
     public function test_numeracao_dos_casos_e_execucao_exige_acao_coletiva(): void
     {
-        $adv = $this->usuario('advogado', ['oab' => '18314']);
+        $adv = $this->usuario('advogado', ['oab' => '12345']);
         $c1 = $this->caso($adv);
         $c2 = $this->caso($adv);
         $ano = now()->year;
@@ -96,7 +96,7 @@ class JuridicoTest extends TestCase
 
     public function test_abrir_caso_pela_tela_com_cpf(): void
     {
-        $adv = $this->usuario('advogado', ['oab' => '18314']);
+        $adv = $this->usuario('advogado', ['oab' => '12345']);
         $a = $this->associado();
         $this->actingAs($adv)->post(route('juridico.casos.store'), [
             'tipo_id' => $this->tipo()->id, 'titulo' => 'Revisão de proventos', 'cpfs' => '111.222.333-44', 'responsaveis' => [$adv->id],
@@ -127,7 +127,7 @@ class JuridicoTest extends TestCase
 
     public function test_estagiario_nao_assina_sozinho(): void
     {
-        $adv = $this->usuario('advogado', ['oab' => '18314']);
+        $adv = $this->usuario('advogado', ['oab' => '12345']);
         $est = $this->usuario('estagiario');
         $caso = $this->caso($adv, ['responsaveis' => [$adv->id => null, $est->id => null]]);
 
@@ -170,7 +170,7 @@ class JuridicoTest extends TestCase
 
     public function test_gerar_peca_com_campo_partido_pelo_word(): void
     {
-        $adv = $this->usuario('advogado', ['name' => 'Eduardo Canuto de Oliveira', 'oab' => '18314', 'oab_uf' => 'RN']);
+        $adv = $this->usuario('advogado', ['name' => 'Fulano Presidente de Souza', 'oab' => '12345', 'oab_uf' => 'RN']);
         $a = $this->associado();
         $caso = $this->caso($adv, ['associados' => [$a->id], 'responsaveis' => [$adv->id => null], 'numero_processo' => '0838522-63.2023.8.20.5001']);
 
@@ -192,7 +192,7 @@ class JuridicoTest extends TestCase
         $this->assertSame('rascunho', $doc->status);
         $texto = $this->textoDocx(Storage::disk('documentos')->get($doc->arquivo));
         $this->assertStringContainsString('Autor: JOSÉ DA SILVA, CPF 111.222.333-44, processo 0838522-63.2023.8.20.5001, RG ________.', $texto);
-        $this->assertStringContainsString('Eduardo Canuto de Oliveira – OAB/RN 18.314', $texto);
+        $this->assertStringContainsString('Fulano Presidente de Souza – OAB/RN 12.345', $texto);
     }
 
     public function test_triagem_pelo_link_com_cpf(): void
@@ -371,8 +371,8 @@ class JuridicoTest extends TestCase
         $pres = $this->usuario('presidente');
         $adv = $this->usuario('advogado');
         $this->actingAs($pres)->put(route('juridico.equipe.update', $adv), ['oab' => ''])->assertSessionHasErrors('oab');
-        $this->actingAs($pres)->put(route('juridico.equipe.update', $adv), ['oab' => '18.314', 'oab_uf' => 'rn'])->assertSessionHas('success');
-        $this->assertSame('OAB/RN 18.314', $adv->fresh()->oabFormatada());
+        $this->actingAs($pres)->put(route('juridico.equipe.update', $adv), ['oab' => '12.345', 'oab_uf' => 'rn'])->assertSessionHas('success');
+        $this->assertSame('OAB/RN 12.345', $adv->fresh()->oabFormatada());
 
         $mod = $this->usuario('moderador');
         $this->actingAs($pres)->put(route('juridico.equipe.update', $mod), ['oab' => '1'])->assertNotFound();

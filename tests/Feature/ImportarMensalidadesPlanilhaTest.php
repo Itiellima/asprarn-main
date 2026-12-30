@@ -42,11 +42,11 @@ class ImportarMensalidadesPlanilhaTest extends TestCase
         Associado::forceCreate(['nome' => 'José Ribamar da Silva', 'cpf' => '11111111111']);
         Associado::forceCreate(['nome' => 'Maria Helena Costa', 'cpf' => '22222222222']);
         Associado::forceCreate(['nome' => 'Maria Helena Souza', 'cpf' => '33333333333']);
-        Associado::forceCreate(['nome' => 'Wedy Augusto Melo', 'cpf' => '44444444444']);
+        Associado::forceCreate(['nome' => 'Beltrano Augusto Teste', 'cpf' => '44444444444']);
 
         $arquivo = $this->planilha([
             ['Receita', 46356, 'Mensalidade social - PIX', 'Pix - Mensalidade', 86.3, 'JOSE RIBAMAR DA SILVA'],  // igual
-            ['Receita', 46335, 'Mensalidade social - PIX', 'Pix - Mensalidade', 72.3, 'WEDY A M'],               // abreviado
+            ['Receita', 46335, 'Mensalidade social - PIX', 'Pix - Mensalidade', 72.3, 'BELTRANO A T'],               // abreviado
             ['Receita', 46330, 'Mensalidade social - PIX', 'Pix - Mensalidade', 86.3, 'MARIA HELENA'],           // dois possíveis
             ['Receita', 46329, 'Mensalidade social - PIX', 'Pix - Mensalidade', 86.3, 'JOSE RIBAMAR SILVA-CE'],  // sigla no fim
             ['Receita', 46328, 'Mensalidade social - PIX', 'Pix - Mensalidade', 86.3, 'FULANO DESCONHECIDO'],
@@ -60,7 +60,7 @@ class ImportarMensalidadesPlanilhaTest extends TestCase
 
         $this->assertCount(5, $linhas);
         $this->assertSame('exato', $porNome['JOSE RIBAMAR DA SILVA']['situacao']);
-        $this->assertSame('provavel', $porNome['WEDY A M']['situacao']);
+        $this->assertSame('provavel', $porNome['BELTRANO A T']['situacao']);
         $this->assertSame('varios', $porNome['MARIA HELENA']['situacao']);
         $this->assertCount(2, $porNome['MARIA HELENA']['candidatos']);
         $this->assertSame('provavel', $porNome['JOSE RIBAMAR SILVA-CE']['situacao']);

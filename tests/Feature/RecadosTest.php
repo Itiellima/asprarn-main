@@ -24,7 +24,7 @@ class RecadosTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        $this->pres = $this->u(['presidente'], 'Eduardo Canuto');
+        $this->pres = $this->u(['presidente'], 'Fulano Presidente');
     }
 
     private function u(array $perfis, string $nome): User
@@ -47,7 +47,7 @@ class RecadosTest extends TestCase
 
         $this->assertSame(1, app(RecadoService::class)->naoLidos($sec));
         $this->actingAs($sec)->get(route('dashboard'))->assertSee('Recados da equipe');
-        $this->actingAs($sec)->getJson(route('recados.lista', $c))->assertOk()->assertJsonPath('recados.0.autor', 'Eduardo Canuto')->assertJsonPath('recados.0.meu', false);
+        $this->actingAs($sec)->getJson(route('recados.lista', $c))->assertOk()->assertJsonPath('recados.0.autor', 'Fulano Presidente')->assertJsonPath('recados.0.meu', false);
         $this->assertSame(0, app(RecadoService::class)->naoLidos($sec));
         $msg = Mensagem::first();
         $this->actingAs($this->pres)->getJson(route('recados.lista', $c))->assertJsonPath('lido_pelo_outro', $msg->id);
@@ -134,6 +134,6 @@ class RecadosTest extends TestCase
         app(RecadoService::class)->enviar($this->pres, $c, 'oi');
         $this->actingAs($sec)->post(route('recados.silenciar', $c), ['silenciar' => 1])->assertSessionHas('success');
         $this->assertSame(0, app(RecadoService::class)->naoLidos($sec), 'Conversa silenciada não conta no aviso do painel');
-        $this->actingAs($sec)->get(route('recados.index', ['c' => $c->id]))->assertOk()->assertSee('Eduardo Canuto')->assertSee('rc-recados', false);
+        $this->actingAs($sec)->get(route('recados.index', ['c' => $c->id]))->assertOk()->assertSee('Fulano Presidente')->assertSee('rc-recados', false);
     }
 }

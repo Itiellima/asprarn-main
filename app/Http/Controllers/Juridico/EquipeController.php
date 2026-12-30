@@ -151,7 +151,7 @@ class EquipeController extends Controller
         return null;
     }
 
-    /** Guarda só os números (ex.: 18.314 -> 18314); com letra (1234-A) fica como está */
+    /** Guarda só os números (ex.: 12.345 -> 12345); com letra (1234-A) fica como está */
     private function oab(?string $oab): ?string
     {
         if ($oab !== null && preg_match('/^[\d.]+$/', $oab)) {

@@ -33,7 +33,7 @@ class ReuniaoPorVideoTest extends TestCase
     {
         parent::setUp();
         $this->seed(RoleSeeder::class);
-        $this->pres = $this->usuario(['presidente'], ['name' => 'Eduardo Canuto de Oliveira']);
+        $this->pres = $this->usuario(['presidente'], ['name' => 'Fulano Presidente de Souza']);
     }
 
     private function usuario(array $perfis, array $extra = []): User

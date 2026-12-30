@@ -42,6 +42,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'contador' => \App\Http\Middleware\AcessoContador::class,
+            // Confirmação de senha que guarda o que foi digitado no formulário (não perde os dados)
+            'password.confirm' => \App\Http\Middleware\ConfirmarSenhaGuardandoDados::class,
         ]);
 
         // O container só recebe tráfego pelo proxy do Easypanel: confia nele para
@@ -55,6 +57,8 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\ExigirDoisFatoresPresidente::class,
             // Tempo de uso do sistema por pessoa (relatório de acessos)
             \App\Http\Middleware\RegistrarAtividade::class,
+            // Depois de confirmar a senha, a tela volta com os campos preenchidos
+            \App\Http\Middleware\DevolverDadosDepoisDaSenha::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

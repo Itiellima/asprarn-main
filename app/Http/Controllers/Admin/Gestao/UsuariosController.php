@@ -282,7 +282,7 @@ class UsuariosController extends Controller
                 ->orWhereHas('contato', fn ($c) => $c->whereRaw('LOWER(email) = ?', [$email])))
             ->with('user')->first();
         if ($associado?->user) {
-            return back()->withInput()->with('error', "{$associado->nome} é associado e já tem acesso ({$associado->user->email}). Procure-o na lista abaixo e marque o perfil.");
+            return back()->withInput()->withErrors(['cpf' => "{$associado->nome} é associado e já tem acesso ({$associado->user->email}). Procure-o na lista abaixo e marque o perfil."]);
         }
 
         $usuario = DB::transaction(function () use ($dados, $email, $associado) {

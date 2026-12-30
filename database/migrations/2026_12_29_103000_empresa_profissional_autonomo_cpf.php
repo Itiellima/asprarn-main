@@ -12,7 +12,7 @@ return new class extends Migration
         if (!Schema::hasColumn('empresas', 'cpf')) {
             Schema::table('empresas', fn (Blueprint $t) => $t->string('cpf', 11)->nullable()->unique()->after('cnpj'));
         }
-        // Registro profissional (ex.: CRP 17/12345 da psicóloga, OAB/RN 18.314)
+        // Registro profissional (ex.: CRP 17/12345 da psicóloga, OAB/RN 12.345)
         if (!Schema::hasColumn('empresas', 'registro_conselho')) {
             Schema::table('empresas', function (Blueprint $t) {
                 $t->string('registro_conselho', 20)->nullable()->after('cpf');
