@@ -5,14 +5,16 @@ namespace App\Http\Controllers\Financeiro;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PlanoRequest;
 use App\Models\Plano;
+use Illuminate\Support\Facades\DB;
 
 class PlanosController extends Controller
 {
     public function index()
     {
         $planos = Plano::all();
+        $vinculados = DB::table('associado_plano')->selectRaw('plano_id, count(distinct associado_id) as total')->groupBy('plano_id')->pluck('total', 'plano_id');
 
-        return view('planos.index', compact('planos'));
+        return view('planos.index', compact('planos', 'vinculados'));
     }
 
     public function create()
@@ -58,6 +60,15 @@ class PlanosController extends Controller
     public function destroy($id)
     {
         $plano = Plano::findOrFail($id);
+
+        // Excluir o plano apagaria junto os vínculos dos associados, inclusive o histórico
+        $total = DB::table('associado_plano')->where('plano_id', $plano->id)->distinct()->count('associado_id');
+        if ($total > 0) {
+            return redirect()->route('planos.index')->with('error', "O plano {$plano->nome} não pode ser excluído: "
+                . ($total === 1 ? 'há 1 associado vinculado' : "há {$total} associados vinculados")
+                . ' (contando os planos já encerrados). Para mudar o valor ou os benefícios, use "Editar plano".');
+        }
+
         $plano->delete();
 
         return redirect()->route('planos.index')->with('success', 'Plano excluído com sucesso!');

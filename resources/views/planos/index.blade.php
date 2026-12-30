@@ -19,6 +19,7 @@
 
         <div class="content-flex row content-center items-center align-center m-3">
                 <a class="btn btn-primary" href="{{ route('planos.create') }}">Novo plano</a>
+                <a class="btn btn-outline-primary mt-2" href="{{ route('planos.associados.index') }}">Planos dos associados</a>
         </div>
 
         @include('planos.card-all-planos')

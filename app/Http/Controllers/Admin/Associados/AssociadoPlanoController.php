@@ -19,7 +19,7 @@ class AssociadoPlanoController extends Controller
 
     public function store(Request $r, int $id)
     {
-        $a = Associado::withoutGlobalScopes()->findOrFail($id);
+        $a = Associado::findOrFail($id); // quem é de uma regional só mexe nos associados dela
         $d = $r->validate(['plano_id' => 'required|exists:planos,id', 'data_inicio' => 'required|date', 'data_fim' => 'nullable|date|after_or_equal:data_inicio'],
             ['plano_id.required' => 'Escolha o plano.', 'data_fim.after_or_equal' => 'O fim tem que ser depois do início.']);
         $plano = Plano::findOrFail($d['plano_id']);
@@ -50,7 +50,7 @@ class AssociadoPlanoController extends Controller
 
     public function encerrar(Request $r, int $id, int $vinculo)
     {
-        $a = Associado::withoutGlobalScopes()->findOrFail($id);
+        $a = Associado::findOrFail($id); // quem é de uma regional só mexe nos associados dela
         $v = DB::table('associado_plano')->where('associado_id', $a->id)->where('id', $vinculo)->first();
         abort_unless($v, 404);
         // Plano que ainda não começou: é cancelado, sem ficar com o fim antes do início

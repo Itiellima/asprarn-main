@@ -45,6 +45,8 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro']
 
     //////////////////////////////// ********* PLANOS ********* \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\
     Route::get('/planos/index', [PlanosController::class, 'index'])->name('planos.index');
+    Route::get('/planos/associados', [\App\Http\Controllers\Financeiro\PlanosAssociadosController::class, 'index'])->name('planos.associados.index');
+    Route::get('/planos/associados/{id}', [\App\Http\Controllers\Financeiro\PlanosAssociadosController::class, 'show'])->whereNumber('id')->name('planos.associados.show');
     Route::get('/planos/create', [PlanosController::class, 'create'])->name('planos.create');
     Route::post('/planos/store', [PlanosController::class, 'store'])->name('planos.store');
     Route::delete('/planos/destroy/{id}', [PlanosController::class, 'destroy'])->name('planos.destroy');

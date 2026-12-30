@@ -104,4 +104,73 @@ class PlanosTest extends TestCase
             ->assertSee('value="50,00"', false)
             ->assertSee('Assessoria jurídica');
     }
+
+    private function associado(string $nome, ?int $regional = null): \App\Models\Associado
+    {
+        return \App\Models\Associado::forceCreate(['nome' => $nome, 'cpf' => (string) random_int(10000000000, 99999999999), 'regional_id' => $regional]);
+    }
+
+    public function test_nao_exclui_plano_com_associado_vinculado_nem_encerrado(): void
+    {
+        $plano = $this->plano();
+        $a = $this->associado('FULANO');
+        $a->planos()->attach($plano->id, ['data_inicio' => '2026-01-01', 'data_fim' => '2026-02-01', 'ativo' => false]);
+
+        $this->get('/planos/index')->assertOk()->assertSee('1 associado vinculado')->assertDontSee('Excluir Plano');
+        $this->delete("/planos/destroy/{$plano->id}")->assertRedirect(route('planos.index'))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'há 1 associado vinculado'));
+        $this->assertModelExists($plano);
+        $this->assertDatabaseCount('associado_plano', 1);
+
+        $a->planos()->detach();
+        $this->get('/planos/index')->assertSee('Excluir Plano');
+        $this->delete("/planos/destroy/{$plano->id}")->assertSessionHas('success');
+        $this->assertModelMissing($plano);
+    }
+
+    public function test_financeiro_vincula_e_encerra_o_plano_sem_abrir_o_cadastro(): void
+    {
+        $plano = $this->plano();
+        $a = $this->associado('FULANO DE TAL');
+        $this->associado('BELTRANO');
+
+        $this->get(route('planos.associados.index', ['busca' => 'fulano']))->assertOk()->assertSee('FULANO DE TAL')->assertDontSee('BELTRANO')->assertSee('Vincular plano');
+        $this->get(route('planos.associados.show', $a->id))->assertOk()->assertSee('Plano do associado');
+        $this->post(route('associado.plano.store', $a->id), ['plano_id' => $plano->id, 'data_inicio' => now()->toDateString()])->assertSessionHas('success');
+        $this->assertSame($plano->id, $a->fresh()->planoAtual()?->id);
+        $this->get(route('planos.associados.index'))->assertSee('Ver ou trocar');
+        $this->post(route('associado.plano.encerrar', [$a->id, \Illuminate\Support\Facades\DB::table('associado_plano')->value('id')]))->assertSessionHas('success');
+        $this->assertNull($a->fresh()->planoAtual());
+
+        // O restante do cadastro continua fechado para o Financeiro
+        $this->get(route('associado.edit', $a->id))->assertRedirect(route('index'));
+    }
+
+    public function test_quem_e_de_uma_regional_so_vincula_plano_aos_associados_dela(): void
+    {
+        $plano = $this->plano();
+        $minha = \App\Models\Regional::forceCreate(['nome' => 'Regional Teste A']);
+        $outra = \App\Models\Regional::forceCreate(['nome' => 'Regional Teste B']);
+        $daMinha = $this->associado('DA MINHA', $minha->id);
+        $daOutra = $this->associado('DA OUTRA', $outra->id);
+
+        foreach (['financeiro', 'moderador'] as $perfil) {
+            $u = User::factory()->create();
+            $u->forceFill(['regional_id' => $minha->id])->save();
+            $u->assignRole($perfil);
+            $dados = ['plano_id' => $plano->id, 'data_inicio' => now()->toDateString()];
+            $this->actingAs($u)->post(route('associado.plano.store', $daOutra->id), $dados)->assertNotFound();
+            $this->actingAs($u)->post(route('associado.plano.store', $daMinha->id), $dados)->assertSessionHas('success');
+        }
+        $this->assertNull(\App\Models\Associado::withoutGlobalScopes()->find($daOutra->id)->planoAtual());
+    }
+
+    public function test_associado_nao_vincula_plano(): void
+    {
+        $a = $this->associado('FULANO');
+        $u = User::factory()->create(['associado_id' => $a->id]);
+        $u->assignRole('associado');
+        $this->actingAs($u)->post(route('associado.plano.store', $a->id), ['plano_id' => $this->plano()->id, 'data_inicio' => now()->toDateString()])->assertRedirect(route('index'));
+        $this->assertDatabaseCount('associado_plano', 0);
+    }
 }
