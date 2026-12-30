@@ -149,12 +149,12 @@ class FolhaConsignacaoService
         $mensalidades = $itens->filter(fn ($i) => $this->tipoPagamento($i->especie) === 'mensalidade');
         $valorPadrao = $mensalidades->countBy(fn ($i) => (string) $i->valor)->sortDesc()->keys()->first();
 
-        // O valor da mensalidade depende da categoria do associado: compara com o plano ativo de cada um
-        $precoPlano = DB::table('associado_plano')
+        // O valor da mensalidade depende da categoria do associado: compara com o plano em vigor de cada um
+        $precoPlano = \App\Models\Plano::vinculosEmVigor()
             ->join('planos', 'planos.id', '=', 'associado_plano.plano_id')
             ->whereIn('associado_plano.associado_id', $itens->pluck('associado_id')->filter()->unique())
-            ->where('associado_plano.ativo', true)
             ->where('planos.preco', '>', 0)
+            ->orderBy('associado_plano.data_inicio')
             ->pluck('planos.preco', 'associado_plano.associado_id');
 
         $porCpf = $mensalidades->groupBy('cpf')->map(fn ($g) => [

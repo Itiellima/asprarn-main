@@ -26,9 +26,19 @@ class AssociadoPlanoController extends Controller
         $inicio = Carbon::parse($d['data_inicio']);
 
         DB::transaction(function () use ($a, $plano, $inicio, $d) {
-            // Um plano por vez: o anterior termina na véspera do novo
-            DB::table('associado_plano')->where('associado_id', $a->id)->where('ativo', true)
-                ->update(['ativo' => false, 'data_fim' => $inicio->copy()->subDay()->toDateString(), 'updated_at' => now()]);
+            // Um plano por vez: o anterior vale até a véspera do novo (só mexe nos que se sobrepõem ao novo período)
+            $vespera = $inicio->copy()->subDay()->toDateString();
+            $sobrepostos = DB::table('associado_plano')->where('associado_id', $a->id)->where('ativo', true)
+                ->where(fn ($q) => $q->whereNull('data_fim')->orWhere('data_fim', '>=', $inicio->toDateString()))
+                ->when($d['data_fim'] ?? null, fn ($q, $fim) => $q->where('data_inicio', '<=', $fim))
+                ->lockForUpdate()->get();
+            foreach ($sobrepostos as $v) {
+                $comeco = Carbon::parse($v->data_inicio)->toDateString();
+                // Começa no mesmo dia ou depois do novo: foi substituído, e o fim nunca fica antes do início
+                $fim = max($comeco, $vespera);
+                DB::table('associado_plano')->where('id', $v->id)->update(['data_fim' => $fim,
+                    'ativo' => $comeco <= $vespera && $fim >= now()->toDateString(), 'updated_at' => now()]);
+            }
             DB::table('associado_plano')->insert(['associado_id' => $a->id, 'plano_id' => $plano->id, 'data_inicio' => $inicio->toDateString(),
                 'data_fim' => $d['data_fim'] ?? null, 'ativo' => true, 'created_at' => now(), 'updated_at' => now()]);
         });
@@ -43,7 +53,9 @@ class AssociadoPlanoController extends Controller
         $a = Associado::withoutGlobalScopes()->findOrFail($id);
         $v = DB::table('associado_plano')->where('associado_id', $a->id)->where('id', $vinculo)->first();
         abort_unless($v, 404);
-        DB::table('associado_plano')->where('id', $v->id)->update(['ativo' => false, 'data_fim' => now()->toDateString(), 'updated_at' => now()]);
+        // Plano que ainda não começou: é cancelado, sem ficar com o fim antes do início
+        $fim = max(Carbon::parse($v->data_inicio)->toDateString(), now()->toDateString());
+        DB::table('associado_plano')->where('id', $v->id)->update(['ativo' => false, 'data_fim' => $fim, 'updated_at' => now()]);
         $nome = Plano::whereKey($v->plano_id)->value('nome');
         $this->auditoria->registrar('associado_plano', ['recurso_tipo' => 'Associado', 'recurso_id' => $a->id,
             'recurso_descricao' => "Plano {$nome} de {$a->nome} encerrado em " . now()->format('d/m/Y')]);

@@ -40,8 +40,7 @@ class ConvenioService
             return 'Sua categoria de associado não inclui este serviço.';
         }
         if (!empty($s->planos)) {
-            $temPlano = DB::table('associado_plano')->where('associado_id', $a->id)->whereIn('plano_id', $s->planos)
-                ->where(fn ($q) => $q->whereNull('ativo')->orWhere('ativo', true))->where(fn ($q) => $q->whereNull('data_fim')->orWhere('data_fim', '>=', now()->toDateString()))->exists();
+            $temPlano = \App\Models\Plano::vinculosEmVigor()->where('associado_id', $a->id)->whereIn('plano_id', $s->planos)->exists();
             if (!$temPlano) {
                 return 'Este serviço faz parte de um plano que você não tem.';
             }

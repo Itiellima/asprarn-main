@@ -135,9 +135,77 @@ class AreaAssociadoConveniosTest extends TestCase
         $this->actingAs($this->ua)->get(route('minha-area.convenios'))->assertDontSee('Este serviço faz parte de um plano que você não tem.');
         $this->actingAs($this->ua)->get(route('associado.informacoes', $this->a->id))->assertOk()->assertSee('Plano Família')->assertSee('Categoria');
 
-        // Encerrar hoje: o plano deixa de valer amanhã (fim = hoje)
+        // Encerrar hoje: deixa de valer na hora
         $v = \Illuminate\Support\Facades\DB::table('associado_plano')->where('associado_id', $this->a->id)->value('id');
         $this->actingAs($sec)->post(route('associado.plano.encerrar', [$this->a->id, $v]))->assertSessionHas('success');
         $this->assertNull($this->a->fresh()->planoAtual());
+    }
+
+    /** Cria dois planos, um serviço só do segundo e devolve [básico, família, função que grava pela tela] */
+    private function doisPlanos(): array
+    {
+        $basico = \App\Models\Plano::forceCreate(['nome' => 'Plano Básico', 'preco' => 20, 'ativo' => true]);
+        $familia = \App\Models\Plano::forceCreate(['nome' => 'Plano Família', 'preco' => 30, 'ativo' => true]);
+        ConvenioServico::create(['empresa_id' => $this->clinica->id, 'nome' => 'Consulta psicológica', 'planos' => [$familia->id], 'validade_dias' => 30, 'ativo' => true, 'exige_em_dia' => false]);
+        $sec = User::factory()->create();
+        $sec->assignRole('moderador');
+        $salvar = fn ($plano, $inicio, $fim = null) => $this->actingAs($sec)->post(route('associado.plano.store', $this->a->id),
+            ['plano_id' => $plano->id, 'data_inicio' => $inicio->toDateString(), 'data_fim' => $fim?->toDateString()])->assertSessionHas('success');
+
+        return [$basico, $familia, $salvar, $sec];
+    }
+
+    private function vinculo($plano): object
+    {
+        return \Illuminate\Support\Facades\DB::table('associado_plano')->where('associado_id', $this->a->id)->where('plano_id', $plano->id)->first();
+    }
+
+    public function test_troca_de_plano_com_data_futura_mantem_o_atual_ate_a_vespera(): void
+    {
+        $naoTem = 'Este serviço faz parte de um plano que você não tem.';
+        [$basico, $familia, $salvar, $sec] = $this->doisPlanos();
+        $salvar($basico, now()->subMonth());
+        $inicio = now()->addDays(10);
+        $salvar($familia, $inicio);
+
+        $this->assertSame('Plano Básico', $this->a->fresh()->planoAtual()?->nome);
+        $this->assertSame($inicio->copy()->subDay()->toDateString(), $this->vinculo($basico)->data_fim);
+        $this->actingAs($this->ua)->get(route('minha-area.convenios'))->assertSee($naoTem);
+        $this->actingAs($sec)->get(route('associado.edit', $this->a->id))->assertSee('ainda vai começar');
+
+        $this->travelTo($inicio->copy()->subDay()->setTime(12, 0));
+        $this->assertSame('Plano Básico', $this->a->fresh()->planoAtual()?->nome);
+        $this->travelTo($inicio->copy()->setTime(12, 0));
+        $this->assertSame('Plano Família', $this->a->fresh()->planoAtual()?->nome);
+        $this->actingAs($this->ua)->get(route('minha-area.convenios'))->assertDontSee($naoTem);
+    }
+
+    public function test_plano_com_inicio_anterior_ao_atual_nao_deixa_fim_antes_do_inicio(): void
+    {
+        [$basico, $familia, $salvar] = $this->doisPlanos();
+        $salvar($basico, now()->subDays(5));
+        $salvar($familia, now()->subDays(20));
+
+        $this->assertSame('Plano Família', $this->a->fresh()->planoAtual()?->nome);
+        $v = $this->vinculo($basico);
+        $this->assertFalse((bool) $v->ativo);
+        $this->assertSame($v->data_inicio, $v->data_fim);
+    }
+
+    public function test_registrar_plano_ja_terminado_nao_derruba_o_atual_e_cancelar_futuro_nao_inverte_datas(): void
+    {
+        [$basico, $familia, $salvar, $sec] = $this->doisPlanos();
+        $salvar($basico, now()->subDays(5));
+        $salvar($familia, now()->subDays(60), now()->subDays(30));
+        $this->assertSame('Plano Básico', $this->a->fresh()->planoAtual()?->nome);
+        $this->assertNull($this->vinculo($basico)->data_fim);
+
+        \Illuminate\Support\Facades\DB::table('associado_plano')->where('plano_id', $familia->id)->delete();
+        $salvar($familia, now()->addDays(10));
+        $v = $this->vinculo($familia);
+        $this->actingAs($sec)->post(route('associado.plano.encerrar', [$this->a->id, $v->id]))->assertSessionHas('success');
+        $v = $this->vinculo($familia);
+        $this->assertFalse((bool) $v->ativo);
+        $this->assertSame($v->data_inicio, $v->data_fim);
     }
 }

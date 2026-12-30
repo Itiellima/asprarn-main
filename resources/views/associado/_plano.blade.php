@@ -20,7 +20,7 @@
                 <div class="col-md-3"><label class="form-label small mb-0">Início</label><input type="date" name="data_inicio" value="{{ now()->toDateString() }}" class="form-control form-control-sm" required></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Fim (opcional)</label><input type="date" name="data_fim" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Salvar plano</button></div>
-                <div class="col-12 form-text">Um plano por vez: ao escolher outro, o anterior termina na véspera. Fica registrado na auditoria.</div>
+                <div class="col-12 form-text">Um plano por vez: ao escolher outro, o anterior vale até a véspera do início do novo. Fica registrado na auditoria.</div>
             </form>
         @endif
         @if ($historico->isNotEmpty())
@@ -28,13 +28,13 @@
                 <thead class="table-light"><tr><th>Plano</th><th>Início</th><th>Fim</th><th>Situação</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($historico as $h)
-                    @php $vale = $h->ativo && (!$h->data_fim || $h->data_fim >= now()->toDateString()); @endphp
+                    @php $vale = $h->ativo && (!$h->data_fim || $h->data_fim >= now()->toDateString()); $futuro = $vale && $h->data_inicio > now()->toDateString(); @endphp
                     <tr>
                         <td>{{ $h->nome }}</td>
                         <td>{{ $h->data_inicio ? \Illuminate\Support\Carbon::parse($h->data_inicio)->format('d/m/Y') : '—' }}</td>
                         <td>{{ $h->data_fim ? \Illuminate\Support\Carbon::parse($h->data_fim)->format('d/m/Y') : '—' }}</td>
-                        <td>@if ($vale)<span class="badge bg-success">em vigor</span>@else<span class="badge bg-secondary">encerrado</span>@endif</td>
-                        <td class="text-end">@if ($vale)<form method="POST" action="{{ route('associado.plano.encerrar', [$associado->id, $h->id]) }}" onsubmit="return confirm('Encerrar o plano {{ addslashes($h->nome) }} hoje?')">@csrf<button class="btn btn-link btn-sm text-danger p-0">encerrar hoje</button></form>@endif</td>
+                        <td>@if ($futuro)<span class="badge bg-info text-dark">ainda vai começar</span>@elseif ($vale)<span class="badge bg-success">em vigor</span>@else<span class="badge bg-secondary">encerrado</span>@endif</td>
+                        <td class="text-end">@if ($vale)<form method="POST" action="{{ route('associado.plano.encerrar', [$associado->id, $h->id]) }}" onsubmit="return confirm('{{ $futuro ? 'Cancelar' : 'Encerrar hoje' }} o plano {{ addslashes($h->nome) }}?')">@csrf<button class="btn btn-link btn-sm text-danger p-0">{{ $futuro ? 'cancelar' : 'encerrar hoje' }}</button></form>@endif</td>
                     </tr>
                 @endforeach
                 </tbody>

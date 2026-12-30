@@ -143,6 +143,23 @@ class FolhaConsignacaoTest extends TestCase
         $this->assertNotContains('Desfiliado Descontado', $c['fora_da_folha']->pluck('nome')->all());
     }
 
+    public function test_conferencia_so_usa_o_plano_em_vigor(): void
+    {
+        $servico = app(\App\Services\Consignacao\FolhaConsignacaoService::class);
+        $novo = \App\Models\Plano::create(['nome' => 'Plano novo', 'preco' => 112.85, 'ativo' => true]);
+        $atual = \App\Models\Plano::create(['nome' => 'Plano atual', 'preco' => 86.30, 'ativo' => true]);
+        $vencido = $this->associado('Plano Vencido', '39053344705');
+        $vencido->planos()->attach($novo->id, ['data_inicio' => now()->subYear()->toDateString(), 'data_fim' => now()->subDay()->toDateString(), 'ativo' => true]);
+        $troca = $this->associado('Vai Trocar', '04281153007');
+        $troca->planos()->attach($atual->id, ['data_inicio' => now()->subYear()->toDateString(), 'data_fim' => now()->addDays(9)->toDateString(), 'ativo' => true]);
+        $troca->planos()->attach($novo->id, ['data_inicio' => now()->addDays(10)->toDateString(), 'ativo' => true]);
+
+        $this->importar([['PLANO VENCIDO', '39053344705', 86.3], ['VAI TROCAR', '04281153007', 86.3]]);
+        $c = $servico->conciliacao(FolhaConsignacao::latest('id')->firstOrFail());
+
+        $this->assertCount(0, $c['valor_diferente'], 'Nem o plano vencido nem o que ainda vai começar contam');
+    }
+
     public function test_confirmar_gera_pagamentos_e_lanca_no_financeiro(): void
     {
         $fulano = $this->associado('Fulano', '04281153007');
