@@ -26,6 +26,7 @@
         <div class="card-header"><strong>Importar planilha de lançamentos (Excel ou CSV)</strong></div>
         <div class="card-body small">
             <p class="mb-2">Colunas obrigatórias: <strong>data</strong>, <strong>descrição</strong>, <strong>valor</strong>. Opcionais: tipo (receita/despesa – sem ela, valor negativo é despesa), categoria, conta, situação (pago/pendente), vencimento. Para o extrato do banco, use <a href="{{ route('financeiro.ofx.index') }}">Importar extrato (OFX)</a>.</p>
+            <p class="mb-2"><a href="{{ route('financeiro.importar-planilha.modelo') }}" class="btn btn-sm btn-outline-success"><i class="bi bi-file-earmark-excel"></i> Baixar modelo (.xlsx)</a> <span class="text-muted">Com as colunas prontas, um exemplo e as categorias e contas para escolher.</span></p>
             <form method="POST" action="{{ route('financeiro.importar-planilha.ler') }}" enctype="multipart/form-data" class="d-flex gap-2">@csrf
                 <input type="file" name="arquivo" accept=".xlsx,.csv" class="form-control form-control-sm" required>
                 <button class="btn btn-sm btn-primary text-nowrap">Ler planilha</button>

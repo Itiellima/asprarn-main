@@ -82,6 +82,13 @@ class ExportarImportarController extends Controller
 
     // ---------- Importar planilha de lançamentos (Excel/CSV) ----------
 
+    /** Modelo em Excel, com as categorias e contas do sistema para escolher */
+    public function modeloPlanilha(\App\Services\Financeiro\ModeloPlanilhaLancamentos $modelo)
+    {
+        return response($modelo->gerar(), 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="ASPRA_modelo_importar_lancamentos.xlsx"']);
+    }
+
     public function lerPlanilha(Request $request)
     {
         $request->validate(['arquivo' => ['required', 'file', 'max:10240']]);

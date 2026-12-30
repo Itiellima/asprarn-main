@@ -107,6 +107,36 @@ class ImportarLancamentosTest extends TestCase
         $this->assertSame(3, $p['ignoradas'][0]['linha']);
     }
 
+    public function test_modelo_para_baixar_vem_vazio_com_as_colunas_e_listas(): void
+    {
+        $this->get(route('financeiro.exportar.index'))->assertOk()->assertSee('Baixar modelo');
+        $r = $this->get(route('financeiro.importar-planilha.modelo'))->assertOk();
+        $this->assertStringContainsString('ASPRA_modelo_importar_lancamentos.xlsx', $r->headers->get('Content-Disposition'));
+
+        $tmp = tempnam(sys_get_temp_dir(), 'm');
+        file_put_contents($tmp, $r->getContent());
+        $zip = new \ZipArchive();
+        $zip->open($tmp);
+        $aba = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $listas = $zip->getFromName('xl/worksheets/sheet4.xml');
+        foreach (range(1, 4) as $n) {
+            $this->assertNotFalse(simplexml_load_string($zip->getFromName("xl/worksheets/sheet{$n}.xml")));
+        }
+        $zip->close();
+        @unlink($tmp);
+        $this->assertSame(4, substr_count($aba, '<dataValidation '));
+        $this->assertStringContainsString('Banco São João', $listas);
+        $this->assertStringContainsString('Tarifas Bancárias', $listas);
+
+        // Enviado sem preencher: o exemplo não é importado
+        $this->post(route('financeiro.importar-planilha.ler'), ['arquivo' => UploadedFile::fake()->createWithContent('m.xlsx', $r->getContent())])
+            ->assertSessionHas('error', 'Nenhuma linha com data e valor válidos.');
+
+        $moderador = User::factory()->create();
+        $moderador->assignRole('moderador');
+        $this->actingAs($moderador)->get(route('financeiro.importar-planilha.modelo'))->assertRedirect(route('index'));
+    }
+
     public function test_planilha_grande_demais_pede_para_dividir(): void
     {
         $csv = "Data;Descrição;Valor\n" . str_repeat("06/11/2026;X;-1,00\n", 801);

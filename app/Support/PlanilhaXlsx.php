@@ -11,7 +11,10 @@ use ZipArchive;
  */
 class PlanilhaXlsx
 {
-    /** @param array<string, array{0: string[], 1: array<int, array<int, mixed>>}> $abas  nome => [cabeçalho, linhas] */
+    /**
+     * @param array<string, array{0: string[], 1: array<int, array<int, mixed>>, 2?: array}> $abas  nome => [cabeçalho, linhas, opções]
+     *   opções: 'larguras' => [largura de cada coluna]; 'listas' => ['D' => ['formula' => '"a,b"', 'livre' => bool]] (lista para escolher; livre = aceita outro valor)
+     */
     public function gerar(array $abas): string
     {
         $tmp = tempnam(sys_get_temp_dir(), 'xlsx');
@@ -21,13 +24,14 @@ class PlanilhaXlsx
         }
         $n = 0;
         $sheets = $rels = $overrides = '';
-        foreach ($abas as $nome => [$cabecalho, $linhas]) {
+        foreach ($abas as $nome => $aba) {
+            [$cabecalho, $linhas] = $aba;
             $n++;
             $nomeAba = mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', ' ', (string) $nome), 0, 31) ?: "Aba {$n}";
             $sheets .= '<sheet name="' . $this->x($nomeAba) . '" sheetId="' . $n . '" r:id="rId' . $n . '"/>';
             $rels .= '<Relationship Id="rId' . $n . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $n . '.xml"/>';
             $overrides .= '<Override PartName="/xl/worksheets/sheet' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
-            $zip->addFromString("xl/worksheets/sheet{$n}.xml", $this->aba($cabecalho, $linhas));
+            $zip->addFromString("xl/worksheets/sheet{$n}.xml", $this->aba($cabecalho, $linhas, $aba[2] ?? []));
         }
         $rels .= '<Relationship Id="rId' . ($n + 1) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
 
@@ -44,16 +48,34 @@ class PlanilhaXlsx
         return $conteudo;
     }
 
-    private function aba(array $cabecalho, array $linhas): string
+    private function aba(array $cabecalho, array $linhas, array $opcoes = []): string
     {
-        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetData>';
+        $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+        if (!empty($opcoes['larguras'])) {
+            $xml .= '<cols>';
+            foreach (array_values($opcoes['larguras']) as $i => $largura) {
+                $xml .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . (float) $largura . '" customWidth="1"/>';
+            }
+            $xml .= '</cols>';
+        }
+        $xml .= '<sheetData>';
         $xml .= $this->linha(1, $cabecalho, true);
         $r = 1;
         foreach ($linhas as $l) {
             $xml .= $this->linha(++$r, array_values($l), false);
         }
 
-        return $xml . '</sheetData></worksheet>';
+        $xml .= '</sheetData>';
+        if (!empty($opcoes['listas'])) {
+            $xml .= '<dataValidations count="' . count($opcoes['listas']) . '">';
+            foreach ($opcoes['listas'] as $coluna => $lista) {
+                $xml .= '<dataValidation type="list" allowBlank="1" showErrorMessage="1"' . ($lista['livre'] ? ' errorStyle="warning"' : '')
+                    . " sqref=\"{$coluna}2:{$coluna}1000\"><formula1>" . $this->x($lista['formula']) . '</formula1></dataValidation>';
+            }
+            $xml .= '</dataValidations>';
+        }
+
+        return $xml . '</worksheet>';
     }
 
     private function linha(int $r, array $valores, bool $cabecalho): string

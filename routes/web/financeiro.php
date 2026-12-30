@@ -129,6 +129,7 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|financeiro']
     // ---------- EXPORTAR / IMPORTAR (contador) E EXTRATO OFX ----------
     Route::get('/financeiro/exportar', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'index'])->name('financeiro.exportar.index');
     Route::get('/financeiro/exportar/{formato}', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'exportar'])->name('financeiro.exportar.baixar');
+    Route::get('/financeiro/importar-planilha/modelo', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'modeloPlanilha'])->name('financeiro.importar-planilha.modelo');
     Route::post('/financeiro/importar-planilha', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'lerPlanilha'])->name('financeiro.importar-planilha.ler');
     Route::post('/financeiro/importar-planilha/gravar', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'gravarPlanilha'])->name('financeiro.importar-planilha.gravar');
     Route::get('/financeiro/extrato-ofx', [\App\Http\Controllers\Financeiro\ExportarImportarController::class, 'ofx'])->name('financeiro.ofx.index');
