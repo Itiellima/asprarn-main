@@ -86,25 +86,26 @@ class ExportarImportarController extends Controller
     {
         $request->validate(['arquivo' => ['required', 'file', 'max:10240']]);
         try {
-            $linhas = $this->importacao->lerPlanilha($request->file('arquivo')->getRealPath(), $request->file('arquivo')->getClientOriginalName());
+            $previa = $this->importacao->lerPlanilha($request->file('arquivo')->getRealPath(), $request->file('arquivo')->getClientOriginalName());
         } catch (DomainException|RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
         $chave = 'previa_planilha_' . $request->user()->id . '_' . uniqid();
-        Cache::put($chave, $linhas, now()->addHour());
+        Cache::put($chave, $previa, now()->addHour());
 
         return redirect()->route('financeiro.exportar.index')->with('previa_planilha', $chave)->withFragment('importar');
     }
 
     public function gravarPlanilha(Request $request)
     {
-        $d = $request->validate(['chave' => ['required', 'string', 'starts_with:previa_planilha_' . $request->user()->id . '_'], 'linhas' => ['array'], 'linhas.*' => ['string']]);
-        $linhas = Cache::pull($d['chave']);
-        if (!$linhas) {
+        $d = $request->validate(['chave' => ['required', 'string', 'starts_with:previa_planilha_' . $request->user()->id . '_'], 'linhas' => ['array'], 'linhas.*' => ['string'],
+            'conta_padrao' => ['nullable', 'integer', 'exists:financeiro_contas_bancarias,id']]);
+        $previa = Cache::pull($d['chave']);
+        if (!isset($previa['linhas'])) {
             return redirect()->route('financeiro.exportar.index')->with('error', 'A prévia expirou. Envie a planilha de novo.');
         }
         try {
-            $n = $this->importacao->gravarPlanilha($request->user(), $linhas, $d['linhas'] ?? []);
+            $n = $this->importacao->gravarPlanilha($request->user(), $previa['linhas'], $d['linhas'] ?? [], isset($d['conta_padrao']) ? (int) $d['conta_padrao'] : null);
         } catch (DomainException $e) {
             return redirect()->route('financeiro.exportar.index')->with('error', $e->getMessage());
         }

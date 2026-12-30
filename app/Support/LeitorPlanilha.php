@@ -19,9 +19,10 @@ class LeitorPlanilha
 {
     /**
      * @param  string[]  $colunasObrigatorias  colunas que identificam o cabeçalho (já normalizadas)
+     * @param  bool  $comNumero  inclui em cada registro '_linha', o número da linha como aparece no Excel
      * @return array<int, array<string, mixed>>
      */
-    public function ler(string $caminho, string $nomeOriginal, array $colunasObrigatorias): array
+    public function ler(string $caminho, string $nomeOriginal, array $colunasObrigatorias, bool $comNumero = false): array
     {
         $extensao = strtolower(pathinfo($nomeOriginal, PATHINFO_EXTENSION));
 
@@ -32,7 +33,7 @@ class LeitorPlanilha
         };
 
         foreach ($abas as $linhas) {
-            $resultado = $this->comCabecalho($linhas, $colunasObrigatorias);
+            $resultado = $this->comCabecalho($linhas, $colunasObrigatorias, $comNumero);
             if ($resultado !== null) {
                 return $resultado;
             }
@@ -52,9 +53,11 @@ class LeitorPlanilha
         return gmdate('Y-m-d', (int) round(($serial - 25569) * 86400));
     }
 
-    private function comCabecalho(array $linhas, array $obrigatorias): ?array
+    /** As chaves de $linhas são o número da linha no arquivo, começando em 0 (o Excel pula as linhas vazias) */
+    private function comCabecalho(array $linhas, array $obrigatorias, bool $comNumero): ?array
     {
-        foreach ($linhas as $i => $linha) {
+        foreach (array_keys($linhas) as $i => $chave) {
+            $linha = $linhas[$chave];
             $colunas = array_map([self::class, 'normalizarColuna'], $linha);
 
             if (array_diff($obrigatorias, $colunas) !== []) {
@@ -65,11 +68,11 @@ class LeitorPlanilha
             }
 
             $dados = [];
-            foreach (array_slice($linhas, $i + 1) as $valores) {
+            foreach (array_slice($linhas, $i + 1, null, true) as $numero => $valores) {
                 if (!array_filter($valores, fn ($v) => trim((string) $v) !== '')) {
                     continue;
                 }
-                $registro = [];
+                $registro = $comNumero ? ['_linha' => $numero + 1] : [];
                 foreach ($colunas as $pos => $coluna) {
                     if ($coluna !== '') {
                         $registro[$coluna] = isset($valores[$pos]) ? (is_string($valores[$pos]) ? trim($valores[$pos]) : $valores[$pos]) : null;
@@ -184,7 +187,8 @@ class LeitorPlanilha
 
             if ($linha) {
                 $max = max(array_keys($linha));
-                $linhas[] = array_replace(array_fill(0, $max + 1, null), $linha);
+                $numero = (int) $row['r'] > 0 ? (int) $row['r'] - 1 : count($linhas);
+                $linhas[$numero] = array_replace(array_fill(0, $max + 1, null), $linha);
             }
         }
 
