@@ -191,6 +191,40 @@ class VideoETransmissoesTest extends TestCase
         $this->actingAs($adv)->post(route('video.pedaco', $s), ['pedaco' => UploadedFile::fake()->create('p.webm', 10)])->assertStatus(409);
     }
 
+    public function test_chamada_da_equipe_toca_na_tela_do_associado_enquanto_o_atendente_espera(): void
+    {
+        Queue::fake();
+        $u = $this->associado('SD CHAMADO', '52998224725');
+        $outro = $this->associado('CB VIZINHO', '11144477735');
+        $adv = $this->advogado();
+        $this->actingAs($u)->get(route('minha-area.video'))->assertOk()->assertSee('id="aviso-chamada"', false)->assertDontSee('id="aviso-chamada-fila"', false);
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertOk()->assertExactJson(['chamadas' => []]);
+
+        $this->actingAs($adv)->post(route('video.convidar'), ['cpf' => '52998224725', 'area' => 'juridico', 'assunto' => 'audiência']);
+        $s = Sala::firstOrFail();
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => [
+            ['codigo' => $s->codigo, 'nome' => 'Dra. Advogada', 'setor' => 'Jurídico', 'assunto' => 'audiência']]]);
+        $this->actingAs($outro)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => []]);
+        $this->actingAs($adv)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => []]); // quem chamou não ouve a própria chamada
+
+        // Continua tocando com o atendente na sala; para quando ele sai da página e volta se ele voltar
+        $this->travel(5)->minutes();
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertJsonCount(0, 'chamadas');
+        $this->actingAs($adv)->getJson(route('video.estado', $s))->assertJson(['status' => 'chamando']);
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertJsonCount(1, 'chamadas');
+        $s->update(['user_id' => null]); // conta criada depois da chamada: vale a ficha
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertJsonCount(1, 'chamadas');
+
+        $this->actingAs($u)->get(route('video.sala', $s))->assertOk()->assertDontSee('id="aviso-chamada"', false);
+        $this->actingAs($u)->getJson(route('video.estado', $s))->assertJson(['status' => 'em_andamento']);
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertJsonCount(0, 'chamadas');
+
+        // Quem é da equipe e também associado recebe as duas coisas
+        $adv->forceFill(['associado_id' => $outro->associado_id])->save();
+        $this->actingAs($adv)->get(route('video.painel'))->assertOk()->assertSee('id="aviso-chamada-fila"', false)
+            ->assertSee(json_encode(route('video.para-mim')), false)->assertSee(json_encode(route('video.fila')), false);
+    }
+
     public function test_transmissao_para_associados_registra_presenca_e_aberta_tem_pagina_publica(): void
     {
         Queue::fake();

@@ -126,7 +126,9 @@ class AvisoService
         // Notificação no celular (app instalado ou navegador): não depende do n8n
         if (in_array('app', $canais, true) && !$n->app_em) {
             $quem = \App\Models\User::where('associado_id', $a->id)->first();
-            if ($quem && app(\App\Services\App\NotificacaoCelular::class)->enviar($quem, $n->titulo, trim(strip_tags((string) $n->mensagem)), $n->link) > 0) {
+            // Chamada por vídeo chega na hora, mesmo com o celular em repouso; vale enquanto a sala aceita a entrada
+            $urgente = $n->titulo === \App\Services\Video\VideoService::TITULO_CHAMADA ? \App\Services\Video\EncerramentoAutomatico::HORAS_CHAMANDO * 3600 : null;
+            if ($quem && app(\App\Services\App\NotificacaoCelular::class)->enviar($quem, $n->titulo, trim(strip_tags((string) $n->mensagem)), $n->link, $urgente) > 0) {
                 $n->forceFill(['app_em' => now()])->saveQuietly();
             }
         }

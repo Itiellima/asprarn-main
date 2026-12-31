@@ -186,7 +186,7 @@
         $('v-chamada').classList.toggle('d-none', espera || !['em_andamento', 'chamando'].includes(e.status));
         $('v-sem-plantonista').classList.toggle('d-none', !e.aviso_plantao); $('v-sem-plantonista').textContent = e.aviso_plantao || '';
         if (espera) $('v-na-frente').innerHTML = e.na_frente === 0 && e.aviso_plantao ? 'Você é o(a) primeiro(a) da fila.' : e.na_frente === 0 ? '<b>Você é o(a) próximo(a)!</b> Aguarde, já vamos atender.' : 'Há <b>' + e.na_frente + '</b> pessoa' + (e.na_frente > 1 ? 's' : '') + ' na sua frente no setor ' + e.setor + '.';
-        if (ATD && e.status === 'chamando') aviso('Aguardando o associado entrar…');
+        if (ATD && e.status === 'chamando') aviso('Chamando o associado… Deixe esta página aberta: a chamada toca para ele enquanto você estiver aqui.');
         $('v-ausente').classList.toggle('d-none', !e.outro_ausente || conectado);
         $('v-tempo').textContent = e.duracao ? e.duracao : '';
         const grav = ['aceita', 'gravando'].includes(e.gravacao);

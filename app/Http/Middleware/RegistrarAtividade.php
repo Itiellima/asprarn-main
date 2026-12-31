@@ -19,7 +19,8 @@ class RegistrarAtividade
 
         $user = $request->user();
 
-        if (!$user || !$request->hasSession()) {
+        // A página perguntando sozinha se há chamada não é uso do sistema
+        if (!$user || !$request->hasSession() || $request->routeIs('video.para-mim')) {
             return $response;
         }
 

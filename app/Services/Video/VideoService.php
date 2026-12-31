@@ -31,6 +31,11 @@ class VideoService
     /** SeaweedFS (privado): o disco do contêiner se perde a cada deploy */
     public const DISCO = 'documentos';
 
+    /** A chamada da equipe toca na tela do associado enquanto quem chamou está na sala (aba em segundo plano só dá sinal 1 vez por minuto) */
+    public const SEGUNDOS_TOCANDO = 75;
+
+    public const TITULO_CHAMADA = 'Videoatendimento: a ASPRA está chamando você';
+
     public const LIMITE_GRAVACAO_BYTES = 600 * 1024 * 1024;
 
     public function __construct(private AuditoriaService $auditoria) {}
@@ -144,12 +149,23 @@ class VideoService
             'atendente_id' => $u->id, 'convidado_por' => $u->id, 'assunto' => $assunto ? mb_substr($assunto, 0, 300) : null,
             'status' => 'chamando', 'entrou_espera_em' => now(),
         ]);
-        Notificacao::create(['associado_id' => $a->id, 'titulo' => 'Videoatendimento: a ASPRA está chamando você',
+        Notificacao::create(['associado_id' => $a->id, 'titulo' => self::TITULO_CHAMADA,
             'mensagem' => "{$u->name} ({$this->nomeArea($area)}) chamou você para um atendimento por vídeo" . ($assunto ? ": {$assunto}" : '.') . ' Entre pela Minha Página → Atendimento por vídeo.',
             'link' => route('video.sala', $s), 'lida' => false]);
         $this->auditoria->registrar('video_associado_convidado', ['sala' => $s->codigo, 'associado_id' => $a->id], $u);
 
         return $s;
+    }
+
+    /** Salas em que a equipe está, agora, chamando esta pessoa (a sala aceita a entrada por 24 h, mas só toca com alguém esperando) */
+    public function chamandoAgora(User $u): Collection
+    {
+        $limite = now()->subSeconds(self::SEGUNDOS_TOCANDO);
+
+        return Sala::with('atendente')->where('status', 'chamando')->where('atendente_id', '!=', $u->id)
+            ->where(fn ($q) => $q->where('user_id', $u->id)->when($u->associado_id, fn ($q, $id) => $q->orWhere('associado_id', $id)))
+            ->where(fn ($q) => $q->where('visto_atendente_em', '>=', $limite)->orWhere('created_at', '>=', $limite))
+            ->latest('id')->get();
     }
 
     public function nomeArea(string $a): string

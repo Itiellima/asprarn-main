@@ -46,6 +46,14 @@ class VideoController extends Controller
         ]);
     }
 
+    /** Chamadas da equipe para esta pessoa: o aviso toca em qualquer tela do site */
+    public function paraMim(Request $r): JsonResponse
+    {
+        return response()->json(['chamadas' => $this->video->chamandoAgora($r->user())->map(fn ($s) => [
+            'codigo' => $s->codigo, 'nome' => $s->atendente?->name, 'setor' => $this->video->nomeArea($s->area), 'assunto' => $s->assunto,
+        ])->values()]);
+    }
+
     public function entrar(Request $r)
     {
         $d = $r->validate(['area' => ['required', Rule::in(array_keys(Sala::AREAS))], 'assunto' => ['nullable', 'string', 'max:300']]);
@@ -108,7 +116,7 @@ class VideoController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('video.sala', $s)->with('success', "{$a->nome} foi avisado na Minha Página" . ' (e por WhatsApp/e-mail, se ele deixou marcado). Aguarde ele entrar.');
+        return redirect()->route('video.sala', $s)->with('success', "{$a->nome} foi avisado na Minha Página" . ' (e por WhatsApp/e-mail, se ele deixou marcado). Se estiver com o site aberto, a chamada toca na tela dele enquanto você ficar nesta página.');
     }
 
     public function anotacoes(Request $r, Sala $sala)

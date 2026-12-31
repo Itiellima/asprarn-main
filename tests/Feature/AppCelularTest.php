@@ -109,6 +109,14 @@ class AppCelularTest extends TestCase
         Http::assertSentCount(1);
 
         $this->actingAs($adv)->get(route('video.painel'))->assertOk()->assertSee('receber as chamadas por vídeo');
+
+        // A equipe chama o associado: também chega com urgência, e o aviso comum continua normal
+        \App\Models\Video\Sala::query()->update(['status' => 'encerrada']);
+        $this->actingAs($adv)->post(route('video.convidar'), ['cpf' => '52998224725', 'area' => 'juridico'])->assertRedirect();
+        Http::assertSent(fn ($r) => $r->url() === 'https://push.exemplo.test/associado' && $r->header('Urgency')[0] === 'high' && $r->header('TTL')[0] === '86400');
+        Http::assertSentCount(2);
+        \App\Models\Notificacao::create(['associado_id' => $a->id, 'titulo' => 'Aviso comum', 'mensagem' => 'x', 'lida' => false]);
+        Http::assertSent(fn ($r) => $r->url() === 'https://push.exemplo.test/associado' && $r->header('Urgency')[0] === 'normal');
     }
 
     public function test_conta_pessoal_do_presidente_nao_recebe_setor_pelo_cargo(): void
