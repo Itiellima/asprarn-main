@@ -10,6 +10,11 @@
         .r-tile video { width: 100%; height: 100%; object-fit: cover; }
         .r-tile .r-nome { position: absolute; left: 8px; bottom: 6px; color: #fff; font-size: .85rem; background: rgba(0,0,0,.45); padding: 1px 8px; border-radius: 10px; }
         @media (max-width: 576px) { #r-grade { grid-template-columns: 1fr 1fr; gap: 4px; } .r-tile .r-nome { font-size: .7rem; } }
+        .r-tile .r-estado { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: 90%; text-align: center; color: #fff; font-size: .85rem; background: rgba(10,73,156,.85); padding: 4px 10px; border-radius: 8px; z-index: 2; }
+        .r-tile .r-estado.r-falha { background: rgba(176,42,55,.9); }
+        @media (max-width: 576px) { .r-tile .r-estado { font-size: .7rem; padding: 2px 6px; } }
+        .r-tile.r-tela video { object-fit: contain; background: #000; }
+        .r-tile.r-tela .r-nome::after { content: ' · mostrando a tela'; }
         .r-tile .r-sem { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9fb3d1; font-size: 2.5rem; }
     </style>
     <div class="container-fluid py-3" style="max-width: 1400px" id="rsala"
@@ -66,6 +71,7 @@
                         <button class="btn btn-outline-primary" id="r-mic"><i class="bi bi-mic"></i> Microfone</button>
                         <button class="btn btn-outline-primary" id="r-cam"><i class="bi bi-camera-video"></i> Câmera</button>
                         <button class="btn btn-outline-warning" id="r-fraca" title="Desliga o seu vídeo e mantém só a voz"><i class="bi bi-reception-1"></i> Internet fraca: só áudio</button>
+                        <button class="btn btn-outline-primary d-none" id="r-tela" title="Mostra para os outros a tela do seu computador, uma janela ou uma aba"><i class="bi bi-display"></i> Compartilhar tela</button>
                         @if ($gestor && $reuniao->gravacao_permitida)<button class="btn btn-outline-danger" id="r-gravar"><i class="bi bi-record-circle"></i> Pedir para gravar</button>@endif
                     </div>
                 @endif
@@ -120,6 +126,7 @@
     const $ = (id) => document.getElementById(id);
     const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     let ultimo = parseInt(D.ultimo, 10) || 0, local = null, anunciado = false, timer = null, fraca = false, fim = false;
+    let telaTrack = null, telaSemCamera = false; const compartilhando = new Set();
     const pares = new Map(); // id do participante -> {pc, tile, fila, remoto, criado, nome}
     window.__pares = pares; // para diagnóstico pelo console do navegador
     let gravador = null, gravando = false, ctxAudio = null, destino = null, desenho = null, estadoGravacao = 'nao';
@@ -155,16 +162,24 @@
         let t = document.getElementById('tile-' + id);
         if (!t) {
             t = document.createElement('div'); t.className = 'r-tile'; t.id = 'tile-' + id;
-            t.innerHTML = '<div class="r-sem"><i class="bi bi-person-circle"></i></div><video autoplay playsinline></video><span class="r-nome"></span>';
+            t.innerHTML = '<div class="r-sem"><i class="bi bi-person-circle"></i></div><video autoplay playsinline></video><span class="r-nome"></span><span class="r-estado d-none" role="status"></span>';
             if (id === EU) $('r-grade').prepend(t); else $('r-grade').appendChild(t);
         }
+        if (id !== EU) t.classList.toggle('r-tela', compartilhando.has(id));
         t.querySelector('.r-nome').textContent = nome;
         return t;
     }
 
     // ------------------------------------------------ conexões (cada par conecta direto; quem tem o número menor chama)
+    // Aviso no quadro da pessoa enquanto a imagem dela não chega (antes ficava só a tela escura)
+    function estado(p, texto, falha) {
+        const el = p.tile.querySelector('.r-estado'); if (!el) return;
+        el.classList.toggle('d-none', !texto); el.classList.toggle('r-falha', !!falha); if (texto) el.textContent = texto;
+    }
+
     function fechar(id) {
         const p = pares.get(id); if (!p) return;
+        clearTimeout(p.demora);
         try { p.pc.close(); } catch (e) {}
         p.tile.remove(); pares.delete(id);
     }
@@ -174,7 +189,7 @@
         for (const s of pc.getSenders()) {
             if (!s.track || s.track.kind !== 'video') continue;
             const prm = s.getParameters(); if (!prm.encodings || !prm.encodings.length) prm.encodings = [{}];
-            prm.encodings[0].maxBitrate = fraca ? 50000 : Math.round(600000 / n); prm.encodings[0].maxFramerate = fraca ? 5 : 15;
+            prm.encodings[0].maxBitrate = fraca ? 50000 : Math.round((telaTrack ? 900000 : 600000) / n); prm.encodings[0].maxFramerate = fraca ? 5 : (telaTrack ? 8 : 15);
             try { await s.setParameters(prm); } catch (e) {}
         }
     }
@@ -190,12 +205,20 @@
             clearTimeout(p.tLote); p.tLote = setTimeout(() => { if (p.lote.length) { sinal('ice', id, p.lote); p.lote = []; } }, e.candidate ? 300 : 0);
         };
         pc.ontrack = (e) => { p.tile.querySelector('video').srcObject = e.streams[0]; if (e.track.kind === 'video') p.tile.querySelector('.r-sem').classList.add('d-none'); if (gravando && e.track.kind === 'audio') ligarAudio(e.streams[0]); };
+        estado(p, 'Ligando…');
+        p.demora = setTimeout(() => { if (pares.get(id) === p && pc.connectionState !== 'connected') estado(p, 'A ligação está demorando. Se não aparecer, saia e entre de novo.', true); }, 15000);
         pc.onconnectionstatechange = () => {
             const st = pc.connectionState;
-            if (st === 'connected') pares.forEach((x) => limitarBanda(x.pc));
+            if (st === 'connected') { clearTimeout(p.demora); estado(p, null); pares.forEach((x) => limitarBanda(x.pc)); }
+            if (st === 'connecting') estado(p, 'Ligando…');
+            if (st === 'disconnected') estado(p, 'A ligação caiu. Tentando religar…', true);
+            if (st === 'failed') estado(p, 'Não foi possível ligar. Tentando de novo…', true);
             if (st === 'failed') setTimeout(() => { if (pares.get(id) === p) { if (EU < id) chamar(id, nome); else sinal('pronto', id); } }, 1500);
         };
         local.getTracks().forEach((t) => pc.addTrack(t, local));
+        // Se esta pessoa está compartilhando a tela, quem chega (ou religa) já recebe a tela no lugar da câmera
+        if (telaTrack && !telaSemCamera) { const s = videoSender(pc); if (s) s.replaceTrack(telaTrack); }
+        if (telaTrack) sinal('tela', id, {on: true});
         return p;
     }
 
@@ -209,11 +232,21 @@
 
     async function aplicarFila(p) { p.remoto = true; for (const c of p.fila) { try { await p.pc.addIceCandidate(c); } catch (e) {} } p.fila = []; }
 
+    // Cada sinal é tratado à parte: se um der erro, os seguintes do mesmo lote não se perdem
     async function tratar(sinais, nomes) {
-        for (const s of sinais) {
+        for (const s of sinais) { try { await tratarUm(s, nomes); } catch (e) { console.warn('sinal', s.tipo, e); } }
+    }
+
+    async function tratarUm(s, nomes) {
+        {
             const de = s.de_id, dados = s.dados ? JSON.parse(s.dados) : null, nome = nomes[de] || 'Participante';
-            if (s.tipo === 'sair') { fechar(de); continue; }
-            if (!SISTEMA || !local) continue;
+            if (s.tipo === 'sair') { fechar(de); compartilhando.delete(de); return; }
+            if (s.tipo === 'tela') {
+                if (dados && dados.on) compartilhando.add(de); else compartilhando.delete(de);
+                const t = document.getElementById('tile-' + de); if (t) t.classList.toggle('r-tela', compartilhando.has(de));
+                return;
+            }
+            if (!SISTEMA || !local) return;
             if (s.tipo === 'pronto' && de > EU) {
                 const p = pares.get(de);
                 if (!p || Date.now() - p.criado > 3000) await chamar(de, nome); // página recarregada do outro lado
@@ -375,8 +408,43 @@
         f.submit();
     }));
 
+    // ------------------------------------------------ compartilhar a tela (só no computador; celular não permite pelo navegador)
+    function videoSender(pc) { return pc.getSenders().find((x) => x.track && x.track.kind === 'video'); }
+    function religarTodos() { pares.forEach((p, id) => { if (EU < id) chamar(id, p.nome); else sinal('pronto', id); }); }
+    function botaoTela() {
+        const b = $('r-tela'); if (!b) return;
+        b.classList.toggle('btn-primary', !!telaTrack); b.classList.toggle('btn-outline-primary', !telaTrack);
+        b.innerHTML = telaTrack ? '<i class="bi bi-display"></i> Parar de compartilhar' : '<i class="bi bi-display"></i> Compartilhar tela';
+    }
+    async function compartilharTela() {
+        if (telaTrack) return pararTela();
+        if (!local) return;
+        let tela;
+        try { tela = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 8, max: 10}, width: {max: 1920}, height: {max: 1080}}, audio: false}); }
+        catch (e) { return; } // a pessoa desistiu na janela do navegador
+        if (fim) { tela.getTracks().forEach((t) => t.stop()); return; } // acabou enquanto a pessoa escolhia
+        telaTrack = tela.getVideoTracks()[0]; try { telaTrack.contentHint = 'detail'; } catch (e) {}
+        telaTrack.onended = () => pararTela(); // botão "Parar compartilhamento" do próprio navegador
+        telaSemCamera = !local.getVideoTracks().length;
+        if (telaSemCamera) { local.addTrack(telaTrack); religarTodos(); } // sem câmera, a ligação precisa ser refeita para levar vídeo
+        else pares.forEach((p) => { const x = videoSender(p.pc); if (x) x.replaceTrack(telaTrack); });
+        const t = tile(EU, 'Você'); t.querySelector('video').srcObject = new MediaStream([telaTrack]); t.classList.add('r-tela'); t.querySelector('.r-sem').classList.add('d-none');
+        sinal('tela', null, {on: true}); botaoTela(); pares.forEach((p) => limitarBanda(p.pc));
+    }
+    function pararTela() {
+        if (!telaTrack) return;
+        const tt = telaTrack; telaTrack = null; tt.onended = null; tt.stop();
+        if (telaSemCamera) { local.removeTrack(tt); religarTodos(); }
+        else { const cam = local.getVideoTracks()[0]; pares.forEach((p) => { const x = videoSender(p.pc); if (x) x.replaceTrack(cam || null); }); }
+        telaSemCamera = false;
+        const t = tile(EU, 'Você'); t.querySelector('video').srcObject = local; t.classList.remove('r-tela');
+        if (!local.getVideoTracks().length) t.querySelector('.r-sem').classList.remove('d-none');
+        if (!fim) sinal('tela', null, {on: false});
+        botaoTela(); pares.forEach((p) => limitarBanda(p.pc));
+    }
+
     function encerrarTudo() {
-        clearTimeout(timer); pararGravacao();
+        clearTimeout(timer); pararGravacao(); if (telaTrack) { telaTrack.onended = null; telaTrack.stop(); telaTrack = null; }
         pares.forEach((p, id) => fechar(id)); if (local) local.getTracks().forEach((t) => t.stop());
     }
 
@@ -385,10 +453,14 @@
         $('r-mic').onclick = () => { if (!local) return; const t = local.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('r-mic').classList.toggle('btn-danger', !t.enabled); $('r-mic').innerHTML = t.enabled ? '<i class="bi bi-mic"></i> Microfone' : '<i class="bi bi-mic-mute"></i> Mudo'; } };
         $('r-cam').onclick = () => { if (!local) return; const t = local.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; $('r-cam').classList.toggle('btn-danger', !t.enabled); } };
         $('r-fraca').onclick = () => {
-            fraca = !fraca; const t = local && local.getVideoTracks()[0]; if (t) t.enabled = !fraca;
+            fraca = !fraca; if (fraca) pararTela(); $('r-tela').disabled = fraca; // só áudio: a tela também para
+            const t = local && local.getVideoTracks()[0]; if (t) t.enabled = !fraca;
             $('r-fraca').classList.toggle('btn-warning', fraca); $('r-fraca').innerHTML = fraca ? '<i class="bi bi-reception-4"></i> Voltar o vídeo' : '<i class="bi bi-reception-1"></i> Internet fraca: só áudio';
             pares.forEach((p) => limitarBanda(p.pc));
         };
+        if ($('r-tela') && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !matchMedia('(pointer: coarse)').matches) {
+            $('r-tela').classList.remove('d-none'); $('r-tela').onclick = compartilharTela;
+        }
     }
     let respondiGravacao = false;
     const resp = async (aceito) => {

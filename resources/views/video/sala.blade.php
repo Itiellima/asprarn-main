@@ -48,6 +48,7 @@
                     <button class="btn btn-outline-primary" id="v-mic"><i class="bi bi-mic"></i> Microfone</button>
                     <button class="btn btn-outline-primary" id="v-cam"><i class="bi bi-camera-video"></i> Câmera</button>
                     <button class="btn btn-outline-warning" id="v-fraca" title="Desliga o vídeo e mantém só a voz"><i class="bi bi-reception-1"></i> Internet fraca: só áudio</button>
+                    <button class="btn btn-outline-primary d-none" id="v-tela" title="Mostra para a outra pessoa a tela do seu computador, uma janela ou uma aba"><i class="bi bi-display"></i> Compartilhar tela</button>
                     @if ($lado === 'atendente')
                         <button class="btn btn-outline-danger" id="v-gravar"><i class="bi bi-record-circle"></i> Pedir para gravar</button>
                     @endif
@@ -77,10 +78,12 @@
     const CSRF = '{{ csrf_token() }}', ICE = @json($ice);
     const $ = (id) => document.getElementById(id);
     let pc = null, local = null, ultimo = 0, primeira = true, fila = [], remotoDefinido = false, conectado = false, status = '{{ $s->status }}';
-    let fraca = false, gravador = null, gravando = false, ctxGravacao = null, timer = null;
+    let fraca = false, gravador = null, gravando = false, ctxGravacao = null, remotoGravado = null, timer = null;
 
     const post = (url, dados, json = true) => fetch(url, {method: 'POST', credentials: 'same-origin', headers: json ? {'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json'} : {'X-CSRF-TOKEN': CSRF, Accept: 'application/json'}, body: json ? JSON.stringify(dados || {}) : dados});
     const sinal = (tipo, dados) => post(D.sinal, {tipo, dados: dados === undefined ? null : JSON.stringify(dados)});
+    const ESTADOS = {new: ['ligando…', 'text-muted'], connecting: ['ligando…', 'text-muted'], connected: ['conectado', 'text-success'], disconnected: ['a ligação caiu', 'text-warning'], failed: ['não foi possível ligar', 'text-danger'], closed: ['encerrada', 'text-muted']};
+    let demora = null, telaTrack = null, telaSemCamera = false;
     const aviso = (t) => { $('v-aviso').classList.toggle('d-none', !t); if (t) $('v-aviso-texto').textContent = t; };
 
     function avisarSemCamera(erro) {
@@ -105,7 +108,7 @@
         for (const s of pc.getSenders()) {
             if (!s.track || s.track.kind !== 'video') continue;
             const p = s.getParameters(); if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-            p.encodings[0].maxBitrate = fraca ? 60000 : 350000; p.encodings[0].maxFramerate = fraca ? 5 : 15;
+            p.encodings[0].maxBitrate = fraca ? 60000 : (telaTrack ? 700000 : 350000); p.encodings[0].maxFramerate = fraca ? 5 : (telaTrack ? 8 : 15);
             try { await s.setParameters(p); } catch (e) {}
         }
     }
@@ -115,14 +118,28 @@
         pc = new RTCPeerConnection({iceServers: ICE}); remotoDefinido = false; fila = []; conectado = false;
         pc.onicecandidate = (e) => { if (e.candidate) sinal('ice', e.candidate); };
         pc.ontrack = (e) => { $('v-remoto').srcObject = e.streams[0]; };
+        // Estado da ligação em português, na barra e no meio da tela (antes a tela ficava escura sem explicação)
+        const meu = pc; clearTimeout(demora);
+        demora = setTimeout(() => { if (pc === meu && !conectado) aviso('A ligação está demorando. Se a imagem não aparecer, recarregue a página.'); }, 15000);
         pc.onconnectionstatechange = () => {
+            if (pc !== meu) return;
             const st = pc.connectionState;
             conectado = st === 'connected';
-            $('v-conexao').innerHTML = conectado ? '<span class="text-success"><i class="bi bi-wifi"></i> conectado</span>' : (st === 'failed' ? '<span class="text-danger">falhou a conexão</span>' : '<span class="text-muted">' + st + '</span>');
-            if (conectado) { aviso(null); limitarBanda(); agendar(4000); }
+            $('v-conexao').innerHTML = '<span class="' + (ESTADOS[st] || ESTADOS.new)[1] + '">' + (conectado ? '<i class="bi bi-wifi"></i> ' : '') + (ESTADOS[st] || ESTADOS.new)[0] + '</span>';
+            if (conectado) { clearTimeout(demora); aviso(null); limitarBanda(); agendar(4000); if (gravando && $('v-remoto').srcObject !== remotoGravado) trocarGravacao(); }
+            if (st === 'disconnected') aviso('A ligação caiu. Tentando religar…');
+            if (st === 'failed') aviso('Não foi possível ligar o vídeo. Tentando de novo… Se não aparecer, recarregue a página.');
             if (st === 'failed' && !ATD) sinal('pronto'); // pede nova tentativa
         };
         local.getTracks().forEach((t) => pc.addTrack(t, local));
+        if (telaTrack && !telaSemCamera) { const x = videoSender(); if (x) x.replaceTrack(telaTrack); }
+    }
+
+    async function ofertar() {
+        await midia(); novaConexao(); aviso('Conectando ao associado…');
+        // Sem câmera própria, ainda pede o vídeo do outro lado: a resposta não pode incluir vídeo se a oferta só tiver áudio
+        if (!local.getVideoTracks().length) pc.addTransceiver('video', {direction: 'recvonly'});
+        const oferta = await pc.createOffer(); await pc.setLocalDescription(oferta); sinal('oferta', pc.localDescription);
     }
 
     async function adicionarIce(c) { if (remotoDefinido) { try { await pc.addIceCandidate(c); } catch (e) {} } else fila.push(c); }
@@ -135,13 +152,14 @@
             sinais = i >= 0 ? sinais.slice(i) : sinais.filter((s) => s.tipo === 'gravar' || s.tipo === 'sair');
             primeira = false;
         }
-        for (const s of sinais) {
+        for (const s of sinais) { try { await tratarUm(s); } catch (e) { console.warn('sinal', s.tipo, e); } } // um erro não perde os sinais seguintes
+    }
+
+    async function tratarUm(s) {
+        {
             const dados = s.dados ? JSON.parse(s.dados) : null;
             if (ATD && s.tipo === 'pronto') {
-                await midia(); novaConexao(); aviso('Conectando ao associado…');
-                // Sem câmera própria, ainda pede o vídeo do outro lado: a resposta não pode incluir vídeo se a oferta só tiver áudio
-                if (!local.getVideoTracks().length) pc.addTransceiver('video', {direction: 'recvonly'});
-                const oferta = await pc.createOffer(); await pc.setLocalDescription(oferta); sinal('oferta', pc.localDescription);
+                await ofertar();
             } else if (!ATD && s.tipo === 'oferta') {
                 await midia(); novaConexao(); aviso('Conectando…');
                 await pc.setRemoteDescription(dados); await aplicarFila();
@@ -196,8 +214,41 @@
     }
     function agendar(ms) { clearTimeout(timer); timer = setTimeout(ciclo, ms); }
 
+    // ------------------------------------------------ compartilhar a tela (só no computador; celular não permite pelo navegador)
+    function videoSender() { return pc && pc.getSenders().find((x) => x.track && x.track.kind === 'video'); }
+    function religar() { if (ATD) ofertar(); else sinal('pronto'); }
+    function botaoTela() {
+        const b = $('v-tela');
+        b.classList.toggle('btn-primary', !!telaTrack); b.classList.toggle('btn-outline-primary', !telaTrack);
+        b.innerHTML = telaTrack ? '<i class="bi bi-display"></i> Parar de compartilhar' : '<i class="bi bi-display"></i> Compartilhar tela';
+    }
+    async function compartilharTela() {
+        if (telaTrack) return pararTela();
+        if (!local) return;
+        let tela;
+        try { tela = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 8, max: 10}, width: {max: 1920}, height: {max: 1080}}, audio: false}); }
+        catch (e) { return; }
+        if (['encerrada', 'cancelada'].includes(status)) { tela.getTracks().forEach((t) => t.stop()); return; } // acabou enquanto a pessoa escolhia
+        telaTrack = tela.getVideoTracks()[0]; try { telaTrack.contentHint = 'detail'; } catch (e) {}
+        telaTrack.onended = () => pararTela();
+        telaSemCamera = !local.getVideoTracks().length;
+        if (telaSemCamera) { local.addTrack(telaTrack); religar(); }
+        else { const x = videoSender(); if (x) x.replaceTrack(telaTrack); }
+        $('v-local').srcObject = new MediaStream([telaTrack]); botaoTela(); limitarBanda();
+    }
+    function pararTela() {
+        if (!telaTrack) return;
+        const tt = telaTrack; telaTrack = null; tt.onended = null; tt.stop();
+        if (telaSemCamera) { local.removeTrack(tt); religar(); }
+        else { const x = videoSender(); if (x) x.replaceTrack(local.getVideoTracks()[0] || null); }
+        telaSemCamera = false; $('v-local').srcObject = local; botaoTela(); limitarBanda();
+    }
+    if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && !matchMedia('(pointer: coarse)').matches) {
+        $('v-tela').classList.remove('d-none'); $('v-tela').onclick = compartilharTela;
+    }
+
     function encerrar() {
-        clearTimeout(timer); pararGravacao();
+        clearTimeout(timer); pararGravacao(); if (telaTrack) { telaTrack.onended = null; telaTrack.stop(); telaTrack = null; }
         if (pc) pc.close(); if (local) local.getTracks().forEach((t) => t.stop());
         $('v-chamada').classList.add('d-none'); $('v-espera').classList.add('d-none'); $('v-fim').classList.remove('d-none');
     }
@@ -206,7 +257,8 @@
     $('v-mic').onclick = () => { if (!local) return; const t = local.getAudioTracks()[0]; if (t) { t.enabled = !t.enabled; $('v-mic').classList.toggle('btn-danger', !t.enabled); $('v-mic').innerHTML = t.enabled ? '<i class="bi bi-mic"></i> Microfone' : '<i class="bi bi-mic-mute"></i> Mudo'; } };
     $('v-cam').onclick = () => { if (!local) return; const t = local.getVideoTracks()[0]; if (t) { t.enabled = !t.enabled; $('v-cam').classList.toggle('btn-danger', !t.enabled); } };
     $('v-fraca').onclick = () => {
-        fraca = !fraca; const t = local && local.getVideoTracks()[0]; if (t) t.enabled = !fraca;
+        fraca = !fraca; if (fraca) pararTela(); $('v-tela').disabled = fraca; // só áudio: a tela também para
+        const t = local && local.getVideoTracks()[0]; if (t) t.enabled = !fraca;
         $('v-fraca').classList.toggle('btn-warning', fraca); $('v-fraca').innerHTML = fraca ? '<i class="bi bi-reception-4"></i> Voltar o vídeo' : '<i class="bi bi-reception-1"></i> Internet fraca: só áudio';
         limitarBanda();
     };
@@ -221,7 +273,7 @@
     // ------------------------------------------------ gravação (no navegador de quem atende, só depois do "concordo")
     function iniciarGravacao() {
         const remoto = $('v-remoto').srcObject; if (!remoto || !local || !window.MediaRecorder) return;
-        inicioSalvo = false; $('v-falha-gravacao').classList.add('d-none');
+        envios = envios.then(() => { inicioSalvo = false; }); remotoGravado = remoto; $('v-falha-gravacao').classList.add('d-none');
         const ctx = ctxGravacao = new AudioContext(), destino = ctx.createMediaStreamDestination();
         [remoto, local].forEach((s) => { if (s.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(destino); });
         const faixas = [...remoto.getVideoTracks().slice(0, 1), ...destino.stream.getAudioTracks()];
@@ -240,12 +292,22 @@
             const r = await post(D.pedaco, f, false); if (r.ok) inicioSalvo = true; else falhou();
         }).catch(falhou);
     }
+    // A ligação foi refeita (caiu, ou alguém sem câmera compartilhou a tela): o som e a imagem agora são outros.
+    // Fecha esta parte e continua em outra, com a mesma autorização; senão a voz da outra pessoa deixaria de ser gravada.
+    let trocando = Promise.resolve();
+    function trocarGravacao() {
+        const antigo = gravador, ctx = ctxGravacao; remotoGravado = $('v-remoto').srcObject;
+        trocando = (antigo.state === 'inactive' ? Promise.resolve() : new Promise((ok) => { antigo.onstop = ok; antigo.stop(); })).then(() => {
+            if (!gravando) return; // mandaram parar enquanto trocava
+            ctx.close().catch(() => {}); gravando = false; iniciarGravacao();
+        });
+    }
     /** Só termina depois que o trecho final chegou ao servidor */
     function pararGravacao() {
         if (parando) return parando;
         if (!gravando) return Promise.resolve();
         gravando = false;
-        const fim = gravador.state === 'inactive' ? Promise.resolve() : new Promise((ok) => { gravador.onstop = ok; gravador.stop(); });
+        const fim = trocando.then(() => gravador.state === 'inactive' ? null : new Promise((ok) => { gravador.onstop = ok; gravador.stop(); }));
         fim.then(() => ctxGravacao.close()).catch(() => {});
         parando = fim.then(() => envios).then(() => post(D.parar)).catch(() => {}).then(() => { parando = null; });
         return parando;

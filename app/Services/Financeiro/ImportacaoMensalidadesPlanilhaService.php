@@ -99,7 +99,8 @@ class ImportacaoMensalidadesPlanilhaService
                 }
 
                 $associado = Associado::withoutGlobalScopes()->find($associadoId);
-                $mes = Carbon::createFromFormat('Y-m', $d['mes'] ?? $linha['mes'])->startOfMonth();
+                // O "!" põe no dia 1º: sem ele, no dia 31, um mês de 30 dias vira o mês seguinte
+                $mes = Carbon::createFromFormat('!Y-m', $d['mes'] ?? $linha['mes'])->startOfMonth();
 
                 if (!$associado || Pagamento::existeNoMes($associado->id, 'mensalidade', $mes)) {
                     $resultado['ja_existiam']++;

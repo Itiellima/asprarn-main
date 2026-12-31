@@ -94,6 +94,14 @@ class PrestacaoContasTest extends TestCase
         $this->actingAs($this->c1)->get(route('prestacoes.show', $p))->assertOk();
     }
 
+    /** 31/12/2026: "novembro" virava 31/11, que o PHP passa para dezembro */
+    public function test_no_dia_31_prepara_o_mes_escolhido(): void
+    {
+        $this->travelTo('2026-12-31 10:00:00');
+
+        $this->assertSame('2026-11-01', $this->preparar()->competencia->toDateString());
+    }
+
     public function test_preparar_tira_a_fotografia_do_mes(): void
     {
         $p = $this->preparar();

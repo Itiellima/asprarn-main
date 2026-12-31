@@ -186,6 +186,11 @@ class ReuniaoPorVideoTest extends TestCase
         $this->actingAs($u2)->getJson(route('reuniao.estado', $r->codigo))->assertJsonCount(1, 'sinais')->assertJsonPath('sinais.0.de_id', $p1->id)
             ->assertJsonCount(3, 'participantes');
         $this->actingAs($u3)->getJson(route('reuniao.estado', $r->codigo))->assertJsonCount(0, 'sinais');
+
+        // Compartilhar a tela: todos os outros recebem o aviso
+        $this->actingAs($this->pres)->postJson(route('reuniao.sinal', $r->codigo), ['tipo' => 'tela', 'dados' => '{"on":true}'])->assertOk();
+        $this->actingAs($u3)->getJson(route('reuniao.estado', $r->codigo))->assertJsonCount(1, 'sinais')->assertJsonPath('sinais.0.tipo', 'tela');
+        $this->actingAs($this->pres)->postJson(route('reuniao.sinal', $r->codigo), ['tipo' => 'outro'])->assertStatus(422);
     }
 
     public function test_sala_do_sistema_tem_limite_de_seis_pessoas(): void

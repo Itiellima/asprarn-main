@@ -100,7 +100,7 @@ class MovimentacaoAssociadosController extends Controller
             'dia' => now()->subDays(29),
             'semana' => now()->subWeeks(11)->startOfWeek(Carbon::MONDAY),
             'ano' => now()->subYears(4)->startOfYear(),
-            default => now()->subMonths(11)->startOfMonth(),
+            default => now()->startOfMonth()->subMonths(11),
         };
 
         $de = $this->data($request->input('de')) ?? $padraoDe->startOfDay();

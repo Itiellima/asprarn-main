@@ -58,7 +58,8 @@ class PrestacaoContasController extends Controller
         ]);
 
         try {
-            $prestacao = $servico->preparar(Carbon::createFromFormat('Y-m', $dados['competencia'])->startOfMonth(), $request->user(), $dados['nota_tesouraria'] ?? null);
+            // O "!" põe no dia 1º: sem ele, no dia 31, "novembro" vira 31/11 e o PHP passa para dezembro
+            $prestacao = $servico->preparar(Carbon::createFromFormat('!Y-m', $dados['competencia'])->startOfMonth(), $request->user(), $dados['nota_tesouraria'] ?? null);
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }

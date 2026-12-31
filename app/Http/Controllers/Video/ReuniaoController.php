@@ -356,7 +356,7 @@ class ReuniaoController extends Controller
     public function sinal(Request $r, Reuniao $reuniao)
     {
         $p = $this->exigirParticipante($r, $reuniao);
-        $d = $r->validate(['tipo' => 'required|in:pronto,oferta,resposta,ice', 'para' => 'nullable|integer', 'dados' => 'nullable|string|max:60000']);
+        $d = $r->validate(['tipo' => 'required|in:pronto,oferta,resposta,ice,tela', 'para' => 'nullable|integer', 'dados' => 'nullable|string|max:60000']);
         try {
             $this->reunioes->sinal($reuniao, $p, $d['para'] ?? null, $d['tipo'], $d['dados'] ?? null);
         } catch (DomainException $e) {

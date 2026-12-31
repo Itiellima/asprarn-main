@@ -114,6 +114,18 @@ class ImportarMensalidadesPlanilhaTest extends TestCase
         $this->assertSame(3, Pagamento::count());
     }
 
+    public function test_no_dia_31_grava_no_mes_da_mensalidade(): void
+    {
+        $this->travelTo('2026-12-31 10:00:00');
+        $maria = Associado::forceCreate(['nome' => 'Maria Helena Costa', 'cpf' => '22222222222']);
+        $resp = $this->actingAs($this->tesoureiro)->post('/importar-planilha-mensalidades/ler', ['arquivo' => $this->planilha([
+            ['Receita', 46330, 'Mensalidade social - PIX', 'Pix - Mensalidade', 86.3, 'MARIA HELENA'], // novembro
+        ])]);
+        $this->actingAs($this->tesoureiro)->post('/importar-planilha-mensalidades/gravar', ['lote' => $resp->viewData('lote'), 'associado' => [0 => $maria->id]]);
+
+        $this->assertSame('2026-11-01', Pagamento::where('associado_id', $maria->id)->firstOrFail()->mes_referencia->toDateString());
+    }
+
     public function test_depois_do_inicio_o_pagamento_entra_no_financeiro(): void
     {
         config(['financeiro.inicio' => '2027-01-01']);
