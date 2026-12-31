@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Associado;
 use App\Models\Video\Sala;
 use App\Services\Video\GravacaoService;
+use App\Services\Video\ReuniaoService;
 use App\Services\Video\VideoService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -46,11 +47,13 @@ class VideoController extends Controller
         ]);
     }
 
-    /** Chamadas da equipe para esta pessoa: o aviso toca em qualquer tela do site */
-    public function paraMim(Request $r): JsonResponse
+    /** Chamadas da equipe e reuniões começadas para esta pessoa: o aviso toca em qualquer tela do site */
+    public function paraMim(Request $r, ReuniaoService $reunioes): JsonResponse
     {
         return response()->json(['chamadas' => $this->video->chamandoAgora($r->user())->map(fn ($s) => [
             'codigo' => $s->codigo, 'nome' => $s->atendente?->name, 'setor' => $this->video->nomeArea($s->area), 'assunto' => $s->assunto,
+        ])->values(), 'reunioes' => $reunioes->chamandoAgora($r->user())->map(fn ($m) => [
+            'codigo' => $m->codigo, 'titulo' => $m->privada() ? 'Seu atendimento por vídeo começou' : "A reunião \"{$m->titulo}\" começou",
         ])->values()]);
     }
 

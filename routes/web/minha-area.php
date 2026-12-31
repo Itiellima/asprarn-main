@@ -117,9 +117,10 @@ Route::middleware(['auth', 'role:presidente|presidente_deliberativo|moderador|me
     Route::post('/{transmissao}/votacoes/{votacao}', [\App\Http\Controllers\Video\TransmissaoController::class, 'mudarVotacao'])->name('votacoes.mudar');
     Route::get('/{transmissao}/relatorio', [\App\Http\Controllers\Video\TransmissaoController::class, 'relatorio'])->name('relatorio');
 });
+// Quem está chamando a pessoa logada (chamada da equipe ou reunião em que foi convidada); antes de /video/{sala}
+Route::middleware(['auth'])->get('/video/para-mim', [\App\Http\Controllers\Video\VideoController::class, 'paraMim'])->name('video.para-mim');
 // A sala da chamada: associado e atendente (o controlador confere quem é quem)
 Route::middleware(['auth', 'role:associado|' . substr($equipeVideo, 5)])->prefix('video')->name('video.')->group(function () {
-    Route::get('/para-mim', [\App\Http\Controllers\Video\VideoController::class, 'paraMim'])->name('para-mim'); // antes de /{sala}
     Route::get('/{sala}', [\App\Http\Controllers\Video\VideoController::class, 'sala'])->name('sala');
     Route::get('/{sala}/estado', [\App\Http\Controllers\Video\VideoController::class, 'estado'])->middleware('throttle:120,1,video-estado')->name('estado');
     Route::post('/{sala}/sinal', [\App\Http\Controllers\Video\VideoController::class, 'sinal'])->middleware('throttle:300,1,video-sinal')->name('sinal');

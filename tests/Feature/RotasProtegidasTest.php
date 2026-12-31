@@ -98,6 +98,8 @@ class RotasProtegidasTest extends TestCase
         'GET assinaturas/{assinatura}',
         'GET assinaturas/{assinatura}/baixar/{versao}',
         'POST assinaturas/{assinatura}/govbr/{signatario}',
+        // Chamadas para a própria pessoa: só devolve as salas e reuniões dela
+        'GET video/para-mim',
         // Reuniões por vídeo: o ReuniaoService confere quem marca (Presidências, diretor no setor, advogado no caso,
         // Convênios), quem organiza e quem foi convidado (associado convidado também vê a reunião)
         'GET reunioes',

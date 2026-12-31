@@ -198,14 +198,14 @@ class VideoETransmissoesTest extends TestCase
         $outro = $this->associado('CB VIZINHO', '11144477735');
         $adv = $this->advogado();
         $this->actingAs($u)->get(route('minha-area.video'))->assertOk()->assertSee('id="aviso-chamada"', false)->assertDontSee('id="aviso-chamada-fila"', false);
-        $this->actingAs($u)->getJson(route('video.para-mim'))->assertOk()->assertExactJson(['chamadas' => []]);
+        $this->actingAs($u)->getJson(route('video.para-mim'))->assertOk()->assertExactJson(['chamadas' => [], 'reunioes' => []]);
 
         $this->actingAs($adv)->post(route('video.convidar'), ['cpf' => '52998224725', 'area' => 'juridico', 'assunto' => 'audiência']);
         $s = Sala::firstOrFail();
         $this->actingAs($u)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => [
-            ['codigo' => $s->codigo, 'nome' => 'Dra. Advogada', 'setor' => 'Jurídico', 'assunto' => 'audiência']]]);
-        $this->actingAs($outro)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => []]);
-        $this->actingAs($adv)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => []]); // quem chamou não ouve a própria chamada
+            ['codigo' => $s->codigo, 'nome' => 'Dra. Advogada', 'setor' => 'Jurídico', 'assunto' => 'audiência']], 'reunioes' => []]);
+        $this->actingAs($outro)->getJson(route('video.para-mim'))->assertJsonCount(0, 'chamadas');
+        $this->actingAs($adv)->getJson(route('video.para-mim'))->assertJsonCount(0, 'chamadas'); // quem chamou não ouve a própria chamada
 
         // Continua tocando com o atendente na sala; para quando ele sai da página e volta se ele voltar
         $this->travel(5)->minutes();

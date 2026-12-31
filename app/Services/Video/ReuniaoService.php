@@ -3,6 +3,7 @@
 namespace App\Services\Video;
 
 use App\Helpers\CpfHelper;
+use App\Jobs\AvisarReuniaoNoCelular;
 use App\Models\Associado;
 use App\Models\Juridico\Caso;
 use App\Models\Notificacao;
@@ -20,6 +21,7 @@ use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -33,6 +35,11 @@ use Illuminate\Support\Str;
  */
 class ReuniaoService
 {
+    /** A reunião chama os convidados a partir de tantos minutos antes da hora marcada */
+    public const MINUTOS_ANTES = 15;
+
+    public const HORAS_CHAMANDO_AMPLA = 4;
+
     public const LIMITE_GRAVACAO_BYTES = 800 * 1024 * 1024;
 
     public function __construct(private AuditoriaService $auditoria, private CasoService $casos)
@@ -348,6 +355,8 @@ class ReuniaoService
                 'mensagem' => "{$quem->name} convidou você para a reunião \"{$r->titulo}\""
                     . ($r->inicio_previsto ? ' em ' . $r->inicio_previsto->format('d/m/Y \à\s H:i') : '') . '. Entre pelo link na hora marcada.',
                 'link' => route('reuniao.sala', $r->codigo), 'lida' => false, 'tipo' => 'reuniao']);
+        } else {
+            AvisarReuniaoNoCelular::dispatch($r->id, $convidado->id); // conta da equipe ou do conveniado, sem ficha de associado
         }
         $this->auditoria->registrar('reuniao_convite', ['recurso_tipo' => 'Reuniao', 'recurso_id' => $r->id,
             'recurso_descricao' => $r->descricaoAuditoria() . ' – convidou ' . $convidado->name], $quem);
@@ -519,6 +528,37 @@ class ReuniaoService
 
     // ================================================================= durante a reunião
 
+    /**
+     * Reuniões que estão chamando os convidados agora: abertas, com alguém dentro. Aberta muito antes da hora marcada
+     * (o organizador testando) ainda não chama. Na ampla a pessoa pode estar na chamada com a página do sistema fechada:
+     * vale por um tempo depois do início.
+     */
+    public function chamando(): Builder
+    {
+        $recente = now()->subHours(self::HORAS_CHAMANDO_AMPLA);
+
+        return Reuniao::query()->where('status', 'aberta')
+            ->where(fn ($q) => $q->whereNull('inicio_previsto')->orWhere('inicio_previsto', '<=', now()->addMinutes(self::MINUTOS_ANTES)))
+            ->where(fn ($q) => $q
+                ->whereHas('participantes', fn ($p) => $p->where('status', 'admitido')->where('visto_em', '>=', now()->subSeconds(VideoService::SEGUNDOS_TOCANDO)))
+                ->orWhere(fn ($q) => $q->where('modo', 'ampla')->where(fn ($q) => $q->where('aberta_em', '>=', $recente)->orWhere('inicio_previsto', '>=', $recente))));
+    }
+
+    /** As que chamam esta pessoa: foi convidada e ainda não entrou */
+    public function chamandoAgora(User $u): Collection
+    {
+        return $this->chamando()->whereHas('participantes', fn ($p) => $p->where('user_id', $u->id)->where('status', 'convidado'))->latest('aberta_em')->get();
+    }
+
+    /** Uma notificação por reunião no celular dos convidados, na primeira vez em que ela chama */
+    private function avisarInicio(Reuniao $r): void
+    {
+        $chave = "reuniao-avisada:{$r->id}";
+        if ($r->status === 'aberta' && !Cache::has($chave) && $this->chamando()->whereKey($r->id)->exists() && Cache::add($chave, 1, now()->addDays(2))) {
+            AvisarReuniaoNoCelular::dispatch($r->id);
+        }
+    }
+
     /** A página avisa a cada poucos segundos: marca quem está dentro e soma o tempo de participação */
     public function marcarVisto(Reuniao $r, Participante $p): void
     {
@@ -547,6 +587,9 @@ class ReuniaoService
     public function estado(Reuniao $r, Participante $eu, int $depois, bool $gestor): array
     {
         $this->marcarVisto($r, $eu);
+        if ($gestor) {
+            $this->avisarInicio($r);
+        }
         $todos = $r->participantes()->get();
         $dentro = $todos->filter(fn ($p) => $p->dentro())->values();
 

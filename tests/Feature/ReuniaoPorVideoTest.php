@@ -406,6 +406,79 @@ class ReuniaoPorVideoTest extends TestCase
         return $u;
     }
 
+    public function test_reuniao_que_comeca_chama_os_convidados_com_conta_que_nao_entraram(): void
+    {
+        $chaves = \App\Services\App\WebPush::gerarChaves();
+        config(['services.webpush.publica' => $chaves['publica'], 'services.webpush.privada' => $chaves['privada']]);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response('', 201)]);
+        $celular = function (User $u, string $nome) {
+            $k = \App\Services\App\WebPush::gerarChaves();
+            app(\App\Services\App\NotificacaoCelular::class)->inscrever($u, ['endpoint' => "https://push.exemplo.test/{$nome}", 'keys' => ['p256dh' => $k['publica'], 'auth' => \App\Services\App\WebPush::b64(random_bytes(16))]], null);
+        };
+        $recebeu = fn (string $nome) => \Illuminate\Support\Facades\Http::recorded(fn ($q) => $q->url() === "https://push.exemplo.test/{$nome}")->count();
+        $fin = $this->usuario(['financeiro']); // conta da equipe sem ficha de associado
+        $assoc = $this->titular();
+        $semAviso = $this->usuario(['associado'], ['associado_id' => Associado::forceCreate(['nome' => 'SEM AVISO', 'cpf' => '11144477735', 'aviso_app' => false])->id]);
+        $celular($fin, 'equipe');
+        $celular($assoc, 'associado');
+        $celular($semAviso, 'desligado');
+
+        $r = $this->marcar($this->pres, ['inicio_previsto' => now()->addDay()->format('Y-m-d H:i')]);
+        $this->actingAs($this->pres)->post(route('reunioes.convidar', $r), ['usuarios' => [$fin->id, $assoc->id, $semAviso->id]])->assertSessionHas('success');
+        $this->assertSame([1, 1, 0], [$recebeu('equipe'), $recebeu('associado'), $recebeu('desligado')], 'o convite chega também à equipe');
+
+        // O organizador entra um dia antes para testar: ninguém é chamado
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->actingAs($this->pres)->getJson(route('reuniao.estado', $r->codigo))->assertOk();
+        $this->actingAs($fin)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => [], 'reunioes' => []]);
+        $this->assertSame(1, $recebeu('equipe'));
+
+        // Na hora: chama na tela e manda uma notificação só, por mais que a página pergunte
+        $this->travel(1)->days();
+        $this->actingAs($this->pres)->getJson(route('reuniao.estado', $r->codigo));
+        $this->actingAs($this->pres)->getJson(route('reuniao.estado', $r->codigo));
+        $this->assertSame([2, 2, 0], [$recebeu('equipe'), $recebeu('associado'), $recebeu('desligado')]);
+        foreach ([$fin, $assoc, $semAviso] as $u) {
+            $this->actingAs($u)->getJson(route('video.para-mim'))->assertJsonPath('reunioes.0.codigo', $r->codigo)
+                ->assertJsonPath('reunioes.0.titulo', 'A reunião "Reunião com os diretores das regionais" começou');
+        }
+        $this->actingAs($this->pres)->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes'); // já está dentro
+        $this->actingAs($this->usuario(['moderador']))->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes'); // não foi convidado
+        $this->actingAs($fin)->get(route('reuniao.sala', $r->codigo))->assertOk()->assertSee('nesta = ' . json_encode($r->codigo), false);
+
+        // Quem entrou não é mais chamado; sala vazia ou reunião encerrada também não chama
+        $this->actingAs($fin)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->actingAs($fin)->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes');
+        $this->travel(3)->minutes();
+        $this->actingAs($assoc)->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes');
+        $this->actingAs($this->pres)->getJson(route('reuniao.estado', $r->codigo));
+        $this->actingAs($assoc)->getJson(route('video.para-mim'))->assertJsonCount(1, 'reunioes');
+        $this->actingAs($this->pres)->post(route('reunioes.encerrar', $r));
+        $this->actingAs($assoc)->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes');
+    }
+
+    public function test_reuniao_ampla_chama_mesmo_com_a_pagina_do_organizador_fechada(): void
+    {
+        $fin = $this->usuario(['financeiro']);
+        $r = $this->marcar($this->pres, ['modo' => 'ampla', 'link_externo' => 'https://meet.google.com/abc-defg-hij']);
+        $this->actingAs($this->pres)->post(route('reunioes.convidar', $r), ['usuarios' => [$fin->id]]);
+        $this->actingAs($this->pres)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->travel(1)->hours();
+        $this->actingAs($fin)->getJson(route('video.para-mim'))->assertJsonCount(1, 'reunioes');
+        $this->travel(4)->hours();
+        $this->actingAs($fin)->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes');
+    }
+
+    public function test_atendimento_de_saude_chama_o_associado_sem_mostrar_o_profissional(): void
+    {
+        $psi = $this->psicologa();
+        $tit = $this->titular();
+        $r = $this->marcar($psi, ['tipo' => 'saude', 'associado_cpf' => '529.982.247-25', 'atendido' => 'titular', 'titulo' => null]);
+        $this->actingAs($psi)->post(route('reuniao.entrar', $r->codigo), ['ciente' => '1']);
+        $this->actingAs($tit)->getJson(route('video.para-mim'))->assertExactJson(['chamadas' => [], 'reunioes' => [['codigo' => $r->codigo, 'titulo' => 'Seu atendimento por vídeo começou']]]);
+        $this->actingAs($this->pres)->getJson(route('video.para-mim'))->assertJsonCount(0, 'reunioes');
+    }
+
     public function test_profissional_conveniado_marca_atendimento_privado_que_a_aspra_nao_ve(): void
     {
         $psi = $this->psicologa();
