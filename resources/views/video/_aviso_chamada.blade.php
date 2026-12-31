@@ -34,10 +34,23 @@
             const nomes = @json(collect(\App\Models\Video\Sala::AREAS)->only($vAreas));
             const atender = @json(url('/videoatendimento')) + '/';
             let escondido = null, tituloOriginal = document.title, piscar = null, avisados = new Set();
+            // O navegador do celular só libera som depois de um toque na página: o primeiro toque destrava a campainha
+            // (e, se já houver alguém chamando, ela toca nessa hora)
+            let som = null, esperandoSom = false;
+            function ligarSom() { som ??= new (window.AudioContext || window.webkitAudioContext)(); return som.resume(); }
+            ['pointerup', 'touchend', 'keydown'].forEach((ev) => document.addEventListener(ev, () => {
+                try { if (!som || som.state !== 'running') ligarSom().catch(() => {}); } catch (e) {}
+            }, { passive: true }));
             function toque() {
-                try { const c = new (window.AudioContext || window.webkitAudioContext)(); [0, .35].forEach(t => { const o = c.createOscillator(), g = c.createGain();
+                if (esperandoSom) return;
+                if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate([300, 150, 300]);
+                esperandoSom = true;
+                try { ligarSom().then(() => { esperandoSom = false; if (!caixa.hidden) campainha(som); }).catch(() => { esperandoSom = false; }); } catch (e) { esperandoSom = false; }
+            }
+            function campainha(c) {
+                [0, .35].forEach(t => { const o = c.createOscillator(), g = c.createGain();
                     o.frequency.value = 880; o.connect(g); g.connect(c.destination); g.gain.setValueAtTime(.15, c.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + t + .3);
-                    o.start(c.currentTime + t); o.stop(c.currentTime + t + .3); }); } catch (e) {}
+                    o.start(c.currentTime + t); o.stop(c.currentTime + t + .3); });
             }
             function mostrar(lista) {
                 const p = lista[0];

@@ -58,6 +58,23 @@ class AvisosEChatDoSiteTest extends TestCase
         $this->assertDatabaseHas('notificacoes', ['titulo' => 'Festa junina', 'email_em' => null]);
     }
 
+    public function test_contador_leva_aos_avisos_e_zera_depois_de_vistos(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $deOutro = Associado::forceCreate(['nome' => 'OUTRO', 'cpf' => '86288366757']);
+        $outro = Notificacao::create(['associado_id' => $deOutro->id, 'titulo' => 'De outro', 'mensagem' => 'x', 'lida' => false]);
+        Notificacao::create(['associado_id' => $this->ua->associado_id, 'titulo' => 'Convite para reunião', 'mensagem' => 'Entre pelo link.', 'link' => 'https://exemplo.test/reuniao', 'lida' => false]);
+        Notificacao::create(['associado_id' => $this->ua->associado_id, 'titulo' => 'Link inválido', 'mensagem' => 'x', 'link' => 'javascript:alert(1)', 'lida' => false]);
+
+        $this->actingAs($this->ua)->get(route('dashboard'))->assertOk()->assertSee('Você tem 2 avisos novos')->assertSee(route('minha-area.avisos'), false);
+        $this->actingAs($this->ua)->get(route('minha-area.avisos'))->assertOk()->assertSee('Convite para reunião')->assertSee('novo</span>', false)
+            ->assertSee('href="https://exemplo.test/reuniao"', false)->assertDontSee('javascript:alert(1)', false)->assertDontSee('De outro');
+
+        $this->actingAs($this->ua)->get(route('dashboard'))->assertOk()->assertDontSee('avisos novos');
+        $this->actingAs($this->ua)->get(route('minha-area.avisos'))->assertSee('Convite para reunião')->assertDontSee('novo</span>', false);
+        $this->assertFalse((bool) $outro->fresh()->lida, 'só marca os do próprio associado');
+    }
+
     public function test_equipe_marca_preferencias_na_ficha_e_envia_aviso_em_massa(): void
     {
         Queue::fake();

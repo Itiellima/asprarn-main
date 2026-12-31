@@ -36,6 +36,7 @@
 
         <div class="row g-3" id="v-chamada">
             <div class="{{ $lado === 'atendente' ? 'col-lg-8' : 'col-12' }}">
+                <button type="button" id="v-ouvir" class="btn btn-warning btn-lg w-100 mb-2 d-none"><i class="bi bi-volume-up-fill"></i> Tocar para ouvir</button>
                 <div class="position-relative rounded overflow-hidden" style="background:#0b1d36;aspect-ratio:16/9">
                     <video id="v-remoto" autoplay playsinline class="w-100 h-100" style="object-fit:contain"></video>
                     <div id="v-aviso" class="position-absolute top-50 start-50 translate-middle text-white text-center px-3"><div class="spinner-border mb-2"></div><div id="v-aviso-texto">Preparando…</div></div>
@@ -113,11 +114,17 @@
         }
     }
 
+    // O navegador pode segurar o som até a pessoa tocar na tela: nesse caso aparece o botão "Tocar para ouvir"
+    function ouvir() {
+        $('v-remoto').play().then(() => $('v-ouvir').classList.add('d-none')).catch((e) => { if (e.name === 'NotAllowedError') $('v-ouvir').classList.remove('d-none'); });
+    }
+    $('v-ouvir').onclick = ouvir;
+
     function novaConexao() {
         if (pc) { pc.close(); }
         pc = new RTCPeerConnection({iceServers: ICE}); remotoDefinido = false; fila = []; conectado = false;
         pc.onicecandidate = (e) => { if (e.candidate) sinal('ice', e.candidate); };
-        pc.ontrack = (e) => { $('v-remoto').srcObject = e.streams[0]; };
+        pc.ontrack = (e) => { $('v-remoto').srcObject = e.streams[0]; ouvir(); };
         // Estado da ligação em português, na barra e no meio da tela (antes a tela ficava escura sem explicação)
         const meu = pc; clearTimeout(demora);
         demora = setTimeout(() => { if (pc === meu && !conectado) aviso('A ligação está demorando. Se a imagem não aparecer, recarregue a página.'); }, 15000);

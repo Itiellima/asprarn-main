@@ -21,11 +21,20 @@ class AvisosController extends Controller
     public function meus(Request $r)
     {
         $a = Associado::withoutGlobalScopes()->with('contato')->findOrFail($r->user()->associado_id);
+        $doAssociado = fn () => Notificacao::where('associado_id', $a->id);
+        // Mostra todos os novos (e completa com os últimos); ao abrir a tela, eles ficam lidos e o contador zera
+        $novos = $doAssociado()->where('lida', false)->latest('id')->limit(100)->pluck('id');
+        $recentes = $doAssociado()->latest('id')->limit(15)->get()
+            ->concat($doAssociado()->whereIn('id', $novos)->get())->unique('id')->sortByDesc('id')->values();
+        if ($novos->isNotEmpty()) {
+            $doAssociado()->where('lida', false)->where('id', '<=', $novos->max())->update(['lida' => true]);
+        }
 
         return view('avisos.meus', [
             'a' => $a,
             'telefone' => app(\App\Services\AutomacaoService::class)->telefone($a),
-            'recentes' => Notificacao::where('associado_id', $a->id)->latest('id')->limit(15)->get(),
+            'recentes' => $recentes,
+            'novos' => $novos->all(),
             'aparelhos' => \App\Models\PushInscricao::where('user_id', $r->user()->id)->count(),
             'chaveApp' => config('services.webpush.publica'),
         ]);

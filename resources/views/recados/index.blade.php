@@ -69,7 +69,7 @@
                         <div class="list-group-item text-muted small">Nenhuma conversa ainda. Clique em "Nova conversa".</div>
                     @endforelse
                 </div>
-                <div class="mt-3">@include('app._notificacoes_celular', ['textoCelular' => 'Ative neste aparelho para receber o aviso de recado novo'])</div>
+                <div class="mt-3">@include('app._notificacoes_celular', ['textoCelular' => 'Ative neste aparelho para receber o aviso de recado novo e de chamada por vídeo'])</div>
             </div>
 
             <div class="col-md-8">

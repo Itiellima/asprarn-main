@@ -64,6 +64,7 @@
                         </div>
                     </div>
                 @else
+                    <button type="button" id="r-ouvir" class="btn btn-warning btn-lg w-100 mb-2 d-none"><i class="bi bi-volume-up-fill"></i> Tocar para ouvir</button>
                     <div id="r-grade"></div>
                     <div id="r-sem-camera" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status"></div>
                     <div id="r-falha-gravacao" class="alert alert-danger small py-2 mt-2 mb-0 d-none" role="alert">Um trecho da gravação não foi salvo. Pare a gravação e peça de novo.</div>
@@ -194,6 +195,17 @@
         }
     }
 
+    // O navegador pode segurar o som até a pessoa tocar na tela: nesse caso aparece o botão "Tocar para ouvir"
+    const semSom = new Set();
+    function ouvir() {
+        pares.forEach((p, id) => {
+            const v = p.tile.querySelector('video'); if (!v.srcObject) return;
+            const mostrar = () => $('r-ouvir').classList.toggle('d-none', ![...semSom].some((x) => pares.has(x)));
+            v.play().then(() => { semSom.delete(id); mostrar(); }).catch((e) => { if (e.name === 'NotAllowedError') { semSom.add(id); mostrar(); } });
+        });
+    }
+    if ($('r-ouvir')) $('r-ouvir').onclick = ouvir;
+
     function novoPar(id, nome) {
         fechar(id);
         const pc = new RTCPeerConnection({iceServers: ICE});
@@ -204,7 +216,7 @@
             if (e.candidate) p.lote.push(e.candidate);
             clearTimeout(p.tLote); p.tLote = setTimeout(() => { if (p.lote.length) { sinal('ice', id, p.lote); p.lote = []; } }, e.candidate ? 300 : 0);
         };
-        pc.ontrack = (e) => { p.tile.querySelector('video').srcObject = e.streams[0]; if (e.track.kind === 'video') p.tile.querySelector('.r-sem').classList.add('d-none'); if (gravando && e.track.kind === 'audio') ligarAudio(e.streams[0]); };
+        pc.ontrack = (e) => { p.tile.querySelector('video').srcObject = e.streams[0]; ouvir(); if (e.track.kind === 'video') p.tile.querySelector('.r-sem').classList.add('d-none'); if (gravando && e.track.kind === 'audio') ligarAudio(e.streams[0]); };
         estado(p, 'Ligando…');
         p.demora = setTimeout(() => { if (pares.get(id) === p && pc.connectionState !== 'connected') estado(p, 'A ligação está demorando. Se não aparecer, saia e entre de novo.', true); }, 15000);
         pc.onconnectionstatechange = () => {

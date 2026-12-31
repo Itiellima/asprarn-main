@@ -2,6 +2,7 @@
 
 namespace App\Services\Video;
 
+use App\Jobs\AvisarEquipeDaChamada;
 use App\Models\Associado;
 use App\Models\Notificacao;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Services\AuditoriaService;
 use DomainException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -84,11 +86,17 @@ class VideoService
             return $aberta; // já está numa fila ou chamada: volta para ela
         }
 
-        return Sala::create([
+        $s = Sala::create([
             'codigo' => Str::lower(Str::random(20)), 'area' => $area, 'associado_id' => $u->associado_id, 'user_id' => $u->id,
             'assunto' => $assunto ? mb_substr(trim($assunto), 0, 300) : null, 'status' => 'espera',
             'entrou_espera_em' => now(), 'visto_associado_em' => now(),
         ]);
+        // Sair e entrar de novo em seguida não enche o celular da equipe de avisos
+        if (Cache::add("chamada-avisada:{$u->id}:{$area}", 1, 120)) {
+            AvisarEquipeDaChamada::dispatch($s->id);
+        }
+
+        return $s;
     }
 
     /** Quantas pessoas estão na frente (só conta quem ainda está com a sala de espera aberta) */

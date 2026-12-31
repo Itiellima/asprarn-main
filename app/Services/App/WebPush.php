@@ -112,11 +112,11 @@ class WebPush
     }
 
     /** Envia. Devolve o código HTTP (404/410 = inscrição vencida, deve ser apagada). */
-    public function enviar(string $endpoint, string $p256dh, string $auth, array $dados): int
+    public function enviar(string $endpoint, string $p256dh, string $auth, array $dados, int $validade = 86400, bool $urgente = false): int
     {
         $corpo = self::criptografar(json_encode($dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $p256dh, $auth);
         $resp = Http::timeout(15)->withHeaders([
-            'Authorization' => $this->vapid($endpoint), 'Content-Encoding' => 'aes128gcm', 'TTL' => '86400', 'Urgency' => 'normal',
+            'Authorization' => $this->vapid($endpoint), 'Content-Encoding' => 'aes128gcm', 'TTL' => (string) $validade, 'Urgency' => $urgente ? 'high' : 'normal',
         ])->withBody($corpo, 'application/octet-stream')->post($endpoint);
 
         return $resp->status();

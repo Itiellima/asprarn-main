@@ -21,6 +21,9 @@
                 </div>
             </div>
         </div>
+        @if ($deServico)
+            @include('app._notificacoes_celular', ['textoCelular' => 'Você está de plantão: ative neste aparelho para receber as chamadas por vídeo dos associados'])
+        @endif
 
         <div class="row g-3">
             <div class="col-lg-4">

@@ -77,6 +77,40 @@ class AppCelularTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_equipe_do_setor_recebe_a_chamada_por_video_no_celular(): void
+    {
+        $c = WebPush::gerarChaves();
+        config(['services.webpush.publica' => $c['publica'], 'services.webpush.privada' => $c['privada']]);
+        Http::fake(['*' => Http::response('', 201)]);
+        $pessoa = function (string $papel, array $extra = []) {
+            $u = User::factory()->create($extra + ['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()]);
+            $u->assignRole($papel);
+            $k = WebPush::gerarChaves();
+            app(\App\Services\App\NotificacaoCelular::class)->inscrever($u, ['endpoint' => "https://push.exemplo.test/{$papel}", 'keys' => ['p256dh' => $k['publica'], 'auth' => WebPush::b64(random_bytes(16))]], null);
+
+            return $u;
+        };
+        $adv = $pessoa('advogado');
+        $pessoa('financeiro'); // não atende o Jurídico
+        $a = Associado::forceCreate(['nome' => 'CB CHAMANDO', 'cpf' => '52998224725']);
+        $assoc = $pessoa('associado', ['associado_id' => $a->id]);
+
+        $this->actingAs($assoc)->post(route('minha-area.video.entrar'), ['area' => 'juridico', 'assunto' => 'assunto reservado'])->assertRedirect();
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($r) => $r->url() === 'https://push.exemplo.test/advogado' && $r->header('Urgency')[0] === 'high' && $r->header('TTL')[0] === '120');
+
+        // Sair e entrar de novo em seguida não repete o aviso; depois de atendido, também não avisa
+        \App\Models\Video\Sala::query()->update(['status' => 'encerrada']);
+        $this->actingAs($assoc)->post(route('minha-area.video.entrar'), ['area' => 'juridico']);
+        Http::assertSentCount(1);
+        $s = \App\Models\Video\Sala::latest('id')->first();
+        app(\App\Services\Video\VideoService::class)->atender($adv, $s);
+        \App\Jobs\AvisarEquipeDaChamada::dispatchSync($s->id);
+        Http::assertSentCount(1);
+
+        $this->actingAs($adv)->get(route('video.painel'))->assertOk()->assertSee('receber as chamadas por vídeo');
+    }
+
     public function test_conta_pessoal_do_presidente_nao_recebe_setor_pelo_cargo(): void
     {
         $a = Associado::forceCreate(['nome' => 'PRESIDENTE TESTE', 'cpf' => '52998224725']);

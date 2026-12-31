@@ -12,7 +12,7 @@
     <div class="p-4 rounded-4 text-white mb-3 shadow-sm" style="background: linear-gradient(135deg, #0a499c, #1565c0);">
         <div class="fs-3 fw-semibold">{{ $saudacao }}, {{ $primeiro }}! 👋</div>
         <div>Que bom ter você aqui. A ASPRA cuida de quem cuida e protege a nossa sociedade.</div>
-        @if ($avisos)<div class="mt-2"><span class="badge bg-warning text-dark fs-6"><i class="bi bi-bell"></i> Você tem {{ $avisos }} aviso(s) novo(s)</span></div>@endif
+        @if ($avisos)<a href="{{ route('minha-area.avisos') }}" class="btn btn-warning fw-semibold mt-3"><i class="bi bi-bell-fill"></i> Você tem {{ $avisos }} {{ $avisos === 1 ? 'aviso novo' : 'avisos novos' }} · Ver <i class="bi bi-chevron-right"></i></a>@endif
     </div>
     <div class="row g-3">
         @foreach ([

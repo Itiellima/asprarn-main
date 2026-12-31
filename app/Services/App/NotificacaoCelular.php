@@ -17,8 +17,8 @@ class NotificacaoCelular
         ]);
     }
 
-    /** Devolve quantos aparelhos receberam */
-    public function enviar(User $u, string $titulo, string $texto, ?string $link = null): int
+    /** Devolve quantos aparelhos receberam. Com $validadeUrgente (segundos), chega na hora mesmo com o celular em repouso */
+    public function enviar(User $u, string $titulo, string $texto, ?string $link = null, ?int $validadeUrgente = null): int
     {
         $push = WebPush::configurado();
         if (!$push) {
@@ -27,7 +27,7 @@ class NotificacaoCelular
         $ok = 0;
         foreach (PushInscricao::where('user_id', $u->id)->get() as $i) {
             try {
-                $st = $push->enviar($i->endpoint, $i->p256dh, $i->auth, ['titulo' => $titulo, 'texto' => mb_substr($texto, 0, 300), 'link' => $link ?: url('/dashboard')]);
+                $st = $push->enviar($i->endpoint, $i->p256dh, $i->auth, ['titulo' => $titulo, 'texto' => mb_substr($texto, 0, 300), 'link' => $link ?: url('/dashboard')], $validadeUrgente ?? 86400, $validadeUrgente !== null);
             } catch (\Throwable $e) {
                 Log::warning("Notificação no celular não enviada ao aparelho #{$i->id}: {$e->getMessage()}");
                 $st = 0;

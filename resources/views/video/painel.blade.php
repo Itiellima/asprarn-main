@@ -23,6 +23,7 @@
                 </div>
             @endforeach
         </div>
+        @include('app._notificacoes_celular', ['textoCelular' => 'Ative neste aparelho para receber as chamadas por vídeo dos associados'])
         <form method="POST" action="{{ route('video.convidar') }}" class="card shadow-sm mb-3">@csrf
             <div class="card-body row g-2 align-items-end">
                 <div class="col-12"><b>Chamar um associado para o vídeo</b> <span class="small text-muted">(ex.: atendimento marcado na agenda; ele recebe o aviso com o link)</span></div>
